@@ -22,12 +22,14 @@ let mockAuth: {
   accessToken: string | null;
   logout: jest.Mock;
 };
+const mockNavigate = jest.fn();
 jest.mock('../src/context/AuthContext', () => ({ useAuth: () => mockAuth }));
 jest.mock('@react-navigation/native', () => {
   const ReactModule = jest.requireActual('react'),
     FocusContext = ReactModule.createContext(true);
   return {
     FocusContext,
+    useNavigation: () => ({navigate: mockNavigate}),
     useFocusEffect: (effect: () => void | (() => void)) => {
       const focused = ReactModule.useContext(FocusContext);
       ReactModule.useEffect(
@@ -535,4 +537,10 @@ test('failed ordinary detail refresh cannot turn a retained draft edit into a ne
     kind: 'edit', id: 'proposal-A',
     body: { ...pickupFields, fullName: 'Retained edit', applicationRevision: 3, personRevision: 2, clientOperationId: 'uuid-next' },
   });
+});
+
+test('Pickup Persons opens proposal-scoped collector records in the existing Parent navigator', async () => {
+  await mount();
+  await press('Collector verification records');
+  expect(mockNavigate).toHaveBeenCalledWith('ParentCollectorRecords');
 });

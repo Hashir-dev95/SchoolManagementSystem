@@ -258,6 +258,7 @@ function ReviewWorkspace({
             <Text style={styles.label}>
               {item.person.fullName} · {item.person.relationship}
             </Text>
+            <Button title="Collector verification records" variant="secondary" onPress={() => navigation.navigate('CustodyRecords', {kind: 'collector', scopeId: item.authorizationId})} />
             <Text style={styles.body}>
               {item.validFromDate} – {item.validUntilDate}
             </Text>
@@ -312,6 +313,7 @@ function ReviewWorkspace({
                 {detail.personRevision}
               </Text>
               <PickupStatus state={detail.state} />
+              <Button title="Collector verification records" variant="secondary" onPress={() => navigation.navigate('CustodyRecords', {kind: 'collector', scopeId: detail.authorizationId})} />
             </SectionCard>
             <PickupHistory detail={detail} />
             <SectionCard title="School review">

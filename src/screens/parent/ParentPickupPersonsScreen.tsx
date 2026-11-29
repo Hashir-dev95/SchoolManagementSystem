@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { ParentStackParamList } from '../../navigation/ParentNavigator';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api/apiClient';
 import {
@@ -73,6 +76,7 @@ function VerifiedWorkspace({
   childrenTransport,
   operationId,
 }: Required<Dependencies> & { token: string }) {
+  const navigation = useNavigation<NativeStackNavigationProp<ParentStackParamList>>();
   const { logout } = useAuth();
   const live = usePickupLifetime(),
     generation = useRef(0),
@@ -144,6 +148,7 @@ function VerifiedWorkspace({
           subtitle="Private proposals for your school-verified children"
         />
         <PickupSafety />
+        <Button title="Collector verification records" variant="secondary" onPress={() => navigation.navigate('ParentCollectorRecords')} />
         <Button
           title="Refresh verified children"
           variant="secondary"
