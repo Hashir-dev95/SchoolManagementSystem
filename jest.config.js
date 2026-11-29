@@ -6,4 +6,5 @@ module.exports = {
     '<rootDir>/__tests__/**/*.test.ts',
     '<rootDir>/__tests__/**/*.test.tsx',
   ],
+  setupFilesAfterEnv: ['<rootDir>/__tests__/setup/native-module-mocks.js'],
 };

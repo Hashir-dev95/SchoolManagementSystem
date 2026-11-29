@@ -223,6 +223,7 @@ function Workspace({ token }: { token: string }) {
       />
       <View style={styles.actions}>
         <Button title="Leave applications" variant="secondary" onPress={() => navigation.navigate('ParentLeaveApplications')} />
+        <Button title="Student custody records" variant="secondary" onPress={() => navigation.navigate('ParentCustodyRecords')} />
         <Button title="Pickup Persons" variant="secondary" onPress={() => navigation.navigate('ParentPickupPersons')} />
         <Button title="Early Exit Requests" variant="secondary" onPress={() => navigation.navigate('ParentEarlyExitRequests')} />
         <Button

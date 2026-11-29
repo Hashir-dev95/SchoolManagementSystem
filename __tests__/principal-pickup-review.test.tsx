@@ -117,6 +117,9 @@ test('dedicated typed queue shows safe context and navigates using the canonical
   expect(mockNavigate).toHaveBeenCalledWith('PickupAuthorizationReview', {
     approvalId: 'approval-A',
   });
+  mockNavigate.mockClear();
+  await press('Collector verification records');
+  expect(mockNavigate).toHaveBeenCalledWith('CustodyRecords', {kind:'collector',scopeId:'proposal-A'});
 });
 test('queue pagination requests only the returned offset', async () => {
   transport.list.mockResolvedValueOnce({ items: [], nextOffset: 20 });

@@ -26,6 +26,7 @@ import PrincipalResultModerationScreen from '../screens/principal/PrincipalResul
 import StudentEnrollmentScreen from '../screens/principal/StudentEnrollmentScreen';
 import AcademicSetupScreen from '../screens/admin/AcademicSetupScreen';
 import TimetableAdminScreen from '../screens/admin/TimetableAdminScreen';
+import PrincipalCustodyRecordsScreen from '../screens/principal/PrincipalCustodyRecordsScreen';
 
 export type PrincipalStackParamList = {
   Rooms: undefined;
@@ -43,6 +44,7 @@ export type PrincipalStackParamList = {
   ParentLeaveReview: { approvalId: string };
   PickupAuthorizationReviews: undefined;
   PickupAuthorizationReview: { approvalId: string };
+  CustodyRecords: {kind:'student'|'collector'; scopeId:string; enrollmentId?:string};
   EarlyExitReviews: undefined;
   EarlyExitReview: { approvalId: string };
   NoticeDetail: { noticeId: string };
@@ -77,6 +79,7 @@ export default function PrincipalNavigator() {
       <Stack.Screen name="ApprovalDetail" component={ApprovalDetailScreen} />
       <Stack.Screen name="ParentLeaveReview" component={PrincipalParentLeaveReviewScreen} options={{headerShown: true, title: 'Parent leave review'}} />
       <Stack.Screen name="PickupAuthorizationReviews" component={PrincipalPickupAuthorizationReviewScreen} options={{headerShown: true, title: 'Pickup Authorization Reviews'}} />
+      <Stack.Screen name="CustodyRecords" component={PrincipalCustodyRecordsScreen} options={{headerShown:true,title:'Custody and Collector Records'}} />
       <Stack.Screen name="EarlyExitReviews" component={PrincipalEarlyExitReviewScreen} options={{headerShown: true, title: 'Early Exit Reviews'}} />
       <Stack.Screen name="EarlyExitReview" component={PrincipalEarlyExitReviewScreen} options={{headerShown: true, title: 'Early Exit Review'}} />
       <Stack.Screen name="PickupAuthorizationReview" component={PrincipalPickupAuthorizationReviewScreen} options={{headerShown: true, title: 'Pickup authorization review'}} />
