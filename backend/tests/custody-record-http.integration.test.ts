@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test, mock } from 'node:test';
 import { createServer, type Server } from 'node:http';
-import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -27,10 +28,12 @@ import type * as StudentCustodyRecordModels from '../src/models/studentCustodyRe
 import type * as CollectorVerificationRecordModels from '../src/models/collectorVerificationRecord';
 import { generateAccessToken } from '../src/services/jwt.service';
 import { pickupFingerprint } from '../src/services/pickup-authorization.policy';
+import { schoolDateTime } from '../src/services/school-date.service';
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'synthetic-integration-only-secret';
 let evidenceRoot = '';
+let mobileEvidenceRoot = '';
 let scannerBarrier: { signalStarted: () => void; wait: Promise<void> } | null = null;
 
 let replSet: MongoMemoryReplSet;
@@ -61,6 +64,10 @@ let CollectorVerificationRecord: typeof CollectorVerificationRecordModels.Collec
 let CollectorVerificationRecordEvent: typeof CollectorVerificationRecordModels.CollectorVerificationRecordEvent;
 let CollectorVerificationRecordEvidence: typeof CollectorVerificationRecordModels.CollectorVerificationRecordEvidence;
 let CollectorVerificationRecordOperation: typeof CollectorVerificationRecordModels.CollectorVerificationRecordOperation;
+let mobileParentService: typeof import('../../src/services/parent/parentService').parentService;
+let mobilePickupService: typeof import('../../src/services/parent/pickupAuthorizationService').pickupAuthorizationService;
+let mobileCustodyService: typeof import('../../src/services/custody/custodyRecordService').custodyRecordService;
+let mobileEvidencePath = '';
 const oid = () => new mongoose.Types.ObjectId();
 const operation = (prefix: string) => `${prefix}-${randomUUID()}`;
 const pdf = Buffer.from('%PDF-1.7\nsynthetic private evidence\n%%EOF\n', 'ascii');
@@ -92,6 +99,9 @@ const collectorBase = () => `/api/parent/me/pickup-authorizations/${authorizatio
 
 before(async () => {
   evidenceRoot = await mkdtemp(path.join(tmpdir(), 'custody-http-'));
+  mobileEvidenceRoot = await mkdtemp(path.join(tmpdir(), 'custody-mobile-http-'));
+  mobileEvidencePath = path.join(mobileEvidenceRoot, 'synthetic-custody-evidence.pdf');
+  await writeFile(mobileEvidencePath, pdf);
   const storage = await createPrivateFilesystemEvidenceStorage(evidenceRoot);
   const evidenceRuntime = createProtectedEvidenceService({
     storage, maxBytes: 10_000_000,
@@ -103,6 +113,35 @@ before(async () => {
   });
   mock.module(pathToFileURL(path.resolve(process.cwd(), 'src/services/protected-evidence-runtime.ts')), {
     exports: { protectedEvidenceRuntime: evidenceRuntime },
+  });
+  // The application API adapter, fetch client, Express routes, authorization,
+  // MongoDB and evidence service remain real. These are the two host-only
+  // mobile boundary shims: build-time API origin and native file transport.
+  mock.module(pathToFileURL(path.resolve(process.cwd(), '../src/services/api/apiConfig.ts')), {
+    exports: { getApiBaseUrl: () => `${baseUrl}/api` },
+  });
+  mock.module(pathToFileURL(path.resolve(process.cwd(), '../node_modules/react-native-blob-util/index.js')), {
+    exports: {
+      default: {
+        config: () => ({
+          fetch: (method: string, url: string, headers: Record<string, string>, body: { file: string }) => {
+            const bytes = readFileSync(body.file);
+            const request = fetch(url, { method, headers, body: new Uint8Array(bytes) }).then(response => ({
+              ok: response.ok,
+              status: response.status,
+              json: () => response.json(),
+            }));
+            return Object.assign(request, {
+              uploadProgress: (callback: (sent: number, total: number) => void) => {
+                queueMicrotask(() => callback(bytes.byteLength, bytes.byteLength));
+                return request;
+              },
+              cancel: async () => undefined,
+            });
+          },
+        }),
+      },
+    },
   });
   // Install test storage before importing guarded models, because those
   // models load their fixed services during module initialization.
@@ -128,12 +167,22 @@ before(async () => {
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Test HTTP server did not bind');
   baseUrl = `http://127.0.0.1:${address.port}`;
+  const mobileServices = await Promise.all([
+    import('../../src/services/parent/parentService'),
+    import('../../src/services/parent/pickupAuthorizationService'),
+    import('../../src/services/custody/custodyRecordService'),
+  ]);
+  mobileParentService = mobileServices[0].parentService;
+  mobilePickupService = mobileServices[1].pickupAuthorizationService;
+  mobileCustodyService = mobileServices[2].custodyRecordService;
 });
 
 beforeEach(async () => {
   scannerBarrier = null;
   process.env.CUSTODY_RECORD_REVIEW_AUTHORITY_JSON = '[]';
   process.env.CUSTODY_EVIDENCE_RETENTION_POLICY_REF = 'retention.synthetic-test.v1';
+  delete process.env.PICKUP_AUTHORIZATION_ROUTING_POLICY;
+  delete process.env.PRINCIPAL_APPROVAL_AUTHORITY;
   for (const collection of await mongoose.connection.db!.collections()) await collection.deleteMany({});
   const branchDoc = await insert(Branch, { name: 'Synthetic review branch', code: `B${randomUUID().slice(0, 6).toUpperCase()}`, address: 'Synthetic', city: 'Synthetic', isActive: true }); branch = branchDoc._id;
   const parent = await insert(User, { fullName: 'Synthetic parent', email: `${randomUUID()}@example.invalid`, password: 'test-only', role: 'parent', branchId: branch, isActive: true }); parentId = parent._id;
@@ -180,8 +229,206 @@ after(async () => {
   await mongoose.disconnect();
   await replSet.stop();
   if (evidenceRoot) await rm(evidenceRoot, { recursive: true, force: true });
+  if (mobileEvidenceRoot) await rm(mobileEvidenceRoot, { recursive: true, force: true });
   delete process.env.CUSTODY_RECORD_REVIEW_AUTHORITY_JSON;
   delete process.env.CUSTODY_EVIDENCE_RETENTION_POLICY_REF;
+});
+
+test('mobile Parent and Principal adapters complete authenticated custody workflow over real HTTP and MongoDB', async () => {
+  const children = await mobileParentService.children(parentToken);
+  const selectedChild = children.items.find(child => child.studentId === String(studentId));
+  assert.ok(selectedChild, 'Parent child context must come from the authenticated verified-child API');
+  assert.equal(selectedChild.enrollment.enrollmentId, String(enrollmentId));
+  await assert.rejects(
+    mobileCustodyService.parentStudent.list('', selectedChild.studentId, selectedChild.enrollment.enrollmentId),
+    error => error instanceof Error && 'status' in error && error.status === 401,
+  );
+  await assert.rejects(
+    mobileCustodyService.principal.list(parentToken, 'student', selectedChild.studentId, selectedChild.enrollment.enrollmentId),
+    error => error instanceof Error && 'status' in error && error.status === 403,
+  );
+
+  const createId = operation('mobile-custody-create');
+  const created = await mobileCustodyService.parentStudent.create(parentToken, selectedChild.studentId, selectedChild.enrollment.enrollmentId, 'Mobile adapter custody draft', createId);
+  assert.equal(created.state, 'draft');
+  assert.equal(created.revision, 1);
+  const replay = await mobileCustodyService.parentStudent.create(parentToken, selectedChild.studentId, selectedChild.enrollment.enrollmentId, 'Mobile adapter custody draft', createId);
+  assert.equal(replay.id, created.id, 'same-payload retry must resolve to the original record');
+  const recordCountAfterReplay = await StudentCustodyRecord.countDocuments({ createdBy: parentId });
+  await assert.rejects(
+    mobileCustodyService.parentStudent.create(parentToken, selectedChild.studentId, selectedChild.enrollment.enrollmentId, 'Conflicting mobile payload', createId),
+    error => error instanceof Error && 'status' in error && error.status === 409,
+  );
+  assert.equal(await StudentCustodyRecord.countDocuments({ createdBy: parentId }), recordCountAfterReplay, 'conflicting operation replay cannot create another record');
+  await assert.rejects(
+    mobileCustodyService.parentStudent.detail(parentToken, selectedChild.studentId, String(oid())),
+    error => error instanceof Error && 'status' in error && error.status === 404,
+  );
+  await assert.rejects(
+    mobileCustodyService.principal.detail(principalToken, 'student', created.id),
+    error => error instanceof Error && 'status' in error && error.status === 404,
+  );
+  const listed = await mobileCustodyService.parentStudent.list(parentToken, selectedChild.studentId, selectedChild.enrollment.enrollmentId);
+  assert.ok(listed.items.some(item => item.id === created.id));
+  assert.equal((await mobileCustodyService.parentStudent.detail(parentToken, selectedChild.studentId, created.id)).record.summary, 'Mobile adapter custody draft');
+
+  const edited = await mobileCustodyService.parentStudent.edit(parentToken, selectedChild.studentId, created.id, created.revision, 'Mobile adapter edited custody draft', operation('mobile-custody-edit'));
+  assert.equal(edited.revision, 2);
+  await assert.rejects(
+    mobileCustodyService.parentStudent.edit(parentToken, selectedChild.studentId, created.id, created.revision, 'Stale revision edit', operation('mobile-custody-stale')),
+    error => error instanceof Error && 'status' in error && error.status === 409,
+  );
+  assert.equal((await StudentCustodyRecord.findById(created.id).lean())?.revision, 2, 'stale revision rejection must preserve the current record');
+  const staged = {
+    path: mobileEvidencePath,
+    byteLength: pdf.byteLength,
+    sha256: createHash('sha256').update(pdf).digest('hex'),
+  };
+  const progress: number[] = [];
+  const evidence = await mobileCustodyService.uploadEvidenceFile(
+    parentToken, 'student', selectedChild.studentId, created.id, 'application/pdf', staged,
+    operation('mobile-custody-upload'), { onProgress: (sent, total) => progress.push(sent, total) },
+  );
+  assert.equal(evidence.status, 'available');
+  const storedEvidence = await ProtectedEvidence.findOne({ evidenceId: evidence.evidenceId }).select('+sha256').lean();
+  assert.equal(storedEvidence?.sha256, staged.sha256, 'native file bridge must transmit the exact staged bytes');
+  assert.equal(storedEvidence?.status, 'available');
+  assert.equal('storageObjectKey' in evidence, false);
+  assert.deepEqual(progress, [pdf.byteLength, pdf.byteLength]);
+  const attached = await mobileCustodyService.associateEvidence(parentToken, 'student', selectedChild.studentId, created.id, evidence.evidenceId, edited.revision, operation('mobile-custody-attach'));
+  assert.equal(attached.revision, 3);
+  const submitted = await mobileCustodyService.parentStudent.action(parentToken, selectedChild.studentId, created.id, 'submit', attached.revision, operation('mobile-custody-submit'));
+  assert.equal(submitted.state, 'submitted');
+
+  const receiptBeforeRejectedUpload = await StudentCustodyRecordOperation.countDocuments();
+  const retainedPolicy = process.env.CUSTODY_EVIDENCE_RETENTION_POLICY_REF;
+  delete process.env.CUSTODY_EVIDENCE_RETENTION_POLICY_REF;
+  try {
+    await assert.rejects(
+      mobileCustodyService.uploadEvidenceFile(parentToken, 'student', selectedChild.studentId, created.id, 'application/pdf', staged, operation('mobile-custody-unavailable')),
+      error => error instanceof Error && 'status' in error && error.status === 503,
+    );
+  } finally {
+    if (retainedPolicy === undefined) delete process.env.CUSTODY_EVIDENCE_RETENTION_POLICY_REF;
+    else process.env.CUSTODY_EVIDENCE_RETENTION_POLICY_REF = retainedPolicy;
+  }
+  assert.equal(await StudentCustodyRecordOperation.countDocuments(), receiptBeforeRejectedUpload, '503 evidence outage must not mutate record-operation history');
+
+  process.env.CUSTODY_RECORD_REVIEW_AUTHORITY_JSON = JSON.stringify([{
+    principalUserId: String(principalId), branchId: String(branch),
+    studentCustody: ['read', 'request_changes', 'complete_review'], collectorVerification: [],
+  }]);
+  const principalPage = await mobileCustodyService.principal.list(principalToken, 'student', selectedChild.studentId, selectedChild.enrollment.enrollmentId);
+  assert.ok(principalPage.items.some(record => record.id === created.id));
+  const reviewDetail = await mobileCustodyService.principal.detail(principalToken, 'student', created.id);
+  assert.equal(reviewDetail.record.state, 'submitted');
+  const changes = await mobileCustodyService.principal.action(principalToken, 'student', created.id, 'request_changes', submitted.revision, 'Please correct the synthetic details', operation('mobile-custody-changes'));
+  assert.equal(changes.state, 'changes_requested');
+  const corrected = await mobileCustodyService.parentStudent.edit(parentToken, selectedChild.studentId, created.id, changes.revision, 'Corrected mobile custody details', operation('mobile-custody-correct'));
+  const resubmitted = await mobileCustodyService.parentStudent.action(parentToken, selectedChild.studentId, created.id, 'submit', corrected.revision, operation('mobile-custody-resubmit'));
+  const completed = await mobileCustodyService.principal.action(principalToken, 'student', created.id, 'complete_review', resubmitted.revision, 'Synthetic administrative completeness review', operation('mobile-custody-complete'));
+  assert.equal(completed.state, 'review_completed');
+
+  const persisted = await StudentCustodyRecord.findById(created.id).lean();
+  assert.equal(persisted?.createdBy.toString(), String(parentId));
+  assert.equal(persisted?.branchId.toString(), String(branch));
+  assert.equal(persisted?.enrollmentId.toString(), String(enrollmentId));
+  assert.equal(persisted?.state, 'review_completed');
+  assert.equal(persisted?.revision, 8);
+  assert.equal(await StudentCustodyRecordEvent.countDocuments({ recordId: created.id }), 8);
+  assert.equal(await StudentCustodyRecordEvidence.countDocuments({ recordId: created.id }), 1);
+  assert.equal(await StudentCustodyRecordOperation.countDocuments({ actorId: { $in: [parentId, principalId] } }), 8, 'create replay adds no receipt; each accepted mutation has one durable operation receipt');
+  assert.equal(await StudentCustodyState.countDocuments(), 0, 'administrative review must not create operational custody state');
+  const history = await mobileCustodyService.parentStudent.detail(parentToken, selectedChild.studentId, created.id);
+  assert.equal(history.record.evidence.length, 1);
+  assert.ok(history.history.some(entry => entry.action === 'changes_requested'));
+  assert.ok(history.history.some(entry => entry.action === 'review_completed'));
+});
+
+test('mobile Parent collector and Principal adapters preserve proposal scope and non-operational review', async () => {
+  const children = await mobileParentService.children(parentToken);
+  const selectedChild = children.items.find(child => child.studentId === String(studentId));
+  assert.ok(selectedChild);
+  // The shared test fixture has a hand-seeded proposal for lower-level security
+  // tests. Remove it here and create the collector scope through the actual
+  // canonical mobile pickup API so every persisted provenance link is valid.
+  await Promise.all([
+    PickupAuthorization.collection.deleteMany({ branchId: branch }),
+    PickupSubmission.collection.deleteMany({ branchId: branch }),
+    PickupPerson.collection.deleteMany({ branchId: branch }),
+    ApprovalRequest.collection.deleteMany({ branchId: branch, approvalType: 'pickup_authorization' }),
+  ]);
+  process.env.PICKUP_AUTHORIZATION_ROUTING_POLICY = JSON.stringify({
+    policy: 'shared_branch_principal', version: 1, enabled: true, branchIds: [String(branch)],
+  });
+  process.env.PRINCIPAL_APPROVAL_AUTHORITY = JSON.stringify({
+    [String(principalId)]: { branchId: String(branch), types: ['pickup_authorization'] },
+  });
+  const proposalCreate = await mobilePickupService.write(parentToken, selectedChild.studentId, {
+    kind: 'create',
+    body: {
+      fullName: 'Synthetic mobile collector', relationship: 'guardian', phone: '+15551234567',
+      validFromDate: schoolDateTime().date, validUntilDate: '2026-12-31', notes: '',
+      clientOperationId: operation('mobile-pickup-create'),
+    },
+  });
+  assert.equal(proposalCreate.authorization.eligibility.operationallyEligible, false);
+  const proposalSubmit = await mobilePickupService.write(parentToken, selectedChild.studentId, {
+    kind: 'submit', id: proposalCreate.authorizationId,
+    body: {
+      clientOperationId: operation('mobile-pickup-submit'),
+      applicationRevision: proposalCreate.operationRevision,
+      personRevision: proposalCreate.operationPersonRevision,
+    },
+  });
+  assert.equal(proposalSubmit.operationState, 'pending');
+  assert.equal(proposalSubmit.authorization.eligibility.operationallyEligible, false);
+  const proposals = await mobilePickupService.list(parentToken, selectedChild.studentId);
+  const proposal = proposals.items.find(item => item.authorizationId === proposalCreate.authorizationId);
+  assert.ok(proposal, 'collector record scope must come from the Parent pickup proposal service');
+
+  const created = await mobileCustodyService.parentCollector.create(parentToken, proposal.authorizationId, 'Mobile collector verification draft', operation('mobile-collector-create'));
+  assert.equal(created.state, 'draft');
+  const edited = await mobileCustodyService.parentCollector.edit(parentToken, proposal.authorizationId, created.id, created.revision, 'Edited collector verification draft', operation('mobile-collector-edit'));
+  const staged = { path: mobileEvidencePath, byteLength: pdf.byteLength, sha256: createHash('sha256').update(pdf).digest('hex') };
+  const evidence = await mobileCustodyService.uploadEvidenceFile(parentToken, 'collector', proposal.authorizationId, created.id, 'application/pdf', staged, operation('mobile-collector-upload'));
+  assert.equal(evidence.status, 'available');
+  const storedEvidence = await ProtectedEvidence.findOne({ evidenceId: evidence.evidenceId }).select('+sha256').lean();
+  assert.equal(storedEvidence?.sha256, staged.sha256);
+  assert.equal('storageObjectKey' in evidence, false);
+  const attached = await mobileCustodyService.associateEvidence(parentToken, 'collector', proposal.authorizationId, created.id, evidence.evidenceId, edited.revision, operation('mobile-collector-attach'));
+  const submitted = await mobileCustodyService.parentCollector.action(parentToken, proposal.authorizationId, created.id, 'submit', attached.revision, operation('mobile-collector-submit'));
+  assert.equal(submitted.state, 'submitted');
+
+  process.env.CUSTODY_RECORD_REVIEW_AUTHORITY_JSON = JSON.stringify([{
+    principalUserId: String(principalId), branchId: String(branch), studentCustody: [], collectorVerification: ['read', 'request_changes', 'complete_review'],
+  }]);
+  const queue = await mobileCustodyService.principal.list(principalToken, 'collector', proposal.authorizationId);
+  assert.ok(queue.items.some(row => row.id === created.id));
+  assert.equal((await mobileCustodyService.principal.detail(principalToken, 'collector', created.id)).record.state, 'submitted');
+  const changed = await mobileCustodyService.principal.action(principalToken, 'collector', created.id, 'request_changes', submitted.revision, 'Correct the synthetic collector record', operation('mobile-collector-changes'));
+  const corrected = await mobileCustodyService.parentCollector.edit(parentToken, proposal.authorizationId, created.id, changed.revision, 'Corrected collector record', operation('mobile-collector-correct'));
+  const resubmitted = await mobileCustodyService.parentCollector.action(parentToken, proposal.authorizationId, created.id, 'submit', corrected.revision, operation('mobile-collector-resubmit'));
+  const reviewed = await mobileCustodyService.principal.action(principalToken, 'collector', created.id, 'complete_review', resubmitted.revision, 'Synthetic administrative record review', operation('mobile-collector-complete'));
+  assert.equal(reviewed.state, 'review_completed');
+
+  const stored = await CollectorVerificationRecord.findById(created.id).lean();
+  assert.equal(stored?.state, 'review_completed');
+  assert.equal(stored?.branchId.toString(), String(branch));
+  assert.equal(stored?.studentId.toString(), String(studentId));
+  assert.equal(stored?.enrollmentId.toString(), String(enrollmentId));
+  assert.equal(stored?.pickupAuthorizationId.toString(), proposal.authorizationId);
+  assert.equal(stored?.pickupPersonId.toString(), proposal.pickupPersonId);
+  assert.equal(stored?.submissionCycle, 1);
+  assert.equal(await CollectorVerificationRecordEvent.countDocuments({ recordId: created.id }), 8);
+  assert.equal(await CollectorVerificationRecordEvidence.countDocuments({ recordId: created.id }), 1);
+  assert.equal(await CollectorVerificationRecordOperation.countDocuments(), 8);
+  const proposalAfter = await PickupAuthorization.findById(proposal.authorizationId).lean();
+  const personAfter = await PickupPerson.findById(proposal.pickupPersonId).lean();
+  assert.equal(proposalAfter?.operationalStatus, 'inactive');
+  assert.equal(personAfter?.verificationState, 'proposed');
+  assert.equal(personAfter?.revision, 0);
+  assert.equal(await StudentCustodyState.countDocuments(), 0);
 });
 
 test('authenticated Parent custody workflow is owner-scoped and Principal review is explicitly configured and non-operational', async () => {

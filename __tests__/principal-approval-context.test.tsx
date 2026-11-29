@@ -345,6 +345,7 @@ test('Principal navigator retains one stack with unique existing screens and no 
     'ApprovalDetail',
     'ParentLeaveReview',
     'PickupAuthorizationReviews',
+    'CustodyRecords',
     'EarlyExitReviews',
     'EarlyExitReview',
     'PickupAuthorizationReview',
