@@ -21,9 +21,9 @@ import {
   Button,
   DashboardShell,
   DashboardStateCard,
-  ScreenHeading,
   WorkspaceTabs,
 } from '../../components/hiraDashboard';
+import { ParentPageIntro } from '../../components/parent/ParentUI';
 import {
   EarlyExitSafety,
   styles,
@@ -131,7 +131,8 @@ function Workspace({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <DashboardShell keyboardShouldPersistTaps="handled">
-        <ScreenHeading
+        <ParentPageIntro
+          eyebrow="Family services"
           title="Early Exit Requests"
           subtitle="Private requests for your school-verified children"
         />

@@ -7,14 +7,14 @@ import type {SelectedEvidenceFile} from '../../services/custody/evidenceFileServ
 
 function statusText(receipt: EvidenceReceipt): string {
   const labels = {
-    intent: 'Upload intent recorded',
-    quarantined: 'Quarantined for scanning',
-    available: 'Evidence service reported available',
-    failed: 'Evidence processing failed',
-    deletion_pending: 'Evidence deletion is pending',
-    deleted: 'Evidence is deleted',
+    intent: 'Upload recorded; processing has not finished',
+    quarantined: 'Document is being checked',
+    available: 'Document is ready to attach',
+    failed: 'Document processing failed',
+    deletion_pending: 'Document removal is pending',
+    deleted: 'Document removed',
   } as const;
-  return `${labels[receipt.data.status]}${receipt.associated ? ' · associated to this record' : ' · not associated'}`;
+  return `${labels[receipt.data.status]}${receipt.associated ? ' · attached to this record' : ' · not attached'}`;
 }
 
 export default function ParentEvidencePanel(props: {
@@ -32,8 +32,9 @@ export default function ParentEvidencePanel(props: {
   onCancelUpload: () => void;
   onAssociate: () => void;
 }) {
-  return <SectionCard title="Protected evidence">
-    <Text style={s.note}>PDF, PNG or JPEG · up to 10 MB. The server checks content and scanning. Evidence does not authorize custody or release.</Text>
+  return <SectionCard title="Supporting documents">
+    <Text style={s.note}>Choose a PDF, PNG or JPEG up to 10 MB. Uploading and attaching are separate steps. The school checks each document. A document does not verify custody or allow release.</Text>
+    <Text style={s.steps}>1  Select document     2  Upload     3  Attach</Text>
     {props.selected ? <View style={s.row}>
       <Text style={s.title}>Selected {props.selected.displayType} document</Text>
       <Text style={s.note}>{props.selected.reportedSize === null ? 'Actual size will be checked before upload.' : `Picker reported ${formatSize(props.selected.reportedSize)}; actual bytes are checked before upload.`}</Text>
@@ -60,5 +61,6 @@ const s = {
   row: {paddingVertical: spacing.sm, borderTopWidth: 1, borderColor: colors.border, marginTop: spacing.sm},
   title: {...typography.body, color: colors.ink, fontWeight: '700' as const},
   note: {...typography.caption, color: colors.muted, marginVertical: spacing.xs},
+  steps: {...typography.small, color: colors.primary, fontWeight: '600' as const, marginVertical: spacing.sm},
   error: {...typography.caption, color: colors.danger.text, marginVertical: spacing.xs},
 };
