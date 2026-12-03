@@ -11,12 +11,16 @@ import {
 } from '../../services/parent/parentService';
 import {
   DashboardShell,
-  HeroBanner,
   SectionCard,
   WorkspaceTabs,
   DashboardStateCard,
   Button,
 } from '../../components/hiraDashboard';
+import {
+  ParentActionRow,
+  ParentPageIntro,
+  ParentSectionLabel,
+} from '../../components/parent/ParentUI';
 import { colors, spacing, typography } from '../../theme/hiraDashboard';
 import { FeeCards } from '../../components/hiraDashboard/FeeCards';
 import type { FeeList } from '../../services/finance/financeService';
@@ -40,10 +44,10 @@ type PaneData = {
 };
 const failureMessage = (failure: unknown) =>
   failure instanceof ApiError && failure.status === 403
-    ? 'Forbidden: verified child access is unavailable. Contact your school.'
+    ? 'You do not have access to this child’s information. Contact your school if you need help.'
     : failure instanceof ApiError && failure.status === 401
-    ? 'Session expired or unavailable. Sign in again.'
-    : 'Could not load school records. Please retry.';
+    ? 'Please sign in again to view school information.'
+    : 'School information could not be loaded. Check your connection and try again.';
 const childLabel = (child: VerifiedChild) =>
   `${child.fullName} · ${child.enrollment.branch.name} · ${child.enrollment.schoolClass.name} ${child.enrollment.section.name} · ${child.admissionNumber}`;
 
@@ -166,7 +170,12 @@ export default function ParentWorkspaceScreen() {
   if (!user || !accessToken) {
     return null;
   }
-  return <Workspace key={user.id} token={accessToken} />;
+  return (
+    <Workspace
+      key={JSON.stringify([user.id, user.role, user.branchId, accessToken])}
+      token={accessToken}
+    />
+  );
 }
 function Workspace({ token }: { token: string }) {
   const navigation =
@@ -174,6 +183,7 @@ function Workspace({ token }: { token: string }) {
   const { logout } = useAuth();
   const [children, setChildren] = useState<VerifiedChild[]>([]);
   const [selected, setSelected] = useState('');
+  const [activePane, setActivePane] = useState<Pane>('Profile');
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -215,28 +225,81 @@ function Workspace({ token }: { token: string }) {
   const child = children.find(item => item.studentId === selected);
   return (
     <DashboardShell>
-      <HeroBanner
-        roleLabel="PARENT WORKSPACE"
-        dateLabel="Verified children"
-        title={name ? `Welcome, ${name}` : 'Your children’s school day'}
-        subtitle="Child access is verified by your school on every request."
+      <ParentPageIntro
+        eyebrow="Parent portal"
+        title={name ? `Welcome, ${name}` : 'Your child’s school day'}
+        subtitle="School updates and family services, together in one place."
       />
-      <View style={styles.actions}>
-        <Button title="Leave applications" variant="secondary" onPress={() => navigation.navigate('ParentLeaveApplications')} />
-        <Button title="Student custody records" variant="secondary" onPress={() => navigation.navigate('ParentCustodyRecords')} />
-        <Button title="Pickup Persons" variant="secondary" onPress={() => navigation.navigate('ParentPickupPersons')} />
-        <Button title="Early Exit Requests" variant="secondary" onPress={() => navigation.navigate('ParentEarlyExitRequests')} />
-        <Button
-          title="Messages"
-          variant="secondary"
-          onPress={() => navigation.navigate('ParentChat')}
-        />
-        <Button
-          title="Notifications"
-          variant="secondary"
-          onPress={() => navigation.navigate('ParentNotifications')}
-        />
-        <Button title="Refresh children" variant="secondary" onPress={retry} />
+      <DashboardStateCard loading={loading} error={error} onRetry={retry} />
+      {!loading && !error && !children.length ? (
+        <Text style={styles.text}>
+          No verified children are available for this account yet. Contact your school if you think this is a mistake.
+        </Text>
+      ) : null}
+      {!loading && !error && child ? (
+        <>
+          <SectionCard title="Your child">
+            <Text style={styles.selectorHint}>
+              {children.length > 1
+                ? 'Choose which child’s school information to view.'
+                : 'School information for your verified child.'}
+            </Text>
+            <WorkspaceTabs
+              items={children.map(childLabel)}
+              selected={childLabel(child)}
+              accessibilityLabel="Verified children"
+              onSelect={label => {
+                const choice = children.find(item => childLabel(item) === label);
+                if (choice) {
+                  setSelected(choice.studentId);
+                }
+              }}
+            />
+            <Text style={styles.childContext}>
+              {child.enrollment.schoolClass.name} · Section {child.enrollment.section.name} · {child.enrollment.academicPeriod.name}
+            </Text>
+          </SectionCard>
+          <SectionCard title="School overview">
+            <Text style={styles.selectorHint}>
+              Select a section to load current information for {child.fullName}.
+            </Text>
+            <WorkspaceTabs
+              items={panes}
+              selected={activePane}
+              accessibilityLabel="Child workspace sections"
+              onSelect={value => setActivePane(value as Pane)}
+            />
+          </SectionCard>
+          <ChildPane
+            key={JSON.stringify([
+              child.studentId,
+              child.enrollment.enrollmentId,
+              child.enrollment.branch.id,
+            ])}
+            childId={child.studentId}
+            token={token}
+            pane={activePane}
+          />
+        </>
+      ) : null}
+      <View style={styles.serviceSection}>
+        <ParentSectionLabel title="School services" subtitle="Requests and records for your family" />
+        <View style={styles.actionList}>
+          <ParentActionRow title="Leave applications" description="Create and track leave requests" icon="◷" onPress={() => navigation.navigate('ParentLeaveApplications')} />
+          <ParentActionRow title="Student custody records" description="Manage private custody documents and history" icon="▤" onPress={() => navigation.navigate('ParentCustodyRecords')} />
+          <ParentActionRow title="Pickup Persons" description="Manage proposed pickup people" icon="♧" onPress={() => navigation.navigate('ParentPickupPersons')} />
+          <ParentActionRow title="Early Exit Requests" description="Send and follow up on an early exit request" icon="↗" onPress={() => navigation.navigate('ParentEarlyExitRequests')} />
+        </View>
+      </View>
+      <View style={styles.serviceSection}>
+        <ParentSectionLabel title="Communication" subtitle="Stay in touch with the school" />
+        <View style={styles.actionList}>
+          <ParentActionRow title="Messages" description="Open your school conversations" icon="✉" onPress={() => navigation.navigate('ParentChat')} />
+          <ParentActionRow title="Notifications" description="View updates sent to your account" icon="•" onPress={() => navigation.navigate('ParentNotifications')} />
+        </View>
+      </View>
+      <View style={styles.footerActions}>
+        <Button title="Refresh children" variant="secondary" disabled={loading} onPress={retry} />
         <Button
           title="Sign out"
           variant="secondary"
@@ -245,37 +308,18 @@ function Workspace({ token }: { token: string }) {
           }}
         />
       </View>
-      <DashboardStateCard loading={loading} error={error} onRetry={retry} />
-      {!loading && !error && !children.length ? (
-        <Text style={styles.text}>
-          No verified children available. Contact your school.
-        </Text>
-      ) : null}
-      {!loading && !error && child ? (
-        <>
-          <WorkspaceTabs
-            items={children.map(childLabel)}
-            selected={childLabel(child)}
-            accessibilityLabel="Verified children"
-            onSelect={label => {
-              const choice = children.find(item => childLabel(item) === label);
-              if (choice) {
-                setSelected(choice.studentId);
-              }
-            }}
-          />
-          <ChildPane
-            key={child.studentId}
-            childId={child.studentId}
-            token={token}
-          />
-        </>
-      ) : null}
     </DashboardShell>
   );
 }
-function ChildPane({ childId, token }: { childId: string; token: string }) {
-  const [pane, setPane] = useState<Pane>('Profile');
+function ChildPane({
+  childId,
+  token,
+  pane,
+}: {
+  childId: string;
+  token: string;
+  pane: Pane;
+}) {
   const [data, setData] = useState<PaneData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -310,12 +354,6 @@ function ChildPane({ childId, token }: { childId: string; token: string }) {
   }, []);
   return (
     <>
-      <WorkspaceTabs
-        items={panes}
-        selected={pane}
-        accessibilityLabel="Child workspace sections"
-        onSelect={value => setPane(value as Pane)}
-      />
       <DashboardStateCard loading={loading} error={error} onRetry={retry} />
       {!loading && !error && data ? (
         <>
@@ -341,7 +379,11 @@ function ChildPane({ childId, token }: { childId: string; token: string }) {
   );
 }
 const styles = StyleSheet.create({
-  actions: { gap: spacing.sm, marginBottom: spacing.lg },
+  serviceSection: { marginTop: spacing.sm, marginBottom: spacing.md },
+  actionList: { gap: spacing.sm },
+  footerActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
+  selectorHint: { ...typography.small, color: colors.muted, marginBottom: spacing.sm },
+  childContext: { ...typography.small, color: colors.ink, marginTop: spacing.xs },
   text: { ...typography.body, color: colors.ink },
   note: { ...typography.small, color: colors.muted, marginBottom: spacing.lg },
 });

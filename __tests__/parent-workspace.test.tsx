@@ -265,8 +265,8 @@ test('empty verified-child list renders no child data or fallback children', asy
   expect(service.child).not.toHaveBeenCalled();
 });
 test.each([
-  [403, 'Forbidden:'],
-  [401, 'Session expired'],
+  [403, 'You do not have access to this child’s information.'],
+  [401, 'Please sign in again'],
 ])(
   'child read denial %s clears data and reports its real state',
   async (status, expected) => {
@@ -276,10 +276,35 @@ test.each([
     expect(text()).not.toContain('Private profile A');
   },
 );
+test('school services and communication are grouped as accessible navigation actions', async () => {
+  await mount();
+  expect(text()).toContain('School services');
+  expect(text()).toContain('Communication');
+  expect(text()).toContain('Create and track leave requests');
+  expect(text()).toContain('Manage proposed pickup people');
+  expect(text()).toContain('View updates sent to your account');
+  for (const title of [
+    'Leave applications',
+    'Student custody records',
+    'Pickup Persons',
+    'Early Exit Requests',
+    'Messages',
+    'Notifications',
+  ]) {
+    const action = tree.root.findAll(
+      node =>
+        node.props.accessibilityLabel === title &&
+        typeof node.props.onPress === 'function',
+    )[0];
+    expect(action).toBeDefined();
+    expect(action.props.accessibilityRole).toBe('button');
+    expect(action.props.accessibilityHint).toBeTruthy();
+  }
+});
 test('network failure supports retry without sample fallback', async () => {
   service.children.mockRejectedValueOnce(new Error('Offline'));
   await mount();
-  expect(text()).toContain('Could not load school records');
+  expect(text()).toContain('School information could not be loaded');
   const retry = tree.root.findAll(
     node =>
       node.props.children === 'Tap to try again' &&

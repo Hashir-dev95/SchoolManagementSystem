@@ -33,7 +33,6 @@ import {
   Button,
   DashboardShell,
   DashboardStateCard,
-  ScreenHeading,
   SectionCard,
   WorkspaceTabs,
 } from '../../components/hiraDashboard';
@@ -44,6 +43,7 @@ import {
   PickupHistory,
   pickupStyles as styles,
 } from '../../components/pickup/PickupPresentation';
+import { ParentPageIntro } from '../../components/parent/ParentUI';
 
 type Dependencies = {
   transport?: PickupTransport;
@@ -143,7 +143,8 @@ function VerifiedWorkspace({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <DashboardShell keyboardShouldPersistTaps="handled">
-        <ScreenHeading
+        <ParentPageIntro
+          eyebrow="Family services"
           title="Pickup Persons"
           subtitle="Private proposals for your school-verified children"
         />

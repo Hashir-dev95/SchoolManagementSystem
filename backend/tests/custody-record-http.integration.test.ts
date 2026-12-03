@@ -198,6 +198,9 @@ beforeEach(async () => {
   principalToken = (await identity(principalId, 'principal')).token;
 
   const payload = { fullName: 'Synthetic collector', relationship: 'guardian', phone: '+15551234567', validFromDate: '2026-01-01', validUntilDate: '2026-12-31', notes: '' };
+  const submittedFingerprint = pickupFingerprint(studentId, payload);
+  const proposalCreatedAt = new Date(Date.now() - 4000);
+  const proposalSubmittedAt = new Date(Date.now() - 1000);
   const policy = await insert(PickupCustodyPolicy, { branchId: branch, revision: 1, status: 'unconfigured', activationEnabled: false });
   const person = await insert(PickupPerson, {
     requesterId: parentId, parentStudentLinkId: parentLinkId, studentId, branchId: branch, enrollmentId,
@@ -211,17 +214,45 @@ beforeEach(async () => {
     validFromDate: payload.validFromDate, validUntilDate: payload.validUntilDate, notes: '', state: 'pending', revision: 1,
     approvalRequestId: approvalId, submissionId, cycle: 1, operationalStatus: 'inactive',
     history: [
-      { action: 'created', revision: 0, actorId: parentId, at: new Date(Date.now() - 4000), fingerprint: '0'.repeat(64) },
-      { action: 'submitted', revision: 1, actorId: parentId, at: new Date(Date.now() - 3000), fingerprint: '1'.repeat(64) },
+      { action: 'created', revision: 0, actorId: parentId, at: proposalCreatedAt, fingerprint: '0'.repeat(64) },
+      { action: 'submitted', revision: 1, actorId: parentId, at: proposalSubmittedAt, fingerprint: submittedFingerprint },
     ],
   });
-  await insert(ApprovalRequest, { _id: approvalId, entityType: 'pickup_authorization', entityId: authorizationId, approvalType: 'pickup_authorization', requesterId: parentId, branchId: branch, reason: 'Synthetic proposal', status: 'pending', pickupRevision: 1, history: [{ action: 'submitted', performedBy: parentId, createdAt: new Date(Date.now() - 1000) }] });
+  await insert(ApprovalRequest, { _id: approvalId, entityType: 'pickup_authorization', entityId: authorizationId, approvalType: 'pickup_authorization', requesterId: parentId, branchId: branch, reason: 'Synthetic proposal', status: 'pending', pickupRevision: 1, __v: 0, history: [{ action: 'submitted', performedBy: parentId, createdAt: proposalSubmittedAt }] });
   await insert(PickupSubmission, {
     _id: submissionId, authorizationId, pickupPersonId, branchId: branch, requesterId: parentId, studentId,
     applicationRevision: 1, personRevision: 0, cycle: 1, payload,
-    fingerprint: pickupFingerprint(studentId, payload), routingVersion: 1, policyId: policy._id, policyRevision: 1,
-    submittedAt: new Date(Date.now() - 1000),
+    fingerprint: submittedFingerprint, routingVersion: 1, policyId: policy._id, policyRevision: 1,
+    submittedAt: proposalSubmittedAt,
   });
+});
+
+test('authenticated Parent can list the seeded proposal used by collector-record scope', async () => {
+  const { pickupSubject } = await import('../src/services/pickup-authorization-access.service');
+  const { pickupDTO, readPickupGraph } = await import('../src/services/pickup-authorization-read.service');
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const row = await PickupAuthorization.findById(authorizationId)
+        .select('+history +notes')
+        .session(session);
+      assert.ok(row);
+      await row.validate();
+      const subject = await pickupSubject(row, session);
+      assert.equal(String(subject.link._id), String(parentLinkId));
+      const graph = await readPickupGraph(row, session);
+      const dto = await pickupDTO(graph, session, false);
+      assert.equal(dto.eligibility.operationallyEligible, false);
+    });
+  } finally {
+    await session.endSession();
+  }
+  const page = await mobilePickupService.list(parentToken, String(studentId));
+  assert.equal(page.items.length, 1);
+  assert.equal(page.items[0]?.authorizationId, String(authorizationId));
+  assert.equal(page.items[0]?.pickupPersonId, String(pickupPersonId));
+  assert.equal(page.items[0]?.state, 'pending');
+  assert.equal(page.items[0]?.eligibility.operationallyEligible, false);
 });
 
 after(async () => {

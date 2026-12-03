@@ -8,6 +8,7 @@ import NotificationInboxScreen from '../screens/notifications/NotificationInboxS
 import ChatWorkspaceScreen from '../screens/chat/ChatWorkspaceScreen';
 import ParentCustodyRecordsScreen from '../screens/parent/ParentCustodyRecordsScreen';
 import ParentCollectorRecordsScreen from '../screens/parent/ParentCollectorRecordsScreen';
+import { colors, typography } from '../theme/hiraDashboard';
 export type ParentStackParamList = {
   ParentWorkspace: undefined;
   ParentLeaveApplications: undefined;
@@ -21,11 +22,23 @@ export type ParentStackParamList = {
 const Stack = createNativeStackNavigator<ParentStackParamList>();
 export default function ParentNavigator() {
   return (
-    <Stack.Navigator initialRouteName="ParentWorkspace">
+    <Stack.Navigator
+      initialRouteName="ParentWorkspace"
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.ink,
+        headerTitleStyle: {
+          fontFamily: typography.bodyStrong.fontFamily,
+          color: colors.ink,
+        },
+        headerShadowVisible: false,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
       <Stack.Screen name="ParentEarlyExitRequests" component={ParentEarlyExitRequestsScreen} options={{ title: 'Early Exit Requests' }} />
       <Stack.Screen name="ParentPickupPersons" component={ParentPickupPersonsScreen} options={{ title: 'Pickup Persons' }} />
-      <Stack.Screen name="ParentCustodyRecords" component={ParentCustodyRecordsScreen} options={{title: 'Custody Records'}} />
-      <Stack.Screen name="ParentCollectorRecords" component={ParentCollectorRecordsScreen} options={{title: 'Collector Records'}} />
+      <Stack.Screen name="ParentCustodyRecords" component={ParentCustodyRecordsScreen} options={{title: 'Custody records'}} />
+      <Stack.Screen name="ParentCollectorRecords" component={ParentCollectorRecordsScreen} options={{title: 'Collector records'}} />
       <Stack.Screen
         name="ParentLeaveApplications"
         component={ParentLeaveApplicationsScreen}

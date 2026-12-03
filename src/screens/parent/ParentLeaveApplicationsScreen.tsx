@@ -21,12 +21,12 @@ import {
   Button,
   DashboardShell,
   DashboardStateCard,
-  ScreenHeading,
   SectionCard,
   StatusBadge,
   WorkspaceTabs,
 } from '../../components/hiraDashboard';
 import { colors, radius, spacing, typography } from '../../theme/hiraDashboard';
+import { ParentPageIntro } from '../../components/parent/ParentUI';
 
 const denied = (failure: unknown) =>
   failure instanceof ApiError && [401, 403, 404].includes(failure.status);
@@ -132,7 +132,8 @@ function Applications({
   const child = children.find(item => item.studentId === selected);
   return (
     <DashboardShell keyboardShouldPersistTaps="handled">
-      <ScreenHeading
+      <ParentPageIntro
+        eyebrow="Family services"
         title="Leave applications"
         subtitle="Private leave applications for your verified children"
       />

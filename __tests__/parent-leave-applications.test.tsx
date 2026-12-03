@@ -611,7 +611,13 @@ test('Parent navigation registers and opens the leave screen', async () => {
   jest.mocked(parentService.children).mockResolvedValue({ items: [] });
   jest.mocked(parentService.me).mockResolvedValue({ fullName: 'Parent' });
   await mount(<ParentWorkspaceScreen />);
-  await press('Leave applications');
+  const leaveAction = tree.root.findAll(
+    node =>
+      node.props.accessibilityLabel === 'Leave applications' &&
+      typeof node.props.onPress === 'function',
+  )[0];
+  expect(leaveAction).toBeDefined();
+  await act(async () => leaveAction.props.onPress());
   expect(mockNavigate).toHaveBeenCalledWith('ParentLeaveApplications');
 });
 
