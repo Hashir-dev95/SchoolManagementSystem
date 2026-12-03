@@ -3,7 +3,8 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "android": "react-native run-android",
+    "android": "node scripts/android.js",
+    "android:acceptance": "node scripts/android.js --acceptance",
     "dev": "node scripts/dev.js",
     "ios": "react-native run-ios",
     "lint": "eslint .",

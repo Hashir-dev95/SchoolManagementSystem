@@ -4,6 +4,7 @@ const {
   readApiOrigins,
   validateApiOrigin,
 } = require('./config/api-origin-policy');
+const {createMetroDevConfigMiddleware} = require('./config/metro-dev-config-middleware');
 
 /**
  * Metro configuration
@@ -19,6 +20,11 @@ const fingerprint = createHash('sha256')
   .digest('hex');
 const config = {
   cacheVersion: `${defaults.cacheVersion}:api-origins-v1:${fingerprint}`,
+  server: {
+    enhanceMiddleware(middleware) {
+      return createMetroDevConfigMiddleware(middleware, origins.development);
+    },
+  },
   transformer: {
     async getTransformOptions(...args) {
       const development = args[1].dev === true;

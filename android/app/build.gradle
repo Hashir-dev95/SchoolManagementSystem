@@ -13,6 +13,8 @@ tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
  * By default you don't need to apply any configuration, just uncomment the lines you need.
  */
 react {
+    // Only the isolated acceptance build uses a separate package/data sandbox.
+    debuggableVariants = ["debug", "debugOptimized", "acceptance"]
     /* Folders */
     //   The root of your project, i.e. where "package.json" lives. Default is '../..'
     // root = file("../../")
@@ -102,6 +104,13 @@ android {
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
+        }
+        acceptance {
+            initWith debug
+            applicationIdSuffix ".g4e2b2_6b_test"
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
+            matchingFallbacks = ["debug"]
+            debuggable true
         }
         release {
             // Caution! In production, you need to generate your own keystore file.
