@@ -1,7 +1,8 @@
 import { Schema, model } from 'mongoose';
+import { installCustodyPolicyCollectionGuards, installCustodyPolicyHistoryIntegrity, installCustodyPolicyMutationGuards } from './custodyPolicyHistoryIntegrity';
 
 const event = new Schema({
-  revision: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+  revision: { type: Number, required: true, min: 1, validate: Number.isSafeInteger, immutable: true },
   actorId: { type: Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
   action: { type: String, enum: ['draft_created', 'draft_updated', 'submitted_for_approval', 'approved', 'withdrawn'], required: true, immutable: true },
   reason: { type: String, required: true, maxlength: 500, immutable: true },
@@ -22,10 +23,13 @@ const schema = new Schema({
 }, { timestamps: true, strict: 'throw', optimisticConcurrency: true });
 schema.index({ branchId: 1, revision: 1 }, { unique: true, name: 'custody_policy_branch_revision_unique' });
 schema.index({ branchId: 1, status: 1, revision: -1 }, { name: 'custody_policy_branch_status_revision' });
+installCustodyPolicyMutationGuards(schema);
+installCustodyPolicyHistoryIntegrity(schema, false);
 schema.pre('validate', function () {
   if (this.status === 'approved' || this.approvedBy || this.approvedAt)
     this.invalidate('status', 'Policy approval requires a future typed authorized workflow');
-  if (!Array.isArray(this.history) || !this.history.length || this.history.length > 100)
+  if (!Array.isArray(this.history) || !this.history.length)
     this.invalidate('history', 'Policy history must be bounded and nonempty');
 });
 export const CustodyPolicyRevision = model('CustodyPolicyRevision', schema);
+installCustodyPolicyCollectionGuards(CustodyPolicyRevision);
