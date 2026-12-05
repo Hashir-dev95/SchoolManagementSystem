@@ -1,6 +1,7 @@
-import { Schema, model } from 'mongoose';
+import { Schema, model, type Document } from 'mongoose';
 import { CustodyPolicyRevision } from './custodyPolicyRevision';
 import { installCustodyPolicyCollectionGuards, installCustodyPolicyHistoryIntegrity, installCustodyPolicyMutationGuards } from './custodyPolicyHistoryIntegrity';
+import { consumeVerifierGrantWriteContext } from '../services/custody-verifier-grant-management.service';
 
 const history = new Schema({
   revision: { type: Number, required: true, min: 1, validate: Number.isSafeInteger, immutable: true },
@@ -37,6 +38,20 @@ schema.pre('validate', function () {
 });
 export const CustodyVerifierGrant = model('CustodyVerifierGrant', schema);
 installCustodyPolicyCollectionGuards(CustodyVerifierGrant);
+for (const method of ['save', '$save'] as const) {
+  const prototype = CustodyVerifierGrant.prototype as unknown as Record<string, unknown>;
+  const original = prototype[method];
+  if (typeof original !== 'function') throw new Error(`Verifier grant ${method} is unavailable`);
+  Object.defineProperty(prototype, method, {
+    configurable: true,
+    value: function (this: Document, ...args: unknown[]) {
+      if (!consumeVerifierGrantWriteContext(this, this.$session())) {
+        throw new Error('Verifier grant writes require an exact authorized service permit');
+      }
+      return Reflect.apply(original, this, args);
+    },
+  });
+}
 
 const guardedConnections = new WeakSet<object>();
 function guardPolicyConnectionBulkWrites(Model: typeof CustodyVerifierGrant) {
