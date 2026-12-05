@@ -101,6 +101,42 @@ const dto = (grant: { _id: unknown; userId: unknown; branchId: unknown; scope: G
 });
 type Base = { identity: JwtPayload | undefined; token: string; branchId: string; scope: GrantScope };
 
+/** Only the current configured manager's active Branch/action choices reach the UI. */
+export async function getVerifierManagementCapabilities(input: { identity: JwtPayload | undefined; token: string }) {
+  const actorId = input.identity?.userId.toLowerCase();
+  const rows = authority().filter(row => row.superAdminUserId === actorId &&
+    (row.studentCustody.length > 0 || row.collectorIdentity.length > 0));
+  if (!rows.length) return fail('management_authority_unconfigured');
+  const branches = await Branch.find({ _id: { $in: rows.map(row => objectId(row.branchId)) }, isActive: true })
+    .select('_id name code').read('primary').lean();
+  const names = new Map(branches.map(branch => [String(branch._id), { name: branch.name, code: branch.code }]));
+  const first = rows.find(row => names.has(row.branchId));
+  if (!first) return fail('unavailable');
+  const scope = first.studentCustody.length ? 'student_custody' : 'collector_identity';
+  await authorized({ ...input, branchId: first.branchId, scope },
+    (scope === 'student_custody' ? first.studentCustody : first.collectorIdentity)[0]);
+  return { maxValidityDays: maxDays(), branches: rows.filter(row => names.has(row.branchId)).map(row => ({
+    id: row.branchId, name: names.get(row.branchId)!.name, code: names.get(row.branchId)!.code,
+    categories: [
+      ...(row.studentCustody.length ? [{ scope: 'student_custody' as const, actions: row.studentCustody }] : []),
+      ...(row.collectorIdentity.length ? [{ scope: 'collector_identity' as const, actions: row.collectorIdentity }] : []),
+    ],
+  })) };
+}
+
+export async function listEligibleVerifierPrincipals(input: Base & { limit?: number; beforeId?: string }) {
+  const context = await authorized(input, 'issue');
+  const limit = input.limit ?? 25;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) return fail('invalid_identity');
+  const before = input.beforeId === undefined ? undefined : objectId(input.beforeId);
+  if (input.beforeId !== undefined && !before) return fail('invalid_identity');
+  const query = User.find().where('branchId').equals(context.branchId).where('role').equals('principal')
+    .where('isActive').equals(true);
+  if (before) query.where({ _id: { $lt: before } });
+  const principals = await query.select('_id fullName').sort({ _id: -1 }).limit(limit).read('primary').lean();
+  return principals.map(principal => ({ id: String(principal._id), name: principal.fullName }));
+}
+
 function mutationConflict(error: unknown): never {
   if (error instanceof RequestContractError && error.status === 404) return fail('unavailable');
   if (error instanceof mongoose.Error.VersionError ||
