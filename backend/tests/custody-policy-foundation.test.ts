@@ -38,11 +38,15 @@ async function seedSession(userId: mongoose.Types.ObjectId, role = 'student') {
 }
 
 async function seedGrant(userId: mongoose.Types.ObjectId, branchId: mongoose.Types.ObjectId, overrides: Record<string, unknown> = {}) {
-  return CustodyVerifierGrant.create({
-    userId, branchId, scope: 'student_custody', revision: 1, status: 'active',
+  const fixture = {
+    _id: oid(), userId, branchId, scope: 'student_custody', revision: 1, status: 'active',
     validFrom: new Date(Date.now() - 60_000), validUntil: new Date(Date.now() + 60_000),
     createdBy: userId, history: [grantHistoryEvent(userId)], ...overrides,
-  });
+  };
+  // Raw driver access is confined to this isolated database fixture. It
+  // cannot be reached through the production model or management service.
+  await mongoose.connection.db!.collection(CustodyVerifierGrant.collection.name).insertOne(fixture);
+  return CustodyVerifierGrant.findById(fixture._id).select('+history').orFail();
 }
 
 async function insertPolicy(branchId: mongoose.Types.ObjectId, configuration: unknown) {
@@ -118,10 +122,12 @@ test('database indexes reject duplicate policy and verifier revisions', async ()
     status: 'active' as const, validFrom: new Date(Date.now() - 60_000), validUntil: new Date(Date.now() + 60_000),
     createdBy: actorId, history: [grantHistoryEvent(actorId)],
   };
-  const firstGrant = await CustodyVerifierGrant.create(grantData);
-  assert.equal(await CustodyVerifierGrant.countDocuments({ _id: firstGrant._id }), 1);
+  const rawGrants = mongoose.connection.db!.collection(CustodyVerifierGrant.collection.name);
+  const firstGrantId = oid();
+  await rawGrants.insertOne({ _id: firstGrantId, ...grantData });
+  assert.equal(await CustodyVerifierGrant.countDocuments({ _id: firstGrantId }), 1);
   await assert.rejects(
-    CustodyVerifierGrant.create(grantData),
+    rawGrants.insertOne({ _id: oid(), ...grantData }),
     error => assertDuplicateIndex(error, { userId: 1, branchId: 1, scope: 1, revision: 1 }),
   );
 });
@@ -180,7 +186,7 @@ test('grant identity edits are rejected and original persisted identities remain
   const grant = await seedGrant(actorId, state.branch._id);
   const originalGrant = { userId: String(grant.userId), branchId: String(grant.branchId), scope: grant.scope, createdBy: String(grant.createdBy) };
   grant.userId = oid(); grant.branchId = state.foreign._id; grant.scope = 'collector_identity'; grant.createdBy = state.foreign._id;
-  await assert.rejects(grant.save(), error => {
+  await assert.rejects(grant.validate(), error => {
     assert.ok(error instanceof mongoose.Error.ValidationError);
     for (const path of ['userId', 'branchId', 'scope', 'createdBy']) assert.equal(error.errors[path]?.name, 'StrictModeError');
     return true;
@@ -228,7 +234,7 @@ test('policy edits append exactly one event without changing the business revisi
   assert.deepEqual(stored.configuration, { separationOfDuties: 'required', validityDays: 30 });
 });
 
-test('grant lifecycle appends one event and advances its business revision exactly once', async () => {
+test('ordinary model consumers cannot persist grant lifecycle events', async () => {
   const actorId = state.user._id as mongoose.Types.ObjectId;
   const grant = await seedGrant(actorId, state.branch._id);
   grant.revision = 2;
@@ -236,12 +242,12 @@ test('grant lifecycle appends one event and advances its business revision exact
   grant.revokedBy = actorId;
   grant.revokedAt = new Date();
   grant.history.push(revokedHistoryEvent(2, actorId) as unknown as typeof grant.history[number]);
-  await grant.save();
+  assert.throws(() => grant.save(), /exact authorized service permit/);
 
   const stored = await CustodyVerifierGrant.findById(grant._id).select('+history').orFail();
-  assert.equal(stored.revision, 2);
-  assert.equal(stored.status, 'revoked');
-  assert.deepEqual(stored.history.map(item => item.revision), [1, 2]);
+  assert.equal(stored.revision, 1);
+  assert.equal(stored.status, 'active');
+  assert.deepEqual(stored.history.map(item => item.revision), [1]);
 });
 
 test('persisted policy history modification, removal, reordering and replacement are rejected atomically', async () => {
@@ -291,7 +297,7 @@ test('persisted policy history modification, removal, reordering and replacement
   grantBefore.revokedBy = actorId;
   grantBefore.revokedAt = new Date();
   grantBefore.history.push(revokedHistoryEvent(2, actorId) as unknown as typeof grantBefore.history[number]);
-  await assert.rejects(grantBefore.save(), error => assertImmutableHistoryError(error, 'history.0.reason'));
+  await assert.rejects(grantBefore.validate(), error => assertImmutableHistoryError(error, 'history.0.reason'));
   const storedGrant = await CustodyVerifierGrant.findById(grant._id).select('+history').orFail();
   assert.equal(storedGrant.revision, 1);
   assert.deepEqual(storedGrant.history.map(item => ({
@@ -319,7 +325,7 @@ test('persisted event revisions and business revisions cannot be reassigned', as
   }));
   grant.revision = 3;
   grant.history.push(revokedHistoryEvent(2, actorId) as unknown as typeof grant.history[number]);
-  await assert.rejects(grant.save(), error => error instanceof mongoose.Error.ValidationError && /exactly once/.test(error.message));
+  await assert.rejects(grant.validate(), error => error instanceof mongoose.Error.ValidationError && /exactly once/.test(error.message));
   const storedGrant = await CustodyVerifierGrant.findById(grant._id).select('+history').orFail();
   assert.equal(storedGrant.revision, 1);
   assert.deepEqual(storedGrant.history.map(item => ({
@@ -372,7 +378,7 @@ test('query, replacement, bulk, aggregate and connection bulk mutation paths are
   assert.deepEqual(stored.history.map(item => item.toObject()), originalHistory);
 });
 
-test('concurrent grant lifecycle saves use optimistic business revision conflict handling', async () => {
+test('concurrent direct grant lifecycle saves cannot obtain service permits', async () => {
   const actorId = state.user._id as mongoose.Types.ObjectId;
   const grant = await seedGrant(actorId, state.branch._id);
   const first = await CustodyVerifierGrant.findById(grant._id).select('+history').orFail();
@@ -386,11 +392,9 @@ test('concurrent grant lifecycle saves use optimistic business revision conflict
   };
   prepareRevocation(first, 'First concurrent revocation');
   prepareRevocation(second, 'Second concurrent revocation');
-  const outcomes = await Promise.allSettled([first.save(), second.save()]);
-  assert.equal(outcomes.filter(outcome => outcome.status === 'fulfilled').length, 1);
-  const rejected = outcomes.find(outcome => outcome.status === 'rejected');
-  assert.ok(rejected && rejected.status === 'rejected' && rejected.reason instanceof mongoose.Error.VersionError);
+  assert.throws(() => first.save(), /exact authorized service permit/);
+  assert.throws(() => second.save(), /exact authorized service permit/);
   const stored = await CustodyVerifierGrant.findById(grant._id).select('+history').orFail();
-  assert.equal(stored.revision, 2);
-  assert.equal(stored.history.length, 2);
+  assert.equal(stored.revision, 1);
+  assert.equal(stored.history.length, 1);
 });
