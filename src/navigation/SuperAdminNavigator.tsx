@@ -10,6 +10,7 @@ import SuperAdminBranchDetailsScreen from '../screens/superAdmin/SuperAdminBranc
 import CreatePrincipalScreen from '../screens/superAdmin/CreatePrincipalScreen';
 import CreateTeacherScreen from '../screens/superAdmin/CreateTeacherScreen';
 import SuperAdminSettingsScreen from '../screens/superAdmin/SuperAdminSettingsScreen';
+import VerifierManagementScreen from '../screens/superAdmin/VerifierManagementScreen';
 export type SuperAdminStackParamList = {
   Rooms: undefined;
   TimetableAdmin: undefined;
@@ -20,6 +21,7 @@ export type SuperAdminStackParamList = {
   CreatePrincipal: undefined;
   CreateTeacher: undefined;
   SuperAdminBranchDetails: { branchId: string };
+  VerifierManagement: undefined;
 };
 
 const Stack = createNativeStackNavigator<SuperAdminStackParamList>();
@@ -51,6 +53,8 @@ const SuperAdminNavigator = () => {
           headerTitleStyle: { fontFamily: 'Nunito-Bold', fontSize: 18 },
         }}
       />
+      <Stack.Screen name="VerifierManagement" component={VerifierManagementScreen}
+        options={{title: 'Verifier management', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a'}} />
       <Stack.Screen
         name="SuperAdminBranchDetails"
         component={SuperAdminBranchDetailsScreen}

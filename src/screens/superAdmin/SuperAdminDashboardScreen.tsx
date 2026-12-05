@@ -29,6 +29,7 @@ import {
 import { SuperAdminStackParamList } from '../../navigation/SuperAdminNavigator';
 import { HiraHeader, StatusPill } from '../../components/ui/HiraUI';
 import { TeacherProvisioningCard } from './TeacherProvisioningCard';
+import { verifierGrantService } from '../../services/admin/verifierGrantService';
 import {
   HeroBanner,
   ScreenHeading,
@@ -103,6 +104,17 @@ const SuperAdminDashboardScreen = () => {
   const [activeTab, setActiveTab] = useState<
     'home' | 'operations' | 'administration'
   >('home');
+  const [canManageVerifierGrants, setCanManageVerifierGrants] = useState(false);
+  useEffect(() => {
+    let current = true;
+    setCanManageVerifierGrants(false);
+    if (activeTab === 'administration' && accessToken && user?.role === 'super_admin') {
+      verifierGrantService.capabilities(accessToken).then(result => {
+        if (current) setCanManageVerifierGrants(result.data.branches.length > 0);
+      }).catch(() => { if (current) setCanManageVerifierGrants(false); });
+    }
+    return () => { current = false; };
+  }, [activeTab, accessToken, user?.id, user?.role]);
   const scrollViewRef = useRef<ScrollView>(null);
   const branchesSectionYRef = useRef(0);
 
@@ -673,6 +685,14 @@ const SuperAdminDashboardScreen = () => {
                 </TouchableOpacity>
               </View>
             )}
+            {canManageVerifierGrants ? <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Verifier administration</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Verifier management"
+                style={styles.toolCard} onPress={() => navigation.navigate('VerifierManagement')}>
+                <Text style={styles.toolCardTitle}>Verifier management</Text>
+                <Text style={styles.toolCardText}>Review scoped administrative grants for Principals.</Text>
+              </TouchableOpacity>
+            </View> : null}
             {hasPermission(
               user?.role,
               PERMISSIONS.PRIVILEGED_REQUESTS_MANAGE,

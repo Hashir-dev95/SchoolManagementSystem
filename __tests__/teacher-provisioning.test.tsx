@@ -8,6 +8,7 @@ import { TeacherProvisioningCard } from '../src/screens/superAdmin/TeacherProvis
 import SuperAdminNavigator from '../src/navigation/SuperAdminNavigator';
 import { adminService } from '../src/services/admin/adminService';
 import { apiClient } from '../src/services/api/apiClient';
+import {verifierGrantService} from '../src/services/admin/verifierGrantService';
 let mockRole = 'super_admin';
 const mockNavigate = jest.fn();
 jest.setTimeout(20000);
@@ -71,6 +72,7 @@ beforeEach(() => {
   createSpy = jest
     .spyOn(adminService, 'createTeacher')
     .mockResolvedValue(confirmed as any);
+  jest.spyOn(verifierGrantService, 'capabilities').mockRejectedValue(new Error('Unconfigured'));
 });
 afterEach(async () => {
   await act(async () => {
@@ -79,6 +81,8 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 test('authorized Administration entry opens the Teacher route in the real dashboard', async () => {
+  jest.mocked(verifierGrantService.capabilities).mockResolvedValue({success: true, data: {maxValidityDays: 30,
+    branches: [{id: 'branch', name: 'Branch A', code: 'AA', categories: [{scope: 'student_custody', actions: ['issue', 'read', 'revoke']}]}]}});
   jest.spyOn(adminService, 'getDashboard').mockResolvedValue({
     data: { branches: { total: 0, active: 0, inactive: 0, list: [] } },
   } as any);
@@ -105,6 +109,9 @@ test('authorized Administration entry opens the Teacher route in the real dashbo
       typeof n.props.onPress === 'function',
   )[0];
   await act(async () => administration.props.onPress());
+  const verifierEntry = tree.root.findAll(n => n.props.accessibilityLabel === 'Verifier management' && typeof n.props.onPress === 'function')[0];
+  await act(async () => verifierEntry.props.onPress());
+  expect(mockNavigate).toHaveBeenCalledWith('VerifierManagement');
   expect(tree.root.findAllByType(TeacherProvisioningCard)).toHaveLength(1);
   await act(async () => button(tree, 'Create Teacher').props.onPress());
   expect(mockNavigate).toHaveBeenCalledWith('CreateTeacher');
@@ -125,6 +132,7 @@ test('new route is registered and Principal/settings routes remain', async () =>
       'SuperAdminSettings',
       'SuperAdminDashboard',
       'SuperAdminBranchDetails',
+      'VerifierManagement',
     ]),
   );
 });
