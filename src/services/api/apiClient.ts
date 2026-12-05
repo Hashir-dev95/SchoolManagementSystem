@@ -1,5 +1,5 @@
 import {getApiBaseUrl} from './apiConfig';
-import ReactNativeBlobUtil from 'react-native-blob-util';
+import ReactNativeBlobUtil, {getUUID} from 'react-native-blob-util';
 const DEFAULT_TIMEOUT_MS = 10000;
 
 export class ApiError extends Error {
@@ -27,6 +27,17 @@ interface RawFileOptions {
   timeoutMs?: number;
   signal?: AbortSignal;
   onProgress?: (sent: number, total: number) => void;
+}
+
+export type PrivateDownload = Readonly<{path: string; contentType: 'application/pdf' | 'image/png' | 'image/jpeg'; byteLength: number; dispose: () => Promise<void>}>;
+const privateDocumentDirectory = () => `${ReactNativeBlobUtil.fs.dirs.CacheDir}/school-review-documents`;
+export async function cleanupAbandonedReviewerDocuments() {
+  const directory = privateDocumentDirectory();
+  try {
+    const entries = await ReactNativeBlobUtil.fs.ls(directory);
+    await Promise.all(entries.filter(name => /^school-review-[a-f0-9-]+\.tmp$/i.test(name))
+      .map(name => ReactNativeBlobUtil.fs.unlink(`${directory}/${name}`).catch(() => undefined)));
+  } catch { /* An absent or inaccessible private cache needs no cleanup. */ }
 }
 
 export const apiClient = {
@@ -108,5 +119,33 @@ export const apiClient = {
       signal?.removeEventListener('abort', cancel);
       if (signal?.aborted && cancellation) await cancellation;
     }
+  },
+
+  /** Authenticated, bounded download into this app's private cache. Redirects are forbidden. */
+  downloadPrivate: async (endpoint: string, options: {token: string; signal?: AbortSignal; onProgress?: (received: number, total: number) => void}): Promise<PrivateDownload> => {
+    const directory = privateDocumentDirectory();
+    await ReactNativeBlobUtil.fs.mkdir(directory).catch(() => undefined);
+    const path = `${directory}/school-review-${getUUID()}.tmp`;
+    if (options.signal?.aborted) throw new Error('Document retrieval was cancelled.');
+    const task = ReactNativeBlobUtil.config({path, timeout: 120_000, followRedirect: false}).fetch('GET', `${getApiBaseUrl()}${endpoint}`,
+      {Authorization: `Bearer ${options.token}`, Accept: 'application/pdf, image/png, image/jpeg'});
+    const cancel = () => {task.cancel().catch(() => undefined);};
+    options.signal?.addEventListener('abort', cancel, {once: true});
+    if (options.signal?.aborted) cancel();
+    try {
+      task.progress((received, total) => { if (received > 10_000_000) cancel(); else options.onProgress?.(received, total); });
+      const response = await task;
+      if (options.signal?.aborted) throw new Error('Document retrieval was cancelled.');
+      if (!response.ok) throw new ApiError(response.status, 'Document is unavailable.');
+      if (response.url && response.url !== `${getApiBaseUrl()}${endpoint}`) throw new Error('Document response was redirected.');
+      const type = response.headers['content-type']?.split(';', 1)[0]?.trim().toLowerCase();
+      if (type !== 'application/pdf' && type !== 'image/png' && type !== 'image/jpeg') throw new Error('Unsupported document response.');
+      const stat = await ReactNativeBlobUtil.fs.stat(path);
+      if (stat.type !== 'file' || stat.size < 1 || stat.size > 10_000_000 || response.path() !== path) throw new Error('Document response exceeded the safe limit.');
+      return {path, contentType: type, byteLength: stat.size, dispose: async () => {await ReactNativeBlobUtil.fs.unlink(path).catch(() => undefined);}};
+    } catch (error) {
+      await ReactNativeBlobUtil.fs.unlink(path).catch(() => undefined);
+      throw error;
+    } finally { options.signal?.removeEventListener('abort', cancel); }
   },
 };

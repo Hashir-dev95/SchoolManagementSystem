@@ -17,11 +17,13 @@ jest.mock('../src/services/parent/parentService',()=>({parentService:{children:j
 jest.mock('../src/services/parent/pickupAuthorizationService',()=>({pickupAuthorizationService:{list:jest.fn()},pickupOperationId:()=> {mockOperationSequence+=1;return mockOperationSequence===1?'op-generated-12345':`op-generated-${mockOperationSequence}`;}}));
 jest.mock('../src/services/custody/custodyRecordService',()=>({custodyRecordService:{operationId:()=> {mockOperationSequence+=1;return mockOperationSequence===1?'op-generated-12345':`op-generated-${mockOperationSequence}`;},parentStudent:{list:jest.fn(),detail:jest.fn(),create:jest.fn(),edit:jest.fn(),action:jest.fn()},parentCollector:{list:jest.fn(),detail:jest.fn(),create:jest.fn(),edit:jest.fn(),action:jest.fn()},principal:{list:jest.fn(),detail:jest.fn(),action:jest.fn()},uploadEvidenceFile:jest.fn(),associateEvidence:jest.fn()},custodyErrorMessage:()=>'Request failed',custodyStateLabel:(state:string)=>state==='review_completed'?'Administrative review completed':state.replaceAll('_',' ')}));
 jest.mock('../src/services/custody/evidenceFileService',()=>({selectEvidenceDocument:jest.fn(),stageEvidenceBounded:jest.fn(),cleanupStagedEvidence:jest.fn().mockResolvedValue(undefined),EvidenceFileError:class extends Error{}}));
+jest.mock('../src/services/custody/reviewerDocumentService',()=>({reviewerDocumentService:{download:jest.fn(),page:jest.fn()}}));
 import {parentService} from '../src/services/parent/parentService';
 import {pickupAuthorizationService} from '../src/services/parent/pickupAuthorizationService';
 import {custodyRecordService} from '../src/services/custody/custodyRecordService';
 import {cleanupStagedEvidence,selectEvidenceDocument,stageEvidenceBounded} from '../src/services/custody/evidenceFileService';
 import {ApiError} from '../src/services/api/apiClient';
+import {reviewerDocumentService} from '../src/services/custody/reviewerDocumentService';
 const {FocusContext}=jest.requireMock('@react-navigation/native');
 const child=(id:string):VerifiedChild=>({studentId:id,fullName:`Child ${id}`,admissionNumber:id,email:'private@test.invalid',relationship:'guardian',enrollment:{enrollmentId:`enroll-${id}`,branch:{id:'branch-a',name:'Branch A'},schoolClass:{id:'class',name:'Class 1'},section:{id:'section',name:'A'},academicPeriod:{id:'period',name:'2026'}}} as VerifiedChild);
 const row=(id='record-a'):CustodyRecord=>({id,branchId:'branch-a',studentId:'student-a',enrollmentId:'enroll-student-a',academicPeriodId:'period',classId:'class',sectionId:'section',state:'draft',revision:1,summary:'A private custody summary',createdAt:'2026-01-01T00:00:00.000Z',updatedAt:'2026-01-01T00:00:00.000Z',evidence:[]});
@@ -47,3 +49,70 @@ test('Parent resubmits a changes-requested record with its latest expected revis
 test('Parent withdrawal uses the current submitted-record revision',async()=>{jest.mocked(custodyRecordService.parentStudent.action).mockResolvedValueOnce({...row(),state:'withdrawn',revision:4});jest.mocked(custodyRecordService.parentStudent.detail).mockResolvedValueOnce({...detail,record:{...detail.record,state:'submitted',revision:3}});await mount(<ParentScreen/>);await act(async()=>buttons().find(x=>x.props.title==='Open record')!.props.onPress?.());await press('Withdraw request');expect(custodyRecordService.parentStudent.action).toHaveBeenCalledWith('token-a','student-a','record-a','withdraw',3,'op-generated-12345');});
 test('Principal completion uses typed review action and never implies custody or release approval',async()=>{mockAuth={user:{id:'principal-a',role:'principal',branchId:'branch-a'},accessToken:'principal-token',logout:jest.fn().mockResolvedValue(undefined)};await mount(<PrincipalScreen route={{params:{kind:'student',scopeId:'student-a',enrollmentId:'enroll-a'}}}/>);await act(async()=>buttons().find(x=>x.props.title==='Open record')!.props.onPress?.());await change('Administrative review reason','Record details reviewed');await press('Complete administrative review');expect(custodyRecordService.principal.action).toHaveBeenCalledWith('principal-token','student','record-a','complete_review',1,'Record details reviewed','op-generated-12345');expect(JSON.stringify(tree.toJSON())).toContain('This is not verification or release approval.');expect(JSON.stringify(tree.toJSON())).not.toContain('Approved for pickup');});
 test('Principal 403 concealment clears scoped private record data',async()=>{mockAuth={user:{id:'principal-a',role:'principal',branchId:'branch-a'},accessToken:'principal-token',logout:jest.fn().mockResolvedValue(undefined)};jest.mocked(custodyRecordService.principal.list).mockRejectedValueOnce(new ApiError(403,'forbidden'));await mount(<PrincipalScreen route={{params:{kind:'student',scopeId:'student-a',enrollmentId:'enroll-a'}}}/>);expect(JSON.stringify(tree.toJSON())).not.toContain('A private custody summary');expect(JSON.stringify(tree.toJSON())).toContain('Request failed');});test('Principal review uses the provided Student/enrollment scope and does not execute an action on read',async()=>{mockAuth={user:{id:'principal-a',role:'principal',branchId:'branch-a'},accessToken:'principal-token',logout:jest.fn().mockResolvedValue(undefined)};await mount(<PrincipalScreen route={{params:{kind:'student',scopeId:'student-a',enrollmentId:'enroll-a'}}}/>);expect(custodyRecordService.principal.list).toHaveBeenCalledWith('principal-token','student','student-a','enroll-a',undefined);expect(JSON.stringify(tree.toJSON())).toContain('Scoped administrative records');expect(custodyRecordService.principal.action).not.toHaveBeenCalled();});
+
+const documentRow=()=>({...row(),evidence:[{evidenceId:'evidence-a',revision:1,contentType:'application/pdf' as const,byteLength:200,attachedAt:'2026-01-01T00:00:00.000Z'}]});
+const principalScreen=()=>{mockAuth={user:{id:'principal-a',role:'principal',branchId:'branch-a'},accessToken:'principal-token',logout:jest.fn().mockResolvedValue(undefined)};return <PrincipalScreen route={{params:{kind:'student',scopeId:'student-a',enrollmentId:'enroll-a'}}}/>;};
+
+test('Principal sees attached supporting documents and a private in-app PDF preview',async()=>{
+  const document={path:'/private/cache/school-review-documents/school-review-test.tmp',contentType:'application/pdf' as const,byteLength:200,dispose:jest.fn().mockResolvedValue(undefined)};
+  jest.mocked(custodyRecordService.principal.detail).mockResolvedValue({record:documentRow(),history:detail.history});
+  jest.mocked(reviewerDocumentService.download).mockResolvedValue(document);
+  jest.mocked(reviewerDocumentService.page).mockResolvedValue({image:'synthetic-image',pageCount:2});
+  await mount(principalScreen()); await press('Open record');
+  expect(JSON.stringify(tree.toJSON())).toContain('Supporting documents');
+  await press('View document');
+  expect(reviewerDocumentService.download).toHaveBeenCalledWith('principal-token','student','record-a','evidence-a',expect.anything(),expect.any(Function));
+  expect(JSON.stringify(tree.toJSON())).toContain('PDF page 1');
+  await press('Next page'); expect(reviewerDocumentService.page).toHaveBeenLastCalledWith(document,1);
+  await press('Close document'); expect(document.dispose).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(tree.toJSON())).not.toContain('synthetic-image');
+  expect(JSON.stringify(tree.toJSON())).not.toContain('Approved for pickup');
+});
+
+test('Principal document denial clears protected record detail and triggers session lifecycle on 401',async()=>{
+  jest.mocked(custodyRecordService.principal.detail).mockResolvedValue({record:documentRow(),history:detail.history});
+  jest.mocked(reviewerDocumentService.download).mockRejectedValue(new ApiError(401,'expired'));
+  await mount(principalScreen()); await press('Open record'); await press('View document');
+  expect(mockAuth.logout).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(tree.toJSON())).not.toContain('A private custody summary');
+});
+
+test('Principal focus change aborts a pending private download and discards late bytes',async()=>{
+  const document={path:'/private/cache/school-review-documents/school-review-stale.tmp',contentType:'image/png' as const,byteLength:200,dispose:jest.fn().mockResolvedValue(undefined)};
+  let resolveDownload!:(file:typeof document)=>void;
+  jest.mocked(custodyRecordService.principal.detail).mockResolvedValue({record:documentRow(),history:detail.history});
+  jest.mocked(reviewerDocumentService.download).mockReturnValue(new Promise(resolve=>{resolveDownload=resolve;}));
+  const screen=principalScreen(); await mount(screen); await press('Open record');
+  act(()=>{buttons().find(x=>x.props.title==='View document')!.props.onPress?.();});
+  const signal=jest.mocked(reviewerDocumentService.download).mock.calls[0][4];
+  await act(async()=>tree.update(<FocusContext.Provider value={false}>{screen}</FocusContext.Provider>));
+  expect(signal?.aborted).toBe(true);
+  await act(async()=>resolveDownload(document));
+  expect(document.dispose).toHaveBeenCalled();
+  expect(JSON.stringify(tree.toJSON())).not.toContain('school-review-stale.tmp');
+});
+
+test('Principal document outage keeps review detail available without presenting a viewer',async()=>{
+  jest.mocked(custodyRecordService.principal.detail).mockResolvedValue({record:documentRow(),history:detail.history});
+  jest.mocked(reviewerDocumentService.download).mockRejectedValue(new ApiError(503,'unavailable'));
+  await mount(principalScreen()); await press('Open record'); await press('View document');
+  expect(JSON.stringify(tree.toJSON())).toContain('A private custody summary');
+  expect(JSON.stringify(tree.toJSON())).toContain('Request failed');
+  expect(JSON.stringify(tree.toJSON())).not.toContain('Supporting document image');
+  expect(custodyRecordService.principal.action).not.toHaveBeenCalled();
+});
+
+test('Principal record switch aborts a pending download and disposes late private bytes',async()=>{
+  const document={path:'/private/cache/school-review-documents/school-review-old.tmp',contentType:'image/jpeg' as const,byteLength:200,dispose:jest.fn().mockResolvedValue(undefined)};
+  let resolveDownload!:(file:typeof document)=>void;
+  jest.mocked(custodyRecordService.principal.detail).mockResolvedValue({record:documentRow(),history:detail.history});
+  jest.mocked(reviewerDocumentService.download).mockReturnValue(new Promise(resolve=>{resolveDownload=resolve;}));
+  await mount(principalScreen()); await press('Open record');
+  act(()=>{buttons().find(x=>x.props.title==='View document')!.props.onPress?.();});
+  const signal=jest.mocked(reviewerDocumentService.download).mock.calls[0][4];
+  await press('Back to scoped records');
+  expect(signal?.aborted).toBe(true);
+  await act(async()=>resolveDownload(document));
+  expect(document.dispose).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(tree.toJSON())).not.toContain('school-review-old.tmp');
+});

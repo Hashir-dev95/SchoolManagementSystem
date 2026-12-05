@@ -34,6 +34,7 @@ import {ensureGateFoundationIndexes} from './models/gateFoundation';
 import {ensurePickupAuthorizationIndexes} from './models/pickupAuthorization';
 import {ensureEarlyExitIndexes} from './models/earlyExitRequest';
 import {ensureCustodyVerifierIndexes} from './models/custodyVerifierGrant';
+import {ensureCustodyEvidenceAccessAuditIndexes} from './models/custodyEvidenceAccessAudit';
 import {ensureProtectedEvidenceIndexes} from './models/protectedEvidence';
 import {ensureStudentCustodyRecordIndexes} from './models/studentCustodyRecord';
 import {ensureCollectorVerificationRecordIndexes} from './models/collectorVerificationRecord';
@@ -83,6 +84,7 @@ const startServer = async (): Promise<void> => {
   await initializeRequiredIndexes('pickupAuthorization.ensureIndexes', ensurePickupAuthorizationIndexes);
   await initializeRequiredIndexes('earlyExit.ensureIndexes', ensureEarlyExitIndexes);
   await initializeRequiredIndexes('custodyVerifier.ensureIndexes', ensureCustodyVerifierIndexes);
+  await initializeRequiredIndexes('custodyEvidenceAccessAudit.ensureIndexes', ensureCustodyEvidenceAccessAuditIndexes);
   await initializeRequiredIndexes('protectedEvidence.ensureIndexes', ensureProtectedEvidenceIndexes);
   await initializeRequiredIndexes('studentCustodyRecord.ensureIndexes', ensureStudentCustodyRecordIndexes);
   await initializeRequiredIndexes('collectorVerificationRecord.ensureIndexes', ensureCollectorVerificationRecordIndexes);
