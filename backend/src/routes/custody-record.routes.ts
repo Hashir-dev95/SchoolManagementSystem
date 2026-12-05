@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from 'express';
+import {randomUUID} from 'node:crypto';
 import { authenticateToken, type AuthenticatedRequest } from '../middleware/auth.middleware';
 import { requireRole } from '../middleware/rbac.middleware';
 import { requirePermission } from '../middleware/permission.middleware';
@@ -11,6 +12,7 @@ import { protectedEvidenceRuntime } from '../services/protected-evidence-runtime
 import type { EvidenceAuthorizationRequest } from '../services/protected-evidence.service';
 import type { RecordPageDto } from '../services/custody-record-api.contract';
 import type { EvidenceActor } from '../services/protected-evidence.service';
+import {EvidenceInspectionError, inspectCustodyEvidence, recordEvidenceAccess, type InspectionKind} from '../services/custody-evidence-inspection.service';
 
 type SafeActor = EvidenceActor;
 const operationPattern = /^[A-Za-z0-9._:-]{12,128}$/;
@@ -101,6 +103,9 @@ async function actorFromRequest(req: AuthenticatedRequest): Promise<SafeActor> {
 }
 
 function statusFor(error: unknown) {
+  if (error instanceof EvidenceInspectionError) return error.code === 'service_unavailable'
+    ? {status: 503, message: 'Protected evidence is unavailable'}
+    : {status: 404, message: 'Document is unavailable'};
   if (error instanceof ApiError) return { status: error.status, message: error.message };
   const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
   if (code === 'not_found') return { status: 404, message: 'Record is unavailable' };
@@ -110,6 +115,48 @@ function statusFor(error: unknown) {
   if (code === 'conflict' || code === 'operation_conflict') return { status: 409, message: 'The record changed; refresh and retry' };
   if (code.includes('evidence') || code.includes('storage') || code.includes('scan') || code === 'not_available') return { status: 503, message: 'Protected evidence is unavailable' };
   return { status: 500, message: 'Custody record service is unavailable' };
+}
+function evidenceEndpoint(kind: InspectionKind) {
+  return async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    let content: Buffer | undefined;
+    let actor: SafeActor | undefined;
+    let recordId: string | undefined;
+    let evidenceId: string | undefined;
+    const requestId = randomUUID();
+    try {
+      requireDetailRead(req);
+      actor = await actorFromRequest(req);
+      recordId = param(req, 'recordId');
+      const rawEvidenceId = req.params.evidenceId;
+      if (typeof rawEvidenceId !== 'string' || !/^[a-f0-9]{32}$/.test(rawEvidenceId)) throw new ApiError(404, 'Document is unavailable');
+      evidenceId = rawEvidenceId;
+      const result = await inspectCustodyEvidence({requestId, actor, kind, recordId, evidenceId});
+      content = result.content;
+      const safeType = result.contentType;
+      if (!['application/pdf', 'image/png', 'image/jpeg'].includes(safeType)) throw new ApiError(503, 'Protected evidence is unavailable');
+      const extension = safeType === 'application/pdf' ? 'pdf' : safeType === 'image/png' ? 'png' : 'jpg';
+      res.setHeader('Content-Type', safeType);
+      res.setHeader('Content-Disposition', `inline; filename="supporting-document.${extension}"`);
+      res.setHeader('Content-Length', content.length);
+      const bytes = content;
+      let finished = false;
+      res.once('finish', () => { finished = true; bytes.fill(0); recordEvidenceAccess({requestId, actor: actor!, kind, recordId: recordId!, evidenceId: evidenceId!, outcome: 'response_finished'}).catch(() => undefined); });
+      res.once('close', () => { if (finished) return; bytes.fill(0); recordEvidenceAccess({requestId, actor: actor!, kind, recordId: recordId!, evidenceId: evidenceId!, outcome: 'connection_closed'}).catch(() => undefined); });
+      res.end(bytes);
+    } catch (error) {
+      content?.fill(0);
+      if (actor && recordId && evidenceId) {
+        recordEvidenceAccess({requestId, actor, kind, recordId, evidenceId,
+          outcome: error instanceof EvidenceInspectionError && error.code === 'service_unavailable' ? 'unavailable' : 'denied'}).catch(() => undefined);
+      }
+      const result = statusFor(error);
+      res.status(result.status === 403 ? 404 : result.status).json({success: false,
+        message: result.status === 403 ? 'Document is unavailable' : result.message});
+    }
+  };
 }
 function endpoint(run: (req: AuthenticatedRequest, actor: SafeActor) => Promise<unknown>, status = 200, concealAuthority = false) {
   return async (req: AuthenticatedRequest, res: Response) => {
@@ -232,6 +279,7 @@ principalCustodyRecordsRouter.get('/', endpoint(async (req, actor) => {
   return pageResponse(result.items, result.nextCursor);
 }));
 principalCustodyRecordsRouter.get('/:recordId', endpoint(async (req, actor) => { requireDetailRead(req); return studentCustodyRecordService.read({ actor, recordId: param(req, 'recordId') }); }, 200, true));
+principalCustodyRecordsRouter.get('/:recordId/evidence/:evidenceId', evidenceEndpoint('student'));
 principalCustodyRecordsRouter.post('/:recordId/actions/:action', endpoint(async (req, actor) => {
   const action = req.params.action;
   if (typeof action !== 'string' || !reviewerActions.has(action)) throw new ApiError(404, 'Operation is unavailable');
@@ -248,6 +296,7 @@ principalCollectorRecordsRouter.get('/', endpoint(async (req, actor) => {
   return pageResponse(result.items, result.nextCursor);
 }));
 principalCollectorRecordsRouter.get('/:recordId', endpoint(async (req, actor) => { requireDetailRead(req); return collectorVerificationRecordService.read({ actor, recordId: param(req, 'recordId') }); }, 200, true));
+principalCollectorRecordsRouter.get('/:recordId/evidence/:evidenceId', evidenceEndpoint('collector'));
 principalCollectorRecordsRouter.post('/:recordId/actions/:action', endpoint(async (req, actor) => {
   const action = req.params.action;
   if (typeof action !== 'string' || !reviewerActions.has(action)) throw new ApiError(404, 'Operation is unavailable');

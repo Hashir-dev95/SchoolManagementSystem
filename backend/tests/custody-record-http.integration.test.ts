@@ -24,6 +24,7 @@ import { StudentCustodyState } from '../src/models/gateFoundation';
 import { PickupPerson, PickupAuthorization, PickupSubmission, PickupCustodyPolicy, pickupDigest } from '../src/models/pickupAuthorization';
 import ApprovalRequest from '../src/models/approvalRequest';
 import { ProtectedEvidence, ensureProtectedEvidenceIndexes } from '../src/models/protectedEvidence';
+import {CustodyEvidenceAccessAudit, ensureCustodyEvidenceAccessAuditIndexes} from '../src/models/custodyEvidenceAccessAudit';
 import type * as StudentCustodyRecordModels from '../src/models/studentCustodyRecord';
 import type * as CollectorVerificationRecordModels from '../src/models/collectorVerificationRecord';
 import { generateAccessToken } from '../src/services/jwt.service';
@@ -35,6 +36,7 @@ process.env.JWT_SECRET = 'synthetic-integration-only-secret';
 let evidenceRoot = '';
 let mobileEvidenceRoot = '';
 let scannerBarrier: { signalStarted: () => void; wait: Promise<void> } | null = null;
+let retrievalBarrier: {signalStarted: () => void; wait: Promise<void>} | null = null;
 
 let replSet: MongoMemoryReplSet;
 let server: Server;
@@ -104,7 +106,8 @@ before(async () => {
   await writeFile(mobileEvidencePath, pdf);
   const storage = await createPrivateFilesystemEvidenceStorage(evidenceRoot);
   const evidenceRuntime = createProtectedEvidenceService({
-    storage, maxBytes: 10_000_000,
+    storage: {...storage, async read(key, maxBytes) {const bytes = await storage.read(key, maxBytes); const barrier = retrievalBarrier;
+      if (barrier) {barrier.signalStarted(); await barrier.wait;} return bytes;}}, maxBytes: 10_000_000,
     scanner: { async scan({ sha256 }) {
       const barrier = scannerBarrier;
       if (barrier) { barrier.signalStarted(); await barrier.wait; }
@@ -161,7 +164,7 @@ before(async () => {
   replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(replSet.getUri(), { dbName: 'custody_record_http_integration', autoIndex: false });
   await Promise.all([
-    ensureProtectedEvidenceIndexes(), ensureStudentCustodyRecordIndexes(), ensureCollectorVerificationRecordIndexes(),
+    ensureProtectedEvidenceIndexes(), ensureStudentCustodyRecordIndexes(), ensureCollectorVerificationRecordIndexes(), ensureCustodyEvidenceAccessAuditIndexes(),
   ]);
   await new Promise<void>(resolve => { server = createServer(app).listen(0, '127.0.0.1', resolve); });
   const address = server.address();
@@ -179,8 +182,12 @@ before(async () => {
 
 beforeEach(async () => {
   scannerBarrier = null;
+  retrievalBarrier = null;
   process.env.CUSTODY_RECORD_REVIEW_AUTHORITY_JSON = '[]';
   process.env.CUSTODY_EVIDENCE_RETENTION_POLICY_REF = 'retention.synthetic-test.v1';
+  process.env.CUSTODY_EVIDENCE_RETENTION_DAYS = '365';
+  process.env.CUSTODY_EVIDENCE_ACCESS_AUDIT_RETENTION_DAYS = '365';
+  delete process.env.CUSTODY_EVIDENCE_INSPECTION_AUTHORITY_JSON;
   delete process.env.PICKUP_AUTHORIZATION_ROUTING_POLICY;
   delete process.env.PRINCIPAL_APPROVAL_AUTHORITY;
   for (const collection of await mongoose.connection.db!.collections()) await collection.deleteMany({});
@@ -263,6 +270,9 @@ after(async () => {
   if (mobileEvidenceRoot) await rm(mobileEvidenceRoot, { recursive: true, force: true });
   delete process.env.CUSTODY_RECORD_REVIEW_AUTHORITY_JSON;
   delete process.env.CUSTODY_EVIDENCE_RETENTION_POLICY_REF;
+  delete process.env.CUSTODY_EVIDENCE_RETENTION_DAYS;
+  delete process.env.CUSTODY_EVIDENCE_ACCESS_AUDIT_RETENTION_DAYS;
+  delete process.env.CUSTODY_EVIDENCE_INSPECTION_AUTHORITY_JSON;
 });
 
 test('mobile Parent and Principal adapters complete authenticated custody workflow over real HTTP and MongoDB', async () => {
@@ -619,5 +629,129 @@ test('authentication, policy parsing, Branch scope, evidence availability and ma
   await StudentEnrollment.collection.updateOne({ _id: enrollmentId }, { $set: { status: 'transferred', effectiveTo: new Date() } });
   assert.equal((await call(parentToken, 'GET', `${custodyBase()}/${created.json.data.id}`)).status, 404);
   assert.equal(await StudentCustodyRecord.countDocuments({ _id: created.json.data.id }), 1);
+});
+
+async function inspectionFixture(kind: 'student' | 'collector') {
+  const base = kind === 'student' ? custodyBase() : collectorBase();
+  const created = await call(parentToken, 'POST', base, kind === 'student'
+    ? {enrollmentId: String(enrollmentId), summary: 'Synthetic inspection record', operationId: operation('inspect-create')}
+    : {summary: 'Synthetic collector inspection', operationId: operation('inspect-create')});
+  assert.equal(created.status, 201);
+  const recordId = created.json.data.id as string;
+  const upload = await call(parentToken, 'POST', `${base}/${recordId}/evidence`, pdf,
+    {'Content-Type': 'application/pdf', 'Idempotency-Key': operation('inspect-upload')});
+  assert.equal(upload.status, 201);
+  assert.equal(upload.json.data.status, 'available');
+  const evidenceId = upload.json.data.evidenceId as string;
+  assert.equal((await call(parentToken, 'POST', `${base}/${recordId}/evidence-associations`,
+    {evidenceId, expectedRevision: 1, operationId: operation('inspect-attach')})).status, 201);
+  process.env.CUSTODY_RECORD_REVIEW_AUTHORITY_JSON = JSON.stringify([{principalUserId: String(principalId), branchId: String(branch),
+    studentCustody: kind === 'student' ? ['read'] : [], collectorVerification: kind === 'collector' ? ['read'] : []}]);
+  const route = `/api/principal/${kind === 'student' ? 'custody-records' : 'collector-verification-records'}/${recordId}/evidence/${evidenceId}`;
+  return {recordId, evidenceId, route};
+}
+function configureInspection(kind: 'student' | 'collector') {
+  process.env.CUSTODY_EVIDENCE_INSPECTION_AUTHORITY_JSON = JSON.stringify([{principalUserId: String(principalId), branchId: String(branch),
+    studentCustody: kind === 'student', collectorVerification: kind === 'collector'}]);
+}
+async function inspect(token: string | undefined, route: string) {
+  return fetch(`${baseUrl}${route}`, {headers: token ? {Authorization: `Bearer ${token}`} : {}});
+}
+
+test('Principal Student document inspection requires distinct authority and audits the exact private transfer', async () => {
+  const {recordId, evidenceId, route} = await inspectionFixture('student');
+  assert.equal((await inspect(principalToken, route)).status, 404, 'ordinary review permission does not grant document access');
+  configureInspection('student');
+  assert.equal((await inspect(undefined, route)).status, 401);
+  assert.equal((await inspect(parentToken, route)).status, 403);
+  const foreign = await inspectionFixture('student');
+  assert.equal((await inspect(principalToken, route.replace(evidenceId, foreign.evidenceId))).status, 404);
+  const response = await inspect(principalToken, route);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'application/pdf');
+  assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+  assert.match(response.headers.get('content-disposition') ?? '', /supporting-document\.pdf/);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), pdf);
+  const audit = await CustodyEvidenceAccessAudit.findOne({recordId, evidenceId, outcome: 'authorized_attempt'}).lean();
+  assert.ok(audit);
+  assert.equal(String(audit.actorId), String(principalId));
+  assert.equal(String(audit.branchId), String(branch));
+  assert.equal(JSON.stringify(audit).includes('storageObjectKey'), false);
+  delete process.env.CUSTODY_EVIDENCE_INSPECTION_AUTHORITY_JSON;
+  assert.equal((await inspect(principalToken, route)).status, 404, 'revoked inspection configuration takes immediate effect');
+  assert.equal((await ProtectedEvidence.findOne({evidenceId}).lean())?.status, 'available');
+});
+
+test('Principal collector inspection preserves proposal binding and denies unavailable evidence', async () => {
+  const {recordId, evidenceId, route} = await inspectionFixture('collector');
+  configureInspection('collector');
+  const response = await inspect(principalToken, route);
+  assert.equal(response.status, 200);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), pdf);
+  assert.equal((await CustodyEvidenceAccessAudit.countDocuments({recordId, evidenceId, outcome: 'authorized_attempt'})), 1);
+  await ProtectedEvidence.collection.updateOne({evidenceId}, {$set: {status: 'quarantined', scanStatus: 'pending'}});
+  const unavailable = await inspect(principalToken, route);
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.text()).includes('synthetic private evidence'), false);
+  await ProtectedEvidence.collection.updateOne({evidenceId}, {$set: {status: 'available', scanStatus: 'clean'}});
+  await PickupPerson.collection.updateOne({_id: pickupPersonId}, {$inc: {revision: 1}});
+  assert.equal((await inspect(principalToken, route)).status, 404, 'stale collector identity conceals its prior document');
+});
+
+test('document endpoint rechecks session, actor, Branch, enrollment, retention and digest', async () => {
+  const {recordId, evidenceId, route} = await inspectionFixture('student');
+  configureInspection('student');
+  const login = await Session.findOne({token: principalToken}).orFail();
+  await Session.collection.updateOne({_id: login._id}, {$set: {isRevoked: true}});
+  assert.equal((await inspect(principalToken, route)).status, 401);
+  await Session.collection.updateOne({_id: login._id}, {$set: {isRevoked: false}});
+  await User.collection.updateOne({_id: principalId}, {$set: {isActive: false}});
+  assert.equal((await inspect(principalToken, route)).status, 401);
+  await User.collection.updateOne({_id: principalId}, {$set: {isActive: true}});
+  await Branch.collection.updateOne({_id: branch}, {$set: {isActive: false}});
+  assert.equal((await inspect(principalToken, route)).status, 404);
+  await Branch.collection.updateOne({_id: branch}, {$set: {isActive: true}});
+  await StudentEnrollment.collection.updateOne({_id: enrollmentId}, {$set: {status: 'transferred', effectiveTo: new Date()}});
+  assert.equal((await inspect(principalToken, route)).status, 404);
+  await StudentEnrollment.collection.updateOne({_id: enrollmentId}, {$set: {status: 'active', effectiveTo: null}});
+  await ProtectedEvidence.collection.updateOne({evidenceId}, {$set: {createdAt: new Date(Date.now() - 3 * 86_400_000)}});
+  process.env.CUSTODY_EVIDENCE_RETENTION_DAYS = '1';
+  assert.equal((await inspect(principalToken, route)).status, 404, 'expired retention cannot serve bytes');
+  process.env.CUSTODY_EVIDENCE_RETENTION_DAYS = '365';
+  await ProtectedEvidence.collection.updateOne({evidenceId}, {$set: {scanDigest: '0'.repeat(64)}});
+  assert.equal((await inspect(principalToken, route)).status, 503);
+  assert.equal(await CustodyEvidenceAccessAudit.countDocuments({recordId, evidenceId, outcome: 'authorized_attempt'}), 0);
+});
+
+test('inspection authority revoked during private storage read prevents delivery', async () => {
+  const {recordId, evidenceId, route} = await inspectionFixture('student');
+  configureInspection('student');
+  let started!: () => void; let release!: () => void;
+  const waiting = new Promise<void>(resolve => {started = resolve;});
+  retrievalBarrier = {signalStarted: started, wait: new Promise<void>(resolve => {release = resolve;})};
+  const pending = inspect(principalToken, route);
+  await waiting;
+  delete process.env.CUSTODY_EVIDENCE_INSPECTION_AUTHORITY_JSON;
+  release(); retrievalBarrier = null;
+  const response = await pending;
+  assert.equal(response.status, 404);
+  assert.equal((await response.text()).includes('synthetic private evidence'), false);
+  assert.equal(await CustodyEvidenceAccessAudit.countDocuments({recordId, evidenceId, outcome: 'authorized_attempt'}), 0);
+});
+
+test('evidence deleted while private storage is reading cannot be delivered or audited as authorized', async () => {
+  const {recordId, evidenceId, route} = await inspectionFixture('student');
+  configureInspection('student');
+  let started!: () => void; let release!: () => void;
+  const waiting = new Promise<void>(resolve => {started = resolve;});
+  retrievalBarrier = {signalStarted: started, wait: new Promise<void>(resolve => {release = resolve;})};
+  const pending = inspect(principalToken, route);
+  await waiting;
+  await ProtectedEvidence.collection.updateOne({evidenceId}, {$set: {status: 'deleted', deletedAt: new Date()}});
+  release(); retrievalBarrier = null;
+  const response = await pending;
+  assert.equal(response.status, 404);
+  assert.equal((await response.text()).includes('synthetic private evidence'), false);
+  assert.equal(await CustodyEvidenceAccessAudit.countDocuments({recordId, evidenceId, outcome: 'authorized_attempt'}), 0);
 });
 
