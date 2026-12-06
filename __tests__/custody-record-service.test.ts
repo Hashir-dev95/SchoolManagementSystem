@@ -28,11 +28,18 @@ test('Principal scope and decisions use typed administrative routes only',async(
  expect(request).not.toHaveBeenCalledWith(expect.stringContaining('/approvals/'),expect.anything());
 });
 test('Principal formal verification uses its separate typed route and record revision fence',async()=>{
- await service.principal.verification('jwt','record-1');
+ await service.principal.verification('jwt','student','record-1');
  expect(request).toHaveBeenLastCalledWith('/principal/custody-records/record-1/verification',{token:'jwt',method:'GET'});
- await service.principal.decideVerification('jwt','record-1',7,'decision','Synthetic reason','verified','verify-op-12345');
+ await service.principal.decideVerification('jwt','student','record-1',7,'decision','Synthetic reason','verified','verify-op-12345');
  expect(request).toHaveBeenLastCalledWith('/principal/custody-records/record-1/verification',{token:'jwt',method:'POST',body:{expectedRecordRevision:7,operationId:'verify-op-12345',action:'decision',outcome:'verified',reason:'Synthetic reason'}});
  expect(request).not.toHaveBeenCalledWith(expect.stringContaining('/actions/verify'),expect.anything());
+});
+test('Principal collector identity verification uses its own typed route and lifecycle payload',async()=>{
+ await service.principal.verification('jwt','collector','collector-1');
+ expect(request).toHaveBeenLastCalledWith('/principal/collector-verification-records/collector-1/verification',{token:'jwt',method:'GET'});
+ await service.principal.decideVerification('jwt','collector','collector-1',9,'decision','Synthetic identity review','verified','collector-verify-12345');
+ expect(request).toHaveBeenLastCalledWith('/principal/collector-verification-records/collector-1/verification',{token:'jwt',method:'POST',body:{expectedRecordRevision:9,operationId:'collector-verify-12345',action:'decision',outcome:'verified',reason:'Synthetic identity review'}});
+ expect(request).not.toHaveBeenCalledWith(expect.stringContaining('/actions/verify_identity'),expect.anything());
 });
 test('evidence uses raw supported bytes and Idempotency-Key, and 503 stays unavailable',async()=>{
  await service.uploadEvidence('jwt','student','s','r','application/pdf',new ArrayBuffer(4),'evidence-op-12345');

@@ -13,7 +13,7 @@ import type { CustodyRecordAuthorization } from './student-custody-record.servic
 import type { CollectorVerificationRecordAuthorization } from './collector-verification-record.service';
 
 type ReviewKind = 'studentCustody' | 'collectorVerification';
-type ReviewAction = 'read' | 'read_verification' | 'request_changes' | 'complete_review' | 'revoke' | 'invalidate' | 'verify' | 'revoke_verification' | 'invalidate_verification';
+type ReviewAction = 'read' | 'read_verification' | 'request_changes' | 'complete_review' | 'revoke' | 'invalidate' | 'verify' | 'revoke_verification' | 'invalidate_verification' | 'read_identity_verification' | 'verify_identity' | 'revoke_identity_verification' | 'invalidate_identity_verification';
 type ReviewConfiguration = Readonly<{
   principalUserId: string;
   branchId: string;
@@ -22,7 +22,7 @@ type ReviewConfiguration = Readonly<{
 }>;
 
 const objectIdPattern = /^[a-f\d]{24}$/i;
-const reviewActions = new Set<ReviewAction>(['read', 'read_verification', 'request_changes', 'complete_review', 'revoke', 'invalidate', 'verify', 'revoke_verification', 'invalidate_verification']);
+const reviewActions = new Set<ReviewAction>(['read', 'read_verification', 'request_changes', 'complete_review', 'revoke', 'invalidate', 'verify', 'revoke_verification', 'invalidate_verification', 'read_identity_verification', 'verify_identity', 'revoke_identity_verification', 'invalidate_identity_verification']);
 const requesterActions = new Set(['create', 'read', 'edit', 'submit', 'withdraw', 'attach_evidence']);
 const validObjectId = (value: unknown): value is string => typeof value === 'string' && objectIdPattern.test(value) && new Types.ObjectId(value).toHexString() === value.toLowerCase();
 const validRecordRequest = (request: { actorId: string; branchId: string; studentId: string; enrollmentId: string; recordId: string | null; session: ClientSession } | null | undefined) =>

@@ -61,8 +61,29 @@ test('Principal formal custody verification requires a server action and explici
   await change('Custody verification justification','Synthetic explicit justification');
   await press('Record verification decision');
   await act(async()=>new Promise(resolve=>setTimeout(resolve,0)));
-  expect(custodyRecordService.principal.decideVerification).toHaveBeenCalledWith('principal-token','record-a',1,'decision','Synthetic explicit justification','not_verified','op-generated-12345');
+  expect(custodyRecordService.principal.decideVerification).toHaveBeenCalledWith('principal-token','student','record-a',1,'decision','Synthetic explicit justification','not_verified','op-generated-12345');
   expect(JSON.stringify(tree.toJSON())).toContain('does not authorize student release');
+  expect(JSON.stringify(tree.toJSON())).not.toContain('Approved for pickup');
+  alert.mockRestore();
+});
+
+test('Principal collector identity decision uses server capability, confirmation and non-operational wording',async()=>{
+  mockAuth={user:{id:'principal-a',role:'principal',branchId:'branch-a'},accessToken:'principal-token',logout:jest.fn().mockResolvedValue(undefined)};
+  jest.mocked(custodyRecordService.principal.verification).mockResolvedValueOnce({recordId:'record-a',recordRevision:1,identityRevision:4,status:null,actions:['decision'],history:[]});
+  const alert=jest.spyOn(Alert,'alert').mockImplementation((_title,_message,alertButtons)=>{alertButtons?.find(item=>item.text==='Confirm')?.onPress?.();});
+  await mount(<PrincipalScreen route={{params:{kind:'collector',scopeId:'proposal-a'}}}/>);
+  await act(async()=>buttons().find(x=>x.props.title==='Open record')!.props.onPress?.());
+  expect(custodyRecordService.principal.verification).toHaveBeenCalledWith('principal-token','collector','record-a');
+  expect(JSON.stringify(tree.toJSON())).toContain('Formal collector identity verification');
+  expect(JSON.stringify(tree.toJSON())).toContain('Identity revision');
+  expect(JSON.stringify(tree.toJSON())).toContain('"4"');
+  expect(buttons().some(x=>x.props.title==='Record identity decision')).toBe(true);
+  await change('Collector identity verification justification','Synthetic identity review');
+  await press('Identity verified');
+  await press('Record identity decision');
+  await act(async()=>new Promise(resolve=>setTimeout(resolve,0)));
+  expect(custodyRecordService.principal.decideVerification).toHaveBeenCalledWith('principal-token','collector','record-a',1,'decision','Synthetic identity review','verified','op-generated-12345');
+  expect(JSON.stringify(tree.toJSON())).toContain('does not establish legal custody, guarantee supporting-document authenticity');
   expect(JSON.stringify(tree.toJSON())).not.toContain('Approved for pickup');
   alert.mockRestore();
 });

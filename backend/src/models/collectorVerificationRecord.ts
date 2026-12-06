@@ -22,6 +22,7 @@ const custodyModelNames = new Set([
   'CollectorVerificationRecordEvent',
   'CollectorVerificationRecordEvidence',
   'CollectorVerificationRecordOperation',
+  'CollectorIdentityVerification',
 ]);
 
 function installSupportedWriteGuards(schema: Schema, modelName: string) {
