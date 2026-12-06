@@ -14,6 +14,9 @@ import { ParentStudentLink } from '../models/parentStudentLink';
 import ApprovalRequest, { PICKUP_AUTHORIZATION_APPROVAL_ENTITY } from '../models/approvalRequest';
 import { PickupPerson, PickupAuthorization, PickupSubmission, PickupCustodyPolicy, pickupDigest } from '../models/pickupAuthorization';
 import { ProtectedEvidence } from '../models/protectedEvidence';
+import { CustodyPolicyRevision } from '../models/custodyPolicyRevision';
+import { CustodyVerifierGrant } from '../models/custodyVerifierGrant';
+import { CollectorIdentityVerification } from '../models/collectorIdentityVerification';
 import {
   CollectorVerificationRecord,
   CollectorVerificationRecordEvent,
@@ -31,6 +34,7 @@ import { withAcademicCatalogLock } from './academic-catalog-lock.service';
 import { communicationFence } from './teacher-communication-access.service';
 import { collectorIdentityBindingMatches } from './school-custody-contract';
 import { pickupFingerprint } from './pickup-authorization.policy';
+import { parseCustodyPolicyConfiguration } from './custody-policy-foundation.service';
 import {
   authorizeCollectorVerificationRecord,
   readCollectorVerificationEvidence,
@@ -48,6 +52,7 @@ const collectorWriteModelNames = new Set([
   'CollectorVerificationRecordEvent',
   'CollectorVerificationRecordEvidence',
   'CollectorVerificationRecordOperation',
+  'CollectorIdentityVerification',
 ]);
 
 /** @internal Read-only predicate used by the model validation guard. */
@@ -71,6 +76,12 @@ export function consumeCollectorWriteContext(
   ) return false;
   context.consumed = true;
   return true;
+}
+
+/** @internal Read-only check used by the verification model's native collection guard. */
+export function hasCollectorModelWriteContext(modelName: string) {
+  const context = collectorWriteContext.getStore();
+  return Boolean(context && context.modelName === modelName && context.session.inTransaction());
 }
 
 function documentModelName(document: Document) {
@@ -107,7 +118,9 @@ export class CollectorVerificationRecordError extends Error {
       | 'unauthorized'
       | 'conflict'
       | 'evidence_unavailable'
-      | 'storage_unavailable',
+      | 'storage_unavailable'
+      | 'policy_unavailable'
+      | 'grant_unavailable',
   ) {
     super(code);
     this.name = 'CollectorVerificationRecordError';
@@ -124,6 +137,10 @@ export type CollectorVerificationRecordAction =
   | 'withdraw'
   | 'revoke'
   | 'invalidate'
+  | 'read_identity_verification'
+  | 'verify_identity'
+  | 'revoke_identity_verification'
+  | 'invalidate_identity_verification'
   | 'attach_evidence';
 type CollectorVerificationRecordMutationAction =
   | 'edit'
@@ -305,7 +322,7 @@ function buildCollectorVerificationRecordService(config: Readonly<{
     session: ClientSession,
   ) {
     const requesterActions: CollectorVerificationRecordAction[] = ['create', 'edit', 'submit', 'withdraw', 'attach_evidence'];
-    const reviewActions: CollectorVerificationRecordAction[] = ['request_changes', 'complete_review', 'revoke', 'invalidate'];
+    const reviewActions: CollectorVerificationRecordAction[] = ['request_changes', 'complete_review', 'revoke', 'invalidate', 'read_identity_verification', 'verify_identity', 'revoke_identity_verification', 'invalidate_identity_verification'];
     if ((requesterActions.includes(action) && user.role !== 'parent') ||
       (reviewActions.includes(action) && user.role !== 'principal') ||
       (action === 'read' && !['parent', 'principal'].includes(user.role))) throw fail('unauthorized');
@@ -599,6 +616,138 @@ function buildCollectorVerificationRecordService(config: Readonly<{
     } finally { await session.endSession(); }
   }
 
+  type IdentityVerificationAction = 'decision' | 'revoked' | 'invalidated';
+  type IdentityVerificationInput = Readonly<{
+    actor: CollectorVerificationRecordActor; recordId: string; expectedRecordRevision: number;
+    operationId: string; action: IdentityVerificationAction; outcome?: 'verified' | 'not_verified'; reason: string;
+  }>;
+  const verificationDto = (row: any) => Object.freeze({
+    id: String(row._id), recordId: String(row.recordId), recordRevision: row.recordRevision,
+    identityRevision: row.personRevision, revision: row.revision, action: row.action,
+    outcome: row.outcome ?? null, policyRevision: row.policyRevision, reason: row.reason,
+    reviewerId: String(row.reviewerId), evidence: row.evidence.map((item: any) => ({ evidenceId: item.evidenceId, revision: item.revision })),
+    at: row.at, validUntil: row.validUntil ?? null,
+  });
+  const identityAuthority = async (input: { actor: CollectorVerificationRecordActor; recordId: string; action: CollectorVerificationRecordAction }, session: ClientSession, readOnly = false) => {
+    const { user } = await actorContext(input.actor, session);
+    const { record } = await requireCurrentRecord(input.actor, input.recordId, session);
+    await authorize(input.action, input.actor, user, recordAuthority(record), input.recordId, session);
+    if (!readOnly && record.state !== 'review_completed') throw fail('conflict');
+    const [policy, grant, events] = await Promise.all([
+      CustodyPolicyRevision.findOne({ branchId: input.actor.branchId, status: 'active' }).select('+history').session(session).read('primary').lean(),
+      CustodyVerifierGrant.findOne({ userId: input.actor.userId, branchId: input.actor.branchId, scope: 'collector_identity', status: 'active' }).select('+history').session(session).read('primary').lean(),
+      CollectorVerificationRecordEvent.find({ recordId: record._id }).sort({ revision: 1 }).session(session).lean(),
+    ]);
+    const configuration = policy ? parseCustodyPolicyConfiguration(policy.configuration) : null;
+    const now = new Date();
+    const policyActors = policy?.history?.map(event => event.actorId) ?? [];
+    const grantActors = grant?.history?.map(event => event.actorId) ?? [];
+    const reviewEvent = events.find(event => event.action === 'review_completed');
+    const separated = Boolean(policy && grant && policyActors.length > 0 && grantActors.length > 0 && [
+      record.createdBy, record.requesterId, policy.createdBy, policy.approvedBy, policy.activatedBy,
+      grant.createdBy, ...policyActors, ...grantActors, reviewEvent?.actorId,
+    ].every(actorId => actorId && String(actorId) !== input.actor.userId));
+    const validPolicy = Boolean(policy?.status === 'active' && policy.approvalReference?.trim() && policy.approvedAt && policy.activatedAt && policy.approvedBy && policy.activatedBy && configuration?.separationOfDuties === 'required' && configuration.validityDays);
+    const validGrant = Boolean(grant?.status === 'active' && grant.validFrom <= now && grant.validUntil > now);
+    if (!readOnly && !validPolicy) throw fail('policy_unavailable');
+    if (!readOnly && !validGrant) throw fail('grant_unavailable');
+    if (!readOnly && !separated) throw fail('unauthorized');
+    return { record, policy, grant, configuration, events, separated, validPolicy, validGrant };
+  };
+
+  async function identityEvidenceSnapshot(input: IdentityVerificationInput, record: any, session: ClientSession) {
+    const associations = await CollectorVerificationRecordEvidence.find({ recordId: record._id }).sort({ attachedAt: 1 }).session(session).lean();
+    if (!associations.length) throw fail('evidence_unavailable');
+    const snapshots = [];
+    for (const association of associations) {
+      await communicationFence(session, ProtectedEvidence.collection.name, String(association.evidenceObjectId));
+      const persisted = await ProtectedEvidence.findOne({
+        _id: association.evidenceObjectId, evidenceId: association.evidenceId, branchId: record.branchId,
+        domain: 'custody', purpose: 'verification', ownerType: 'student', ownerId: record.studentId,
+        resourceId: record._id, uploaderId: association.attachedBy, status: 'available', scanStatus: 'clean',
+        detectedContentType: association.contentType, byteLength: association.byteLength,
+        revision: association.evidenceRevision, sha256: association.evidenceDigest, scanDigest: association.evidenceDigest,
+      }).session(session).read('primary').lean();
+      if (!persisted) throw fail('evidence_unavailable');
+      const result = await readEvidenceSafely({ actor: input.actor, evidenceId: association.evidenceId, authorize: async request =>
+        request.action === 'read' && request.actorId === input.actor.userId && request.branchId === String(record.branchId) &&
+        request.domain === 'custody' && request.purpose === 'verification' && request.ownerType === 'student' &&
+        request.ownerId === String(record.studentId) && request.resourceId === String(record._id) });
+      const contentDigest = createHash('sha256').update(result.content).digest('hex');
+      const byteLength = result.content.length;
+      result.content.fill(0);
+      if (result.metadata.status !== 'available' || result.metadata.revision !== association.evidenceRevision ||
+        result.metadata.contentType !== association.contentType || result.metadata.byteLength !== association.byteLength ||
+        result.contentType !== association.contentType || contentDigest !== association.evidenceDigest || byteLength !== association.byteLength)
+        throw fail('evidence_unavailable');
+      snapshots.push({ evidenceId: association.evidenceId, revision: association.evidenceRevision, digest: association.evidenceDigest });
+    }
+    return snapshots;
+  }
+
+  async function readIdentityVerification(input: Readonly<{ actor: CollectorVerificationRecordActor; recordId: string }>) {
+    const session = await mongoose.startSession();
+    try {
+      return await session.withTransaction(async () => {
+        const authority = await identityAuthority({ ...input, action: 'read_identity_verification' }, session, true);
+        const history = await CollectorIdentityVerification.find({ recordId: authority.record._id }).sort({ revision: 1 }).session(session).lean();
+        const latest = history.at(-1);
+        let status: string | null = !latest ? null : latest.action === 'decision' && latest.outcome === 'verified' && latest.validUntil && latest.validUntil <= new Date() ? 'expired' : latest.action === 'decision' ? latest.outcome ?? null : latest.action;
+        if (latest?.action === 'decision' && latest.outcome === 'verified') {
+          const current = await CollectorVerificationRecordEvidence.find({ recordId: authority.record._id }).session(session).lean();
+          const intact = latest.evidence.length > 0 && latest.evidence.every(snapshot => current.some(item => item.evidenceId === snapshot.evidenceId && item.evidenceRevision === snapshot.revision && item.evidenceDigest === snapshot.digest));
+          if (intact) for (const snapshot of latest.evidence) {
+            const item = await ProtectedEvidence.findOne({ evidenceId: snapshot.evidenceId, branchId: authority.record.branchId, resourceId: authority.record._id, ownerId: authority.record.studentId, domain: 'custody', purpose: 'verification', status: 'available', scanStatus: 'clean', revision: snapshot.revision }).select('+sha256 +scanDigest').session(session).lean();
+            if (!item || item.sha256 !== snapshot.digest || item.scanDigest !== snapshot.digest) { status = 'evidence_unavailable'; break; }
+          } else status = 'evidence_unavailable';
+        }
+        const valid = authority.separated && authority.validPolicy && authority.validGrant;
+        const actions: ('decision' | 'revoked' | 'invalidated')[] = [];
+        if (valid && authority.record.state === 'review_completed' && latest?.outcome !== 'verified') actions.push('decision');
+        if (valid && latest?.action === 'decision' && latest.outcome === 'verified') actions.push('revoked', 'invalidated');
+        return Object.freeze({ recordId: String(authority.record._id), recordRevision: authority.record.revision, identityRevision: authority.record.personRevision, status, actions, history: history.map(verificationDto) });
+      }, { readPreference: 'primary', readConcern: { level: 'snapshot' } });
+    } finally { await session.endSession(); }
+  }
+
+  async function decideIdentityVerification(input: IdentityVerificationInput) {
+    if (!validId(input.recordId) || !Number.isSafeInteger(input.expectedRecordRevision) || input.expectedRecordRevision < 1 || !operationPattern.test(input.operationId) || typeof input.reason !== 'string' || input.reason.trim().length < 3 || input.reason.length > 500 || (input.action === 'decision' ? !['verified', 'not_verified'].includes(String(input.outcome)) : input.outcome !== undefined)) throw fail('invalid_request');
+    const reason = input.reason.trim();
+    const fingerprint = digest({ recordId: input.recordId, expectedRecordRevision: input.expectedRecordRevision, action: input.action, outcome: input.outcome ?? null, reason });
+    return withAcademicCatalogLock(input.actor.branchId, async session => {
+      const authority = await identityAuthority({ actor: input.actor, recordId: input.recordId, action: input.action === 'decision' ? 'verify_identity' : input.action === 'revoked' ? 'revoke_identity_verification' : 'invalidate_identity_verification' }, session);
+      const policy = authority.policy!;
+      const grant = authority.grant!;
+      const replay = await CollectorIdentityVerification.findOne({ reviewerId: input.actor.userId, operationId: input.operationId }).select('+fingerprint').session(session).lean();
+      if (replay) { if (replay.fingerprint !== fingerprint) throw fail('conflict'); return verificationDto(replay); }
+      if (authority.record.revision !== input.expectedRecordRevision) throw fail('conflict');
+      const prior = await CollectorIdentityVerification.findOne({ recordId: input.recordId }).sort({ revision: -1 }).session(session).lean();
+      if (input.action === 'decision' && prior?.action === 'decision' && prior.outcome === 'verified') throw fail('conflict');
+      if (input.action !== 'decision' && (!prior || prior.action !== 'decision' || (input.action === 'revoked' && prior.outcome !== 'verified'))) throw fail('conflict');
+      const evidence = await identityEvidenceSnapshot(input, authority.record, session);
+      const finalAuthority = await identityAuthority({ actor: input.actor, recordId: input.recordId, action: input.action === 'decision' ? 'verify_identity' : input.action === 'revoked' ? 'revoke_identity_verification' : 'invalidate_identity_verification' }, session);
+      if (finalAuthority.record.revision !== input.expectedRecordRevision || String(finalAuthority.policy?._id) !== String(policy._id) || String(finalAuthority.grant?._id) !== String(grant._id)) throw fail('conflict');
+      const now = new Date();
+      const document = new CollectorIdentityVerification({
+        recordId: authority.record._id, branchId: authority.record.branchId, studentId: authority.record.studentId,
+        enrollmentId: authority.record.enrollmentId, pickupPersonId: authority.record.pickupPersonId,
+        pickupAuthorizationId: authority.record.pickupAuthorizationId, pickupSubmissionId: authority.record.pickupSubmissionId,
+        submissionCycle: authority.record.submissionCycle, personRevision: authority.record.personRevision,
+        identityFingerprint: authority.record.identityFingerprint, requesterId: authority.record.requesterId,
+        parentStudentLinkId: authority.record.parentStudentLinkId, recordRevision: authority.record.revision,
+        revision: (prior?.revision ?? 0) + 1, action: input.action, ...(input.outcome ? { outcome: input.outcome } : {}),
+        policyId: policy._id, policyRevision: policy.revision, grantId: grant._id, grantRevision: grant.revision,
+        reviewerId: input.actor.userId, reason, evidence, operationId: input.operationId, fingerprint, at: now,
+        validUntil: input.action === 'decision' && input.outcome === 'verified' ? new Date(now.getTime() + authority.configuration!.validityDays! * 86_400_000) : null,
+      });
+      document.$session(session);
+      await persistCollectorDocumentInTransaction(document, session);
+      const committed = await identityAuthority({ actor: input.actor, recordId: input.recordId, action: input.action === 'decision' ? 'verify_identity' : input.action === 'revoked' ? 'revoke_identity_verification' : 'invalidate_identity_verification' }, session);
+      if (committed.record.revision !== input.expectedRecordRevision || !committed.separated || String(committed.policy?._id) !== String(policy._id) || String(committed.grant?._id) !== String(grant._id)) throw fail('conflict');
+      return verificationDto(document);
+    });
+  }
+
   async function mutate(input: Readonly<{
     actor: CollectorVerificationRecordActor;
     recordId: string;
@@ -831,7 +980,7 @@ function buildCollectorVerificationRecordService(config: Readonly<{
     finally { await session.endSession(); }
   }
 
-  return Object.freeze({ create, read, mutate, attachEvidence, listForStudent, listPageForStudent, authorizeEvidenceUpload });
+  return Object.freeze({ create, read, mutate, attachEvidence, listForStudent, listPageForStudent, authorizeEvidenceUpload, readIdentityVerification, decideIdentityVerification });
 }
 
 /** Supported production operations use fixed, fail-closed dependencies. */

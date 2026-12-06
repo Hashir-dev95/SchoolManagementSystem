@@ -309,7 +309,22 @@ principalCollectorRecordsRouter.get('/', endpoint(async (req, actor) => {
   return pageResponse(result.items, result.nextCursor);
 }));
 principalCollectorRecordsRouter.get('/:recordId', endpoint(async (req, actor) => { requireDetailRead(req); return collectorVerificationRecordService.read({ actor, recordId: param(req, 'recordId') }); }, 200, true));
+principalCollectorRecordsRouter.get('/:recordId/verification', endpoint(async (req, actor) => {
+  requireDetailRead(req);
+  return collectorVerificationRecordService.readIdentityVerification({ actor, recordId: param(req, 'recordId') });
+}, 200, true));
 principalCollectorRecordsRouter.get('/:recordId/evidence/:evidenceId', evidenceEndpoint('collector'));
+principalCollectorRecordsRouter.post('/:recordId/verification', endpoint(async (req, actor) => {
+  const body = onlyKeys(req.body, ['expectedRecordRevision', 'operationId', 'action', 'outcome', 'reason']);
+  if (typeof body.action !== 'string' || !verificationActions.has(body.action)) throw new ApiError(400, 'Invalid verification action');
+  if (body.outcome !== undefined && !['verified', 'not_verified'].includes(String(body.outcome))) throw new ApiError(400, 'Invalid verification outcome');
+  return collectorVerificationRecordService.decideIdentityVerification({
+    actor, recordId: param(req, 'recordId'), expectedRecordRevision: requiredRevision(body.expectedRecordRevision),
+    operationId: operationId(body.operationId), action: body.action as 'decision'|'revoked'|'invalidated',
+    ...(body.outcome === undefined ? {} : { outcome: body.outcome as 'verified'|'not_verified' }),
+    reason: requiredString(body.reason, 500, 3),
+  });
+}, 201, true));
 principalCollectorRecordsRouter.post('/:recordId/actions/:action', endpoint(async (req, actor) => {
   const action = req.params.action;
   if (typeof action !== 'string' || !reviewerActions.has(action)) throw new ApiError(404, 'Operation is unavailable');
