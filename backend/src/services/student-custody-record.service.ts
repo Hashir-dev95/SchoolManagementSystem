@@ -119,6 +119,10 @@ export type CustodyRecordAction =
   | 'withdraw'
   | 'revoke'
   | 'invalidate'
+  | 'verify'
+  | 'read_verification'
+  | 'revoke_verification'
+  | 'invalidate_verification'
   | 'attach_evidence';
 type CustodyRecordMutationAction =
   | 'edit'
@@ -279,7 +283,7 @@ function buildStudentCustodyRecordService(config: Readonly<{
     session: ClientSession,
   ) {
     const requesterActions: CustodyRecordAction[] = ['create', 'edit', 'submit', 'withdraw', 'attach_evidence'];
-    const reviewActions: CustodyRecordAction[] = ['request_changes', 'complete_review', 'revoke', 'invalidate'];
+    const reviewActions: CustodyRecordAction[] = ['request_changes', 'complete_review', 'revoke', 'invalidate', 'verify', 'read_verification', 'revoke_verification', 'invalidate_verification'];
     if ((requesterActions.includes(action) && user.role !== 'parent') ||
       (reviewActions.includes(action) && user.role !== 'principal') ||
       (action === 'read' && !['parent', 'principal'].includes(user.role))) throw fail('unauthorized');

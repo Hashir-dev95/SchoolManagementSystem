@@ -30,6 +30,18 @@ export type StudentCustodyRecordDetailDto = Readonly<{
   record: StudentCustodyRecordDto;
   history: readonly CustodyHistoryEntryDto[];
 }>;
+export type StudentCustodyVerificationEntryDto = Readonly<{
+  id: string; recordId: string; branchId: string; studentId: string; enrollmentId: string;
+  recordRevision: number; revision: number; action: 'decision'|'revoked'|'invalidated';
+  outcome: 'verified'|'not_verified'|null; policyRevision: number; reason: string;
+  reviewerId: string; evidence: readonly Readonly<{evidenceId:string;revision:number}>[];
+  at: string; validUntil: string|null;
+}>;
+export type StudentCustodyVerificationDto = Readonly<{
+  recordId: string; recordRevision: number; status: 'verified'|'not_verified'|'revoked'|'invalidated'|'expired'|'evidence_unavailable'|null;
+  actions: readonly ('decision'|'revoked'|'invalidated')[];
+  history: readonly StudentCustodyVerificationEntryDto[];
+}>;
 
 export type CollectorVerificationRecordDto = Readonly<{
   id: string; pickupPersonId: string; pickupAuthorizationId: string;

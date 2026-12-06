@@ -22,6 +22,7 @@ const custodyModelNames = new Set([
   'StudentCustodyRecordEvent',
   'StudentCustodyRecordEvidence',
   'StudentCustodyRecordOperation',
+  'StudentCustodyVerification',
 ]);
 
 function installSupportedWriteGuards(schema: Schema, modelName: string) {

@@ -7,6 +7,7 @@ import { PERMISSIONS } from '../constants/permissions';
 import User from '../models/user';
 import Session from '../models/session';
 import { studentCustodyRecordService } from '../services/student-custody-record.service';
+import { studentCustodyVerificationService } from '../services/student-custody-verification.service';
 import { collectorVerificationRecordService } from '../services/collector-verification-record.service';
 import { protectedEvidenceRuntime } from '../services/protected-evidence-runtime';
 import type { EvidenceAuthorizationRequest } from '../services/protected-evidence.service';
@@ -19,6 +20,7 @@ const operationPattern = /^[A-Za-z0-9._:-]{12,128}$/;
 const objectIdPattern = /^[a-f\d]{24}$/i;
 const parentActions = new Set(['submit', 'withdraw']);
 const reviewerActions = new Set(['request_changes', 'complete_review', 'revoke', 'invalidate']);
+const verificationActions = new Set(['decision', 'revoked', 'invalidated']);
 
 class ApiError extends Error {
   constructor(readonly status: number, readonly message: string) { super(message); }
@@ -113,6 +115,7 @@ function statusFor(error: unknown) {
   if (code === 'invalid_request') return { status: 400, message: 'Invalid request payload' };
   if (['unsupported_content', 'content_mismatch', 'invalid_content'].includes(code)) return { status: 400, message: 'Evidence content is invalid' };
   if (code === 'conflict' || code === 'operation_conflict') return { status: 409, message: 'The record changed; refresh and retry' };
+  if (['policy_unavailable','grant_unavailable'].includes(code)) return { status: 403, message: 'This operation is not allowed' };
   if (code.includes('evidence') || code.includes('storage') || code.includes('scan') || code === 'not_available') return { status: 503, message: 'Protected evidence is unavailable' };
   return { status: 500, message: 'Custody record service is unavailable' };
 }
@@ -280,6 +283,16 @@ principalCustodyRecordsRouter.get('/', endpoint(async (req, actor) => {
 }));
 principalCustodyRecordsRouter.get('/:recordId', endpoint(async (req, actor) => { requireDetailRead(req); return studentCustodyRecordService.read({ actor, recordId: param(req, 'recordId') }); }, 200, true));
 principalCustodyRecordsRouter.get('/:recordId/evidence/:evidenceId', evidenceEndpoint('student'));
+principalCustodyRecordsRouter.get('/:recordId/verification', endpoint(async (req, actor) => {
+  requireDetailRead(req);
+  return studentCustodyVerificationService.read({ actor, recordId: param(req, 'recordId') });
+}, 200, true));
+principalCustodyRecordsRouter.post('/:recordId/verification', endpoint(async (req, actor) => {
+  const body = onlyKeys(req.body, ['expectedRecordRevision', 'operationId', 'action', 'outcome', 'reason']);
+  if (typeof body.action !== 'string' || !verificationActions.has(body.action)) throw new ApiError(400, 'Invalid verification action');
+  if (body.outcome !== undefined && !['verified', 'not_verified'].includes(String(body.outcome))) throw new ApiError(400, 'Invalid verification outcome');
+  return studentCustodyVerificationService.decide({ actor, recordId: param(req, 'recordId'), expectedRecordRevision: requiredRevision(body.expectedRecordRevision), operationId: operationId(body.operationId), action: body.action as 'decision'|'revoked'|'invalidated', ...(body.outcome === undefined ? {} : {outcome: body.outcome as 'verified'|'not_verified'}), reason: requiredString(body.reason, 500, 3) });
+}, 201, true));
 principalCustodyRecordsRouter.post('/:recordId/actions/:action', endpoint(async (req, actor) => {
   const action = req.params.action;
   if (typeof action !== 'string' || !reviewerActions.has(action)) throw new ApiError(404, 'Operation is unavailable');

@@ -37,6 +37,7 @@ import {ensureCustodyVerifierIndexes} from './models/custodyVerifierGrant';
 import {ensureCustodyEvidenceAccessAuditIndexes} from './models/custodyEvidenceAccessAudit';
 import {ensureProtectedEvidenceIndexes} from './models/protectedEvidence';
 import {ensureStudentCustodyRecordIndexes} from './models/studentCustodyRecord';
+import {ensureStudentCustodyVerificationIndexes} from './models/studentCustodyVerification';
 import {ensureCollectorVerificationRecordIndexes} from './models/collectorVerificationRecord';
 import {describeIndexStartupFailure, type IndexStartupFailureDiagnostic} from './services/index-startup-diagnostics';
 
@@ -87,6 +88,7 @@ const startServer = async (): Promise<void> => {
   await initializeRequiredIndexes('custodyEvidenceAccessAudit.ensureIndexes', ensureCustodyEvidenceAccessAuditIndexes);
   await initializeRequiredIndexes('protectedEvidence.ensureIndexes', ensureProtectedEvidenceIndexes);
   await initializeRequiredIndexes('studentCustodyRecord.ensureIndexes', ensureStudentCustodyRecordIndexes);
+  await initializeRequiredIndexes('studentCustodyVerification.ensureIndexes', ensureStudentCustodyVerificationIndexes);
   await initializeRequiredIndexes('collectorVerificationRecord.ensureIndexes', ensureCollectorVerificationRecordIndexes);
   await initializeRequiredIndexes('liveLesson.ensureIndexes', ensureLiveLessonIndexes);
   await initializeRequiredIndexes('teacherAccount.ensureIndex', ensureTeacherAccountIndex);

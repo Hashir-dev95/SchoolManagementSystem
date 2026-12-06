@@ -57,6 +57,7 @@ let periodId: mongoose.Types.ObjectId;
 let classId: mongoose.Types.ObjectId;
 let sectionId: mongoose.Types.ObjectId;
 let ensureStudentCustodyRecordIndexes: typeof StudentCustodyRecordModels.ensureStudentCustodyRecordIndexes;
+let ensureStudentCustodyVerificationIndexes: typeof import('../src/models/studentCustodyVerification').ensureStudentCustodyVerificationIndexes;
 let StudentCustodyRecord: typeof StudentCustodyRecordModels.StudentCustodyRecord;
 let StudentCustodyRecordEvent: typeof StudentCustodyRecordModels.StudentCustodyRecordEvent;
 let StudentCustodyRecordEvidence: typeof StudentCustodyRecordModels.StudentCustodyRecordEvidence;
@@ -160,11 +161,14 @@ before(async () => {
   CollectorVerificationRecordEvent = collectorModels.CollectorVerificationRecordEvent;
   CollectorVerificationRecordEvidence = collectorModels.CollectorVerificationRecordEvidence;
   CollectorVerificationRecordOperation = collectorModels.CollectorVerificationRecordOperation;
+  const verificationModels = await import('../src/models/studentCustodyVerification');
+  ensureStudentCustodyVerificationIndexes = verificationModels.ensureStudentCustodyVerificationIndexes;
+  const verifierModels = await import('../src/models/custodyVerifierGrant');
   const { default: app } = await import('../src/app');
   replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(replSet.getUri(), { dbName: 'custody_record_http_integration', autoIndex: false });
   await Promise.all([
-    ensureProtectedEvidenceIndexes(), ensureStudentCustodyRecordIndexes(), ensureCollectorVerificationRecordIndexes(), ensureCustodyEvidenceAccessAuditIndexes(),
+    ensureProtectedEvidenceIndexes(), ensureStudentCustodyRecordIndexes(), ensureStudentCustodyVerificationIndexes(), verifierModels.ensureCustodyVerifierIndexes(), ensureCollectorVerificationRecordIndexes(), ensureCustodyEvidenceAccessAuditIndexes(),
   ]);
   await new Promise<void>(resolve => { server = createServer(app).listen(0, '127.0.0.1', resolve); });
   const address = server.address();
@@ -548,6 +552,127 @@ test('authenticated Parent custody workflow is owner-scoped and Principal review
   assert.equal((await call(parentToken, 'GET', `${custodyBase()}/${recordId}`)).status, 401);
   await Session.collection.updateOne({ userId: parentId }, { $set: { isRevoked: true } });
   assert.equal((await call(parentToken, 'GET', `${custodyBase()}/${recordId}`)).status, 401);
+});
+
+test('formal Student custody verification requires activated policy, independent active grant and current evidence, and never authorizes release', async () => {
+  const created = await call(parentToken, 'POST', custodyBase(), { enrollmentId: String(enrollmentId), summary: 'Synthetic formal custody verification claim', operationId: operation('verify-create') });
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  const recordId = created.json.data.id as string;
+  const uploaded = await call(parentToken, 'POST', `${custodyBase()}/${recordId}/evidence`, pdf, { 'Content-Type': 'application/pdf', 'Idempotency-Key': operation('verify-evidence') });
+  assert.equal(uploaded.status, 201);
+  const attached = await call(parentToken, 'POST', `${custodyBase()}/${recordId}/evidence-associations`, { evidenceId: uploaded.json.data.evidenceId, expectedRevision: 1, operationId: operation('verify-attach') });
+  assert.equal(attached.status, 201);
+  const submitted = await call(parentToken, 'POST', `${custodyBase()}/${recordId}/actions/submit`, { expectedRevision: 2, operationId: operation('verify-submit'), reason: 'Synthetic submission for administrative review' });
+  assert.equal(submitted.status, 200);
+  process.env.CUSTODY_RECORD_REVIEW_AUTHORITY_JSON = JSON.stringify([{ principalUserId: String(principalId), branchId: String(branch), studentCustody: ['read', 'complete_review'], collectorVerification: [] }]);
+  const completed = await call(principalToken, 'POST', `/api/principal/custody-records/${recordId}/actions/complete_review`, { expectedRevision: 3, operationId: operation('verify-review'), reason: 'Synthetic administrative completeness review' });
+  assert.equal(completed.status, 200, JSON.stringify(completed.json));
+
+  const verifier = await insert(User, { fullName: 'Synthetic independent verifier', email: `${randomUUID()}@example.invalid`, password: 'test-only', role: 'principal', branchId: branch, isActive: true });
+  const verifierToken = (await identity(verifier._id, 'principal')).token;
+  const policyPreparer = await insert(User, { fullName: 'Synthetic policy preparer', email: `${randomUUID()}@example.invalid`, password: 'test-only', role: 'super_admin', isActive: true });
+  const policyApprover = await insert(User, { fullName: 'Synthetic policy approver', email: `${randomUUID()}@example.invalid`, password: 'test-only', role: 'super_admin', isActive: true });
+  const policyActivator = await insert(User, { fullName: 'Synthetic policy activator', email: `${randomUUID()}@example.invalid`, password: 'test-only', role: 'super_admin', isActive: true });
+  const grantIssuer = await insert(User, { fullName: 'Synthetic grant issuer', email: `${randomUUID()}@example.invalid`, password: 'test-only', role: 'super_admin', isActive: true });
+  const reviewerActions = [
+    { principalUserId: String(principalId), branchId: String(branch), studentCustody: ['read', 'complete_review', 'read_verification', 'verify'], collectorVerification: [] },
+    { principalUserId: String(verifier._id), branchId: String(branch), studentCustody: ['read', 'read_verification', 'verify', 'revoke_verification', 'invalidate_verification'], collectorVerification: [] },
+  ];
+  process.env.CUSTODY_RECORD_REVIEW_AUTHORITY_JSON = JSON.stringify(reviewerActions);
+  const policyModels = await import('../src/models/custodyPolicyRevision');
+  const grantModels = await import('../src/models/custodyVerifierGrant');
+  const policyObjectId = oid();
+  const now = new Date();
+  const policyHistory = [
+    { revision: 1, actorId: policyPreparer._id, action: 'draft_created', reason: 'Synthetic isolated test policy preparation', at: new Date(now.getTime() - 4000) },
+    { revision: 2, actorId: policyPreparer._id, action: 'submitted_for_approval', reason: 'Synthetic isolated test policy submission', at: new Date(now.getTime() - 3000) },
+    { revision: 3, actorId: policyApprover._id, action: 'approved', reason: 'Synthetic isolated test approval', at: new Date(now.getTime() - 2000) },
+    { revision: 4, actorId: policyActivator._id, action: 'activated', reason: 'Synthetic isolated test activation', at: new Date(now.getTime() - 1000) },
+  ];
+  await mongoose.connection.db!.collection(policyModels.CustodyPolicyRevision.collection.name).insertOne({
+    _id: policyObjectId, branchId: branch, policyId: oid(), revision: 1, schemaVersion: 1, status: 'active',
+    configuration: { separationOfDuties: 'required', validityDays: 30 }, createdBy: policyPreparer._id,
+    approvedBy: policyApprover._id, approvedAt: policyHistory[2]?.at, activatedBy: policyActivator._id,
+    activatedAt: policyHistory[3]?.at, approvalReference: 'SYNTHETIC-APPROVAL-TEST-ONLY', history: policyHistory,
+    createdAt: policyHistory[0]?.at, updatedAt: now, __v: 0,
+  });
+  const verificationGrantId = oid();
+  const grantCollection = mongoose.connection.db!.collection(grantModels.CustodyVerifierGrant.collection.name);
+  const grantDocument = (grantId: mongoose.Types.ObjectId, userId: mongoose.Types.ObjectId) => ({
+    _id: grantId, userId, branchId: branch, scope: 'student_custody', revision: 1, status: 'active',
+    validFrom: new Date(now.getTime() - 60_000), validUntil: new Date(now.getTime() + 86_400_000), createdBy: grantIssuer._id,
+    history: [{ revision: 1, actorId: grantIssuer._id, action: 'created', reason: 'Synthetic isolated test grant', at: new Date(now.getTime() - 1000) }],
+    createdAt: now, updatedAt: now, __v: 0,
+  });
+  const initialRead = await call(verifierToken, 'GET', `/api/principal/custody-records/${recordId}/verification`);
+  assert.equal(initialRead.status, 200, JSON.stringify(initialRead.json)); assert.deepEqual(initialRead.json.data.actions, [], 'an active policy without an explicit verifier grant exposes no decision action');
+  await grantCollection.insertOne(grantDocument(verificationGrantId, verifier._id));
+  await grantCollection.insertOne(grantDocument(oid(), principalId));
+  const policyCollection = mongoose.connection.db!.collection(policyModels.CustodyPolicyRevision.collection.name);
+  const makeDecisionBody = (operationName: string) => ({ expectedRecordRevision: completed.json.data.revision, operationId: operation(operationName), action: 'decision', outcome: 'verified', reason: 'Synthetic explicit reviewer decision for security test' });
+  await grantCollection.updateOne({ _id: verificationGrantId }, { $set: { 'history.0.actorId': verifier._id } });
+  const selfIssuedGrantRead = await call(verifierToken, 'GET', `/api/principal/custody-records/${recordId}/verification`);
+  assert.deepEqual(selfIssuedGrantRead.json.data.actions, [], 'a verifier who appears in the persisted grant history receives no decision capability');
+  const selfIssuedGrantDecision = await call(verifierToken, 'POST', `/api/principal/custody-records/${recordId}/verification`, makeDecisionBody('self-issued-grant'));
+  assert.equal(selfIssuedGrantDecision.status, 404, 'denied verifier/grant overlap remains concealed');
+  await grantCollection.updateOne({ _id: verificationGrantId }, { $set: { 'history.0.actorId': grantIssuer._id } });
+  await policyCollection.updateOne({ _id: policyObjectId }, { $set: { 'history.3.actorId': verifier._id } });
+  const selfActivatedPolicyRead = await call(verifierToken, 'GET', `/api/principal/custody-records/${recordId}/verification`);
+  assert.deepEqual(selfActivatedPolicyRead.json.data.actions, [], 'a verifier who appears in the persisted policy history receives no decision capability');
+  const selfActivatedPolicyDecision = await call(verifierToken, 'POST', `/api/principal/custody-records/${recordId}/verification`, makeDecisionBody('self-activated-policy'));
+  assert.equal(selfActivatedPolicyDecision.status, 404, 'denied verifier/policy-history overlap remains concealed');
+  await policyCollection.updateOne({ _id: policyObjectId }, { $set: { 'history.3.actorId': policyActivator._id } });
+  const read = await call(verifierToken, 'GET', `/api/principal/custody-records/${recordId}/verification`);
+  assert.equal(read.status, 200, JSON.stringify(read.json));
+  assert.deepEqual(read.json.data.actions, ['decision']);
+  const decisionBody = makeDecisionBody('formal-decision');
+  const selfApproval = await call(principalToken, 'POST', `/api/principal/custody-records/${recordId}/verification`, { ...decisionBody, operationId: operation('self-review') });
+  assert.equal(selfApproval.status, 404, 'the administrative reviewer cannot verify the same record and the record remains concealed');
+  const stale = await call(verifierToken, 'POST', `/api/principal/custody-records/${recordId}/verification`, { ...decisionBody, expectedRecordRevision: completed.json.data.revision - 1, operationId: operation('stale-decision') });
+  assert.equal(stale.status, 409);
+  await grantCollection.updateOne({ _id: verificationGrantId }, { $set: { validUntil: new Date(Date.now() - 1000) } });
+  const expired = await call(verifierToken, 'POST', `/api/principal/custody-records/${recordId}/verification`, { ...decisionBody, operationId: operation('expired-decision') });
+  assert.equal(expired.status, 403);
+  await grantCollection.updateOne({ _id: verificationGrantId }, { $set: { validUntil: new Date(Date.now() + 86_400_000) } });
+  const evidenceId = uploaded.json.data.evidenceId as string;
+  const evidenceRow = await ProtectedEvidence.findOne({ evidenceId }).lean();
+  assert.ok(evidenceRow);
+  await ProtectedEvidence.collection.updateOne({ _id: evidenceRow?._id }, { $set: { status: 'failed' } });
+  const unavailableEvidence = await call(verifierToken, 'POST', `/api/principal/custody-records/${recordId}/verification`, { ...decisionBody, operationId: operation('unavailable-evidence') });
+  assert.equal(unavailableEvidence.status, 503);
+  await ProtectedEvidence.collection.updateOne({ _id: evidenceRow?._id }, { $set: { status: 'available' } });
+  const [decision, concurrentReplay] = await Promise.all([
+    call(verifierToken, 'POST', `/api/principal/custody-records/${recordId}/verification`, decisionBody),
+    call(verifierToken, 'POST', `/api/principal/custody-records/${recordId}/verification`, decisionBody),
+  ]);
+  assert.equal(decision.status, 201, JSON.stringify(decision.json));
+  assert.equal(concurrentReplay.status, 201, JSON.stringify(concurrentReplay.json));
+  assert.equal(concurrentReplay.json.data.id, decision.json.data.id, 'concurrent equivalent requests converge on one decision identity');
+  assert.equal(decision.json.data.outcome, 'verified');
+  assert.equal(decision.json.data.policyRevision, 1);
+  assert.equal(decision.json.data.evidence.length, 1);
+  const replay = await call(verifierToken, 'POST', `/api/principal/custody-records/${recordId}/verification`, decisionBody);
+  assert.equal(replay.status, 201); assert.equal(replay.json.data.id, decision.json.data.id);
+  const changedReplay = await call(verifierToken, 'POST', `/api/principal/custody-records/${recordId}/verification`, { ...decisionBody, outcome: 'not_verified' });
+  assert.equal(changedReplay.status, 409);
+  await ProtectedEvidence.collection.updateOne({ _id: evidenceRow?._id }, { $set: { status: 'failed' } });
+  const staleEvidenceRead = await call(verifierToken, 'GET', `/api/principal/custody-records/${recordId}/verification`);
+  assert.equal(staleEvidenceRead.status, 200);
+  assert.equal(staleEvidenceRead.json.data.status, 'evidence_unavailable', 'historical decision remains retained but its evidence is not presented as currently available');
+  await ProtectedEvidence.collection.updateOne({ _id: evidenceRow?._id }, { $set: { status: 'available' } });
+  const genericBypass = await call(verifierToken, 'POST', `/api/principal/custody-records/${recordId}/actions/verify`, { expectedRevision: completed.json.data.revision, operationId: operation('generic-bypass'), reason: 'Attempt generic mutation route' });
+  assert.equal(genericBypass.status, 404);
+  const { StudentCustodyVerification } = await import('../src/models/studentCustodyVerification');
+  const stored = await StudentCustodyVerification.find({ recordId }).lean();
+  assert.equal(stored.length, 1); assert.equal(stored[0]?.recordRevision, completed.json.data.revision);
+  const evaluator = await import('../src/services/custody-policy-foundation.service');
+  assert.equal((await evaluator.evaluateCustodyVerifierGrant({ userId: String(verifier._id), branchId: String(branch), scope: 'student_custody', sessionId: String((await Session.findOne({ token: verifierToken }).lean())?._id) })).allowed, false, 'operational evaluator remains deny-only after formal verification exists');
+  assert.equal((await StudentCustodyRecord.findById(recordId).lean())?.state, 'review_completed');
+  assert.equal((await StudentCustodyRecord.findById(recordId).lean())?.revision, completed.json.data.revision);
+  assert.equal(await StudentCustodyState.countDocuments(), 0, 'Formal verification does not mutate operational custody state or authorize physical release');
+  assert.throws(() => StudentCustodyVerification.updateOne({ _id: stored[0]?._id }, { $set: { reason: 'tampered' } }), /append-only/);
+  assert.throws(() => mongoose.connection.collection(StudentCustodyVerification.collection.name).deleteOne({ _id: stored[0]?._id }), /authorized service writer/);
+  assert.equal(await StudentCustodyVerification.countDocuments({ recordId }), 1);
 });
 
 test('authenticated collector workflow preserves proposed identity and explicit reviewer scope', async () => {
