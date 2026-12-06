@@ -27,6 +27,13 @@ test('Principal scope and decisions use typed administrative routes only',async(
  expect(request).toHaveBeenLastCalledWith('/principal/collector-verification-records/r/actions/complete_review',{token:'jwt',method:'POST',body:{expectedRevision:3,operationId:'op_review_12345',reason:'reviewed'}});
  expect(request).not.toHaveBeenCalledWith(expect.stringContaining('/approvals/'),expect.anything());
 });
+test('Principal formal verification uses its separate typed route and record revision fence',async()=>{
+ await service.principal.verification('jwt','record-1');
+ expect(request).toHaveBeenLastCalledWith('/principal/custody-records/record-1/verification',{token:'jwt',method:'GET'});
+ await service.principal.decideVerification('jwt','record-1',7,'decision','Synthetic reason','verified','verify-op-12345');
+ expect(request).toHaveBeenLastCalledWith('/principal/custody-records/record-1/verification',{token:'jwt',method:'POST',body:{expectedRecordRevision:7,operationId:'verify-op-12345',action:'decision',outcome:'verified',reason:'Synthetic reason'}});
+ expect(request).not.toHaveBeenCalledWith(expect.stringContaining('/actions/verify'),expect.anything());
+});
 test('evidence uses raw supported bytes and Idempotency-Key, and 503 stays unavailable',async()=>{
  await service.uploadEvidence('jwt','student','s','r','application/pdf',new ArrayBuffer(4),'evidence-op-12345');
  expect(request).toHaveBeenLastCalledWith('/parent/me/children/s/custody-records/r/evidence',{method:'POST',token:'jwt',body:expect.any(ArrayBuffer),rawBody:true,headers:{'Content-Type':'application/pdf','Idempotency-Key':'evidence-op-12345'}});
