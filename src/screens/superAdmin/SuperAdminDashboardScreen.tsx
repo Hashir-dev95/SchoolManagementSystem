@@ -30,6 +30,7 @@ import { SuperAdminStackParamList } from '../../navigation/SuperAdminNavigator';
 import { HiraHeader, StatusPill } from '../../components/ui/HiraUI';
 import { TeacherProvisioningCard } from './TeacherProvisioningCard';
 import { verifierGrantService } from '../../services/admin/verifierGrantService';
+import {custodyPolicyService} from '../../services/admin/custodyPolicyService';
 import {
   HeroBanner,
   ScreenHeading,
@@ -105,13 +106,18 @@ const SuperAdminDashboardScreen = () => {
     'home' | 'operations' | 'administration'
   >('home');
   const [canManageVerifierGrants, setCanManageVerifierGrants] = useState(false);
+  const [canManageCustodyPolicies, setCanManageCustodyPolicies] = useState(false);
   useEffect(() => {
     let current = true;
     setCanManageVerifierGrants(false);
+    setCanManageCustodyPolicies(false);
     if (activeTab === 'administration' && accessToken && user?.role === 'super_admin') {
       verifierGrantService.capabilities(accessToken).then(result => {
         if (current) setCanManageVerifierGrants(result.data.branches.length > 0);
       }).catch(() => { if (current) setCanManageVerifierGrants(false); });
+      custodyPolicyService.capabilities(accessToken).then(result => {
+        if (current) setCanManageCustodyPolicies(result.data.branches.length > 0);
+      }).catch(() => { if (current) setCanManageCustodyPolicies(false); });
     }
     return () => { current = false; };
   }, [activeTab, accessToken, user?.id, user?.role]);
@@ -693,6 +699,14 @@ const SuperAdminDashboardScreen = () => {
                 <Text style={styles.toolCardText}>Review scoped administrative grants for Principals.</Text>
               </TouchableOpacity>
             </View> : null}
+              {canManageCustodyPolicies ? <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Custody policy administration</Text>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="School custody policies"
+                  style={styles.toolCard} onPress={() => navigation.navigate('CustodyPolicyManagement')}>
+                  <Text style={styles.toolCardTitle}>School custody policies</Text>
+                  <Text style={styles.toolCardText}>Prepare, approve and activate Branch scoped policy revisions.</Text>
+                </TouchableOpacity>
+              </View> : null}
             {hasPermission(
               user?.role,
               PERMISSIONS.PRIVILEGED_REQUESTS_MANAGE,
