@@ -1,3 +1,4 @@
+import {publishGateNotification} from './gate-notification.service';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { type ClientSession, type Document } from 'mongoose';
@@ -188,6 +189,7 @@ export async function recordGateEvent(
       await permits.run({ doc: row, tx, used: false }, () =>
         row.save({ session: tx }),
       );
+      await publishGateNotification(row,tx);
       await subject(studentId, branchId, tx);
       duty(context);
       return dto(row);

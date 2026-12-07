@@ -151,7 +151,7 @@ test('authorized entry is attributed, immutable, idempotent and does not authori
   );
   assert.equal(consumeGateEventPermit(row, null), false);
   assert.equal(await StudentCustodyState.countDocuments(), 0);
-  assert.equal(await Notification.countDocuments(), 0);
+  assert.equal(await Notification.countDocuments(), 1);
   assert.throws(() => requireAutomatedReleaseAuthority());
   assert.throws(() =>
     requireGateDuty(
@@ -360,4 +360,31 @@ test('operator history remains assignment, operator and exact enrollment scoped'
     ).status,
     404,
   );
+});
+
+test('Gate notification counts, pagination, details and read markers conceal revoked relationships',async()=>{
+ const result=await http(path(),operator.token,command());assert.equal(result.status,200);
+ const rows=await Notification.find({sourceType:'gate_event'}).lean();assert.equal(rows.length,1);const notice=rows[0]!;
+ assert.equal(String(notice.recipientUserId),String(parentState.parent._id));assert.equal(notice.eventType,'entry_observed');
+ assert.equal(notice.title,'A school observation was updated');assert.equal(notice.body,'Open the school app to view information available to your account.');
+ const inbox=await http('/notifications/me?limit=1&offset=0',parentState.token);assert.equal(inbox.body.data.total,1);assert.equal(inbox.body.data.unread,1);assert.equal(inbox.body.data.items[0].deepLink.type,'gate_event');
+ assert.equal((await http('/notifications/'+notice._id,parentState.otherToken)).status,404);
+ await ParentStudentLink.updateOne({_id:parentState.link._id},{$set:{status:'revoked'}});
+ const hidden=await http('/notifications/me?limit=1&offset=0',parentState.token);assert.equal(hidden.body.data.total,0);assert.equal(hidden.body.data.unread,0);assert.equal(hidden.body.data.nextOffset,null);
+ assert.equal((await http('/notifications/'+notice._id,parentState.token)).status,404);
+ assert.equal((await http('/notifications/'+notice._id+'/read',parentState.token,{clientOperationId:'gate-read-operation-0001'})).status,404);
+ assert.equal(await Notification.countDocuments(),1);
+});
+test('entry retraction has its own generic notification while enrollment loss conceals both',async()=>{
+ const first=await http(path(),operator.token,command());
+ await http(path(),operator.token,{...command('correction'),type:'entry_retracted',correctsEventId:first.body.data.id,reason:'PRIVATE synthetic correction reason'});
+ const notices=await Notification.find({sourceType:'gate_event'}).lean();assert.equal(notices.length,2);assert.deepEqual(notices.map(n=>n.eventType).sort(),['entry_observed','entry_retracted']);
+ for(const notice of notices)assert.equal(JSON.stringify({title:notice.title,body:notice.body}).includes('PRIVATE'),false);
+ await StudentEnrollment.collection.updateOne({_id:state.enrollment._id},{$set:{status:'transferred'}});
+ const hidden=await http('/notifications/me',parentState.token);assert.equal(hidden.body.data.total,0);assert.equal(await GateEvent.countDocuments(),2);
+});
+
+test('failure after notification persistence rolls back notice and source event together',async()=>{
+ const save=Notification.prototype.save;mock.method(Notification.prototype,'save',async function(this:InstanceType<typeof Notification>,...args:Parameters<typeof save>){await save.apply(this,args);throw new Error('Synthetic delivery persistence failure');});
+ await assert.rejects(recordGateEvent(identity(),operator.token,gateId,assignmentId,command()));assert.equal(await GateEvent.countDocuments(),0);assert.equal(await Notification.countDocuments(),0);
 });

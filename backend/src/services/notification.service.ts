@@ -1,3 +1,4 @@
+import {authorizeGateNotification} from './gate-notification.service';
 import { createHash } from 'node:crypto';
 import type { ClientSession } from 'mongoose';
 import mongoose, { Types } from 'mongoose';
@@ -564,7 +565,7 @@ export async function listOwnNotifications(
         .select('recipientUserId branchId category title body priority createdAt availableAt readAt sourceType sourceId sourceRevision eventType recipientRole deepLinkType deepLinkTargetId deepLinkScopeId deepLinkEnrollmentId')
         .sort({ availableAt: -1, _id: -1 }).session(session).read('primary').lean();
       const authorizedRows: NotificationRecord[] = [];
-      for (const row of candidates) if (await authorizeCustodyNotification(row, session)) authorizedRows.push(row as unknown as NotificationRecord);
+      for (const row of candidates) if ((await authorizeCustodyNotification(row, session) && await authorizeGateNotification(row, session))) authorizedRows.push(row as unknown as NotificationRecord);
       const visible = authorizedRows.filter(row => status === 'unread' ? !row.readAt : status === 'read' ? Boolean(row.readAt) : true);
       const total = visible.length, unread = authorizedRows.filter(row => !row.readAt).length;
       const items = visible.slice(offset, offset + limit).map(notificationDTO);
@@ -583,7 +584,7 @@ export async function getOwnNotification(
     return await session.withTransaction(async () => {
       const ctx = await readContext(identity, session);
       const row = await Notification.findOne({ _id: objectIdField(id, 'notification ID'), recipientUserId: ctx.actor._id, branchId: ctx.branchId, availableAt: { $lte: new Date() } }).session(session).read('primary');
-      if (!row || !await authorizeCustodyNotification(row, session)) throw missing();
+      if (!row || !(await authorizeCustodyNotification(row, session) && await authorizeGateNotification(row, session))) throw missing();
       return notificationDTO(row);
     }, { readPreference: 'primary', readConcern: { level: 'snapshot' } });
   } finally { await session.endSession(); }
@@ -626,7 +627,7 @@ export async function markOwnNotificationRead(
     };
     let row = await Notification.findOne(filter).session(session);
     if (!row) throw missing();
-    if (!await authorizeCustodyNotification(row, session)) throw missing();
+    if (!(await authorizeCustodyNotification(row, session) && await authorizeGateNotification(row, session))) throw missing();
     const prior = await NotificationReadOperation.findOne({
       recipientUserId: ctx.actor._id,
       operationId,

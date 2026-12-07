@@ -168,25 +168,27 @@ async function loadPane(
       };
   }
 }
-export default function ParentWorkspaceScreen() {
+type GateLink={gateStudentId:string;gateEnrollmentId:string;gateEventId:string};
+export default function ParentWorkspaceScreen({route}:{route?:{params?:GateLink}}={}) {
   const { user, accessToken } = useAuth();
   if (!user || !accessToken) {
     return null;
   }
   return (
     <Workspace
-      key={JSON.stringify([user.id, user.role, user.branchId, accessToken])}
+      key={JSON.stringify([user.id, user.role, user.branchId, accessToken,route?.params])}
       token={accessToken}
+      gateLink={route?.params}
     />
   );
 }
-function Workspace({ token }: { token: string }) {
+function Workspace({ token,gateLink }: { token: string;gateLink?:GateLink }) {
   const navigation =
     useNavigation<NativeStackNavigationProp<ParentStackParamList>>();
   const { logout } = useAuth();
   const [children, setChildren] = useState<VerifiedChild[]>([]);
-  const [selected, setSelected] = useState('');
-  const [activePane, setActivePane] = useState<Pane>('Profile');
+  const [selected, setSelected] = useState(gateLink?.gateStudentId??'');
+  const [activePane, setActivePane] = useState<Pane>(gateLink?'Gate events':'Profile');
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -202,9 +204,9 @@ function Workspace({ token }: { token: string }) {
           setName(parent.fullName);
           setChildren(data.items);
           setSelected(current =>
-            data.items.some(child => child.studentId === current)
+            data.items.some(child => child.studentId === current && (!gateLink || child.enrollment.enrollmentId===gateLink.gateEnrollmentId))
               ? current
-              : data.items[0]?.studentId ?? '',
+              : gateLink ? '' : data.items[0]?.studentId ?? '',
           );
         }
       })
@@ -221,7 +223,7 @@ function Workspace({ token }: { token: string }) {
     return () => {
       active = false;
     };
-  }, [token, attempt]);
+  }, [token, attempt,gateLink]);
   const retry = useCallback(async () => {
     setAttempt(value => value + 1);
   }, []);
@@ -258,7 +260,7 @@ function Workspace({ token }: { token: string }) {
                 }
               }}
             />
-            {activePane === 'Gate events' ? <GateEventHistory studentId={child.studentId} enrollmentId={child.enrollment.enrollmentId}/> : null}
+            {activePane === 'Gate events' ? <GateEventHistory studentId={child.studentId} enrollmentId={child.enrollment.enrollmentId} targetEventId={gateLink?.gateEventId}/> : null}
             <Text style={styles.childContext}>
               {child.enrollment.schoolClass.name} · Section {child.enrollment.section.name} · {child.enrollment.academicPeriod.name}
             </Text>

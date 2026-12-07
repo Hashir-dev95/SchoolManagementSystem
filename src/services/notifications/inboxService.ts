@@ -12,6 +12,7 @@ export type NotificationCategory =
   | 'system';
 export type NotificationDeepLink = {
   type:
+    | 'gate_event'
     | 'chat_conversation'
     | 'inbox_notice'
     | 'teacher_timetable'

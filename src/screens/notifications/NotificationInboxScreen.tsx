@@ -37,6 +37,7 @@ const failureMessage = (error: unknown) =>
 export default function NotificationInboxScreen() {
   const { user } = useAuth();
   type Navigate = {
+    (route:'ParentWorkspace',params:{gateStudentId:string;gateEnrollmentId:string;gateEventId:string}):void;
     (route: 'StudentChat' | 'ParentChat', params: {conversationId:string}): void;
     (route: 'ParentCustodyRecords', params: {recordId:string;scopeId:string;enrollmentId:string}): void;
     (route: 'ParentCollectorRecords', params: {recordId:string;scopeId:string;enrollmentId:string}): void;
@@ -44,6 +45,10 @@ export default function NotificationInboxScreen() {
   };
   const navigation = useNavigation<{navigate: Navigate}>();
   const openReference = (item: InboxNotification) => {
+    if(item.deepLink?.type==='gate_event'){
+      const link=item.deepLink;if(user?.role!=='parent'||![link.targetId,link.scopeId,link.enrollmentId].every(value=>typeof value==='string'&&/^[a-fA-F0-9]{24}$/.test(value)))return false;
+      navigation.navigate('ParentWorkspace',{gateStudentId:link.scopeId!,gateEnrollmentId:link.enrollmentId!,gateEventId:link.targetId});return true;
+    }
     if (item.deepLink?.type === 'student_custody_record' || item.deepLink?.type === 'collector_verification_record') {
       const link = item.deepLink;
       if (!/^[a-fA-F0-9]{24}$/.test(link.targetId) || !link.scopeId || !/^[a-fA-F0-9]{24}$/.test(link.scopeId) || !link.enrollmentId || !/^[a-fA-F0-9]{24}$/.test(link.enrollmentId)) return false;

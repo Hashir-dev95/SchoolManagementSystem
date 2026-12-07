@@ -10,7 +10,7 @@ import ParentCustodyRecordsScreen from '../screens/parent/ParentCustodyRecordsSc
 import ParentCollectorRecordsScreen from '../screens/parent/ParentCollectorRecordsScreen';
 import { colors, typography } from '../theme/hiraDashboard';
 export type ParentStackParamList = {
-  ParentWorkspace: undefined;
+  ParentWorkspace: {gateStudentId:string;gateEnrollmentId:string;gateEventId:string}|undefined;
   ParentLeaveApplications: undefined;
   ParentPickupPersons: undefined;
   ParentEarlyExitRequests: undefined;
