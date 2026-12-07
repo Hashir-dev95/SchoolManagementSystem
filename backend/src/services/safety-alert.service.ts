@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 
 import User from '../models/user';
 import {
@@ -10,6 +10,7 @@ import {
 } from './principal-write-access.service';
 import {PERMISSIONS} from '../constants/permissions';
 import {serializeSafetyAlerts, type SafetyAlertDTO} from './safety-overview.service';
+import {authorizeCustodySafetyAlert} from './custody-safety-notification.service';
 import {
   enumField,
   objectIdField,
@@ -45,6 +46,7 @@ const createEmptyTypeCounts = (): Record<SafetyAlertType, number> => ({
   [SAFETY_ALERT_TYPES.INCIDENT]: 0,
   [SAFETY_ALERT_TYPES.HELPDESK]: 0,
   [SAFETY_ALERT_TYPES.BACKUP_FAILURE]: 0,
+  [SAFETY_ALERT_TYPES.CUSTODY_EXCEPTION]: 0,
 });
 
 export const getBranchSafetyAlertSummary = async (
@@ -61,6 +63,7 @@ export const getBranchSafetyAlertSummary = async (
     {
       $match: {
         branchId: branchObjectId,
+        type: { $ne: SAFETY_ALERT_TYPES.CUSTODY_EXCEPTION },
         status: {
           $in: [SAFETY_ALERT_STATUSES.OPEN, SAFETY_ALERT_STATUSES.IN_PROGRESS],
         },
@@ -85,6 +88,7 @@ export const getBranchSafetyAlertSummary = async (
   const [total, open, inProgress, critical, high] = await Promise.all([
     SafetyAlert.collection.countDocuments({
       branchId: branchObjectId,
+      type: { $ne: SAFETY_ALERT_TYPES.CUSTODY_EXCEPTION },
       status: {
         $in: [SAFETY_ALERT_STATUSES.OPEN, SAFETY_ALERT_STATUSES.IN_PROGRESS],
       },
@@ -92,16 +96,19 @@ export const getBranchSafetyAlertSummary = async (
 
     SafetyAlert.collection.countDocuments({
       branchId: branchObjectId,
+      type: { $ne: SAFETY_ALERT_TYPES.CUSTODY_EXCEPTION },
       status: SAFETY_ALERT_STATUSES.OPEN,
     }),
 
     SafetyAlert.collection.countDocuments({
       branchId: branchObjectId,
+      type: { $ne: SAFETY_ALERT_TYPES.CUSTODY_EXCEPTION },
       status: SAFETY_ALERT_STATUSES.IN_PROGRESS,
     }),
 
     SafetyAlert.collection.countDocuments({
       branchId: branchObjectId,
+      type: { $ne: SAFETY_ALERT_TYPES.CUSTODY_EXCEPTION },
       status: {
         $in: [SAFETY_ALERT_STATUSES.OPEN, SAFETY_ALERT_STATUSES.IN_PROGRESS],
       },
@@ -110,6 +117,7 @@ export const getBranchSafetyAlertSummary = async (
 
     SafetyAlert.collection.countDocuments({
       branchId: branchObjectId,
+      type: { $ne: SAFETY_ALERT_TYPES.CUSTODY_EXCEPTION },
       status: {
         $in: [SAFETY_ALERT_STATUSES.OPEN, SAFETY_ALERT_STATUSES.IN_PROGRESS],
       },
@@ -151,6 +159,7 @@ export const getBranchSafetyAlerts = async (
   const alerts = await SafetyAlert.collection
     .find({
       branchId: new Types.ObjectId(branchId),
+      type: { $ne: SAFETY_ALERT_TYPES.CUSTODY_EXCEPTION },
       status: {
         $in: [SAFETY_ALERT_STATUSES.OPEN, SAFETY_ALERT_STATUSES.IN_PROGRESS],
       },
@@ -244,10 +253,15 @@ export const processSafetyAlertAction = async (
   if (action !== 'assign' && data.assignedTo !== undefined)
     throw new RequestContractError(400, 'Unsupported assignment field');
   const actor = await principalWriteActor(data.actorId, data.branchId);
-  const alert = await SafetyAlert.findById(data.alertId)
-    .where('branchId')
-    .equals(data.branchId);
+  const alert = await SafetyAlert.findById(data.alertId).where('branchId').equals(data.branchId);
   if (!alert) throw new RequestContractError(404, 'Safety alert not found');
+  if (alert.type === 'custody_exception') {
+    const readSession = await mongoose.startSession();
+    try {
+      const allowed = await readSession.withTransaction(() => authorizeCustodySafetyAlert(alert, data.actorId, readSession), {readPreference:'primary',readConcern:{level:'snapshot'}});
+      if (!allowed) throw new RequestContractError(404, 'Safety alert not found');
+    } finally { await readSession.endSession(); }
+  }
   if (
     ![SAFETY_ALERT_STATUSES.OPEN, SAFETY_ALERT_STATUSES.IN_PROGRESS].includes(
       alert.status as 'open' | 'in_progress',
@@ -296,6 +310,7 @@ export const processSafetyAlertAction = async (
     update.severity = SAFETY_ALERT_SEVERITIES.CRITICAL;
   }
   return withPrincipalWriteAuthority(data, PERMISSIONS.PRINCIPAL_SAFETY_MANAGE, async session => {
+    if (alert.type === 'custody_exception' && !await authorizeCustodySafetyAlert(alert, data.actorId, session)) throw new RequestContractError(404, 'Safety alert not found');
     const updated = await SafetyAlert.findOneAndUpdate(
       {
         _id: alert._id,

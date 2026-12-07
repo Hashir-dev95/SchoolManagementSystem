@@ -596,6 +596,33 @@ test.each([
     expect(service.markRead).not.toHaveBeenCalled();
   },
 );
+test.each([
+  ['parent', 'student_custody_record', 'ParentCustodyRecords', 'student'],
+  ['parent', 'collector_verification_record', 'ParentCollectorRecords', 'collector'],
+  ['principal', 'student_custody_record', 'CustodyRecords', 'student'],
+  ['principal', 'collector_verification_record', 'CustodyRecords', 'collector'],
+] as const)('%s opens an exact custody record through its existing authorized screen', async (role, type, route, kind) => {
+  mockUser = {...mockUser!,role};
+  const targetId='abcdef0123456789abcdef01', scopeId='abcdef0123456789abcdef02', enrollmentId='abcdef0123456789abcdef03';
+  const linked={...item,deepLink:{type,targetId,scopeId,enrollmentId}} as InboxNotification;
+  service.list.mockResolvedValue(page({items:[linked]}));
+  service.get.mockResolvedValue(linked);
+  const tree=await mount();
+  await press(tree,'Open School update');
+  expect(service.get).toHaveBeenCalledWith('token1','own1');
+  if(role==='principal') expect(mockNavigate).toHaveBeenCalledWith(route,{kind,scopeId,enrollmentId,recordId:targetId});
+  else expect(mockNavigate).toHaveBeenCalledWith(route,{recordId:targetId,scopeId,enrollmentId});
+});
+
+test('malformed custody record context never navigates', async () => {
+  mockUser={...mockUser!,role:'parent'};
+  const linked={...item,deepLink:{type:'student_custody_record' as const,targetId:'abcdef0123456789abcdef01',scopeId:'foreign',enrollmentId:'abcdef0123456789abcdef03'}};
+  service.list.mockResolvedValue(page({items:[linked]}));
+  service.get.mockResolvedValue(linked);
+  const tree=await mount();
+  await press(tree,'Open School update');
+  expect(mockNavigate).not.toHaveBeenCalled();
+});
 test('malformed chat targets and other roles do not dispatch arbitrary navigation', async () => {
   service.list.mockResolvedValue(
     page({

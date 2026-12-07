@@ -6,7 +6,7 @@ import ParentCollectorScreen from '../src/screens/parent/ParentCollectorRecordsS
 import PrincipalScreen from '../src/screens/principal/PrincipalCustodyRecordsScreen';
 import {Button,WorkspaceTabs} from '../src/components/hiraDashboard';
 import type {VerifiedChild} from '../src/services/parent/parentService';
-import type {CustodyRecord,RecordDetail} from '../src/services/custody/custodyRecordService';
+import type {CustodyRecord,CollectorRecord,RecordDetail} from '../src/services/custody/custodyRecordService';
 
 let mockAuth:{user:{id:string;role:string;branchId:string}|null;accessToken:string|null;logout:jest.Mock};
 let mockOperationSequence=0;
@@ -153,4 +153,34 @@ test('Principal record switch aborts a pending download and disposes late privat
   await act(async()=>resolveDownload(document));
   expect(document.dispose).toHaveBeenCalledTimes(1);
   expect(JSON.stringify(tree.toJSON())).not.toContain('school-review-old.tmp');
+});
+
+test('Parent custody notification deep link selects its current verified child and re-reads the exact record',async()=>{
+ const linked={...row('record-linked'),studentId:'student-b',enrollmentId:'enroll-student-b'};
+ jest.mocked(custodyRecordService.parentStudent.list).mockResolvedValue({items:[linked],nextCursor:null});
+ jest.mocked(custodyRecordService.parentStudent.detail).mockResolvedValue({record:linked,history:detail.history});
+ await mount(<ParentScreen route={{params:{recordId:'record-linked',scopeId:'student-b',enrollmentId:'enroll-student-b'}}}/>);
+ await act(async()=>new Promise(resolve=>setTimeout(resolve,0)));
+ expect(custodyRecordService.parentStudent.list).toHaveBeenCalledWith('token-a','student-b','enroll-student-b',undefined);
+ expect(custodyRecordService.parentStudent.detail).toHaveBeenCalledWith('token-a','student-b','record-linked');
+});
+
+test('Parent collector notification deep link rechecks the existing proposal and exact record',async()=>{
+ const linked:CollectorRecord={...row('collector-linked'),studentId:'student-b',enrollmentId:'enroll-student-b',pickupPersonId:'person-b',pickupAuthorizationId:'proposal-b',submissionCycle:2};
+ jest.mocked(pickupAuthorizationService.list).mockResolvedValue({items:[{authorizationId:'proposal-b',pickupPersonId:'person-b',studentId:'student-b',state:'pending',revision:1,personRevision:1,person:{fullName:'Collector B',relationship:'guardian'},validFromDate:'2026-01-01',validUntilDate:'2026-12-31',eligibility:{operationallyEligible:false,identityVerification:'unverified',custodyState:'unknown',policyState:'unconfigured',policyRevision:null,blockedReasons:[]},capabilities:{canEditDraft:false,canSubmit:false,canWithdraw:false,canResubmit:false},policyBindingCurrent:false,reviewRoutingState:'unconfigured'}],nextOffset:null});
+ jest.mocked(custodyRecordService.parentCollector.list).mockResolvedValue({items:[linked],nextCursor:null});
+ jest.mocked(custodyRecordService.parentCollector.detail).mockResolvedValue({record:linked,history:detail.history});
+ await mount(<ParentCollectorScreen route={{params:{recordId:'collector-linked',scopeId:'proposal-b',enrollmentId:'enroll-student-b'}}}/>);
+ await act(async()=>new Promise(resolve=>setTimeout(resolve,0)));
+ expect(pickupAuthorizationService.list).toHaveBeenCalledWith('token-a','student-b');
+ expect(custodyRecordService.parentCollector.list).toHaveBeenCalledWith('token-a','proposal-b',undefined);
+ expect(custodyRecordService.parentCollector.detail).toHaveBeenCalledWith('token-a','proposal-b','collector-linked');
+});
+
+test('Principal notification deep link opens through scoped detail and verification reads',async()=>{
+ mockAuth={user:{id:'principal-a',role:'principal',branchId:'branch-a'},accessToken:'principal-token',logout:jest.fn().mockResolvedValue(undefined)};
+ await mount(<PrincipalScreen route={{params:{kind:'student',scopeId:'student-a',enrollmentId:'enroll-a',recordId:'record-a'}}}/>);
+ await act(async()=>new Promise(resolve=>setTimeout(resolve,0)));
+ expect(custodyRecordService.principal.detail).toHaveBeenCalledWith('principal-token','student','record-a');
+ expect(custodyRecordService.principal.verification).toHaveBeenCalledWith('principal-token','student','record-a');
 });

@@ -136,6 +136,7 @@ export default function PrincipalWorkspaceScreen() {
           <>
             <Button title="Pickup Authorization Reviews" variant="secondary" onPress={() => navigation.navigate('PickupAuthorizationReviews')} />
             <Button title="Early Exit Reviews" variant="secondary" onPress={() => navigation.navigate('EarlyExitReviews')} />
+            <Button title="Notifications" variant="secondary" onPress={() => navigation.navigate('PrincipalNotifications')} />
           </>
         ) : null}
         {activeTab === 'home' ? (

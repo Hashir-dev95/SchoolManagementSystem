@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { ClientSession } from 'mongoose';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { ChatConversation, ChatMessage } from '../models/chat';
 import { authorizeChatRecipient } from './chat-authority.service';
 import {
@@ -30,6 +30,7 @@ import {
 import { resolveStudentReadScope } from './student-self-scope.service';
 import { verifiedChild } from './parent-scope.service';
 import { communicationPermission } from './teacher-communication-access.service';
+import { authorizeCustodyNotification } from './custody-safety-notification.service';
 import { PERMISSIONS } from '../constants/permissions';
 import { withTimetablePublication } from './teacher-timetable.service';
 import { verifyAccessToken, type JwtPayload } from './jwt.service';
@@ -476,9 +477,14 @@ type NotificationRecord = {
   availableAt: Date;
   readAt?: Date | null;
   sourceType: string;
+  sourceId: Types.ObjectId;
   sourceRevision: number;
+  eventType: string;
+  recipientRole: string;
   deepLinkType: string;
   deepLinkTargetId?: unknown;
+  deepLinkScopeId?: unknown;
+  deepLinkEnrollmentId?: unknown;
 };
 export const notificationDTO = (row: NotificationRecord) => ({
   notificationId: String(row._id),
@@ -493,7 +499,7 @@ export const notificationDTO = (row: NotificationRecord) => ({
   deepLink:
     row.deepLinkType === 'none'
       ? null
-      : { type: row.deepLinkType, targetId: String(row.deepLinkTargetId) },
+      : { type: row.deepLinkType, targetId: String(row.deepLinkTargetId), ...(row.deepLinkScopeId ? { scopeId: String(row.deepLinkScopeId) } : {}), ...(row.deepLinkEnrollmentId ? { enrollmentId: String(row.deepLinkEnrollmentId) } : {}) },
 });
 async function readContext(
   identity: JwtPayload | undefined,
@@ -550,82 +556,37 @@ export async function listOwnNotifications(
   query: unknown,
 ) {
   const { status, offset, limit } = notificationInboxQuery(query);
-  const ctx = await readContext(identity);
-  const readFilter =
-    status === 'unread'
-      ? { readAt: null }
-      : status === 'read'
-      ? { readAt: { $type: 'date' } }
-      : {};
-  // A single read-only aggregation gives items/counts the same visible scope.
-  // Explicit ObjectIds are required because aggregate pipelines do not cast.
-  const [result] = await Notification.aggregate<{
-    items: NotificationRecord[];
-    total: { count: number }[];
-    unread: { count: number }[];
-  }>([
-    {
-      $match: {
-        recipientUserId: ctx.actor._id,
-        branchId: new Types.ObjectId(ctx.branchId),
-        availableAt: { $lte: new Date() },
-      },
-    },
-    { $sort: { availableAt: -1, _id: -1 } },
-    {
-      $facet: {
-        items: [
-          { $match: readFilter },
-          { $skip: offset },
-          { $limit: limit },
-          {
-            $project: {
-              category: 1,
-              title: 1,
-              body: 1,
-              priority: 1,
-              createdAt: 1,
-              availableAt: 1,
-              readAt: 1,
-              sourceType: 1,
-              sourceRevision: 1,
-              deepLinkType: 1,
-              deepLinkTargetId: 1,
-            },
-          },
-        ],
-        total: [{ $match: readFilter }, { $count: 'count' }],
-        unread: [{ $match: { readAt: null } }, { $count: 'count' }],
-      },
-    },
-  ]).read('primary');
-  const items = result!.items.map(notificationDTO);
-  const total = result!.total[0]?.count ?? 0;
-  const next = offset + items.length;
-  return {
-    items,
-    status,
-    offset,
-    limit,
-    total,
-    unread: result!.unread[0]?.count ?? 0,
-    nextOffset: next < total && next <= 10000 ? next : null,
-  };
+  const session = await mongoose.startSession();
+  try {
+    return await session.withTransaction(async () => {
+      const ctx = await readContext(identity, session);
+      const candidates = await Notification.find({ recipientUserId: ctx.actor._id, branchId: new Types.ObjectId(ctx.branchId), availableAt: { $lte: new Date() } })
+        .select('recipientUserId branchId category title body priority createdAt availableAt readAt sourceType sourceId sourceRevision eventType recipientRole deepLinkType deepLinkTargetId deepLinkScopeId deepLinkEnrollmentId')
+        .sort({ availableAt: -1, _id: -1 }).session(session).read('primary').lean();
+      const authorizedRows: NotificationRecord[] = [];
+      for (const row of candidates) if (await authorizeCustodyNotification(row, session)) authorizedRows.push(row as unknown as NotificationRecord);
+      const visible = authorizedRows.filter(row => status === 'unread' ? !row.readAt : status === 'read' ? Boolean(row.readAt) : true);
+      const total = visible.length, unread = authorizedRows.filter(row => !row.readAt).length;
+      const items = visible.slice(offset, offset + limit).map(notificationDTO);
+      const next = offset + items.length;
+      return { items, status, offset, limit, total, unread, nextOffset: next < total && next <= 10000 ? next : null };
+    }, { readPreference: 'primary', readConcern: { level: 'snapshot' } });
+  } finally { await session.endSession(); }
 }
 
 export async function getOwnNotification(
   identity: JwtPayload | undefined,
   id: unknown,
 ) {
-  const ctx = await readContext(identity);
-  const row = await Notification.findOne({
-    _id: objectIdField(id, 'notification ID'),
-    recipientUserId: ctx.actor._id,
-    branchId: ctx.branchId,
-    availableAt: { $lte: new Date() },
-  }).read('primary');
-  if (!row) throw missing();
-  return notificationDTO(row);
+  const session = await mongoose.startSession();
+  try {
+    return await session.withTransaction(async () => {
+      const ctx = await readContext(identity, session);
+      const row = await Notification.findOne({ _id: objectIdField(id, 'notification ID'), recipientUserId: ctx.actor._id, branchId: ctx.branchId, availableAt: { $lte: new Date() } }).session(session).read('primary');
+      if (!row || !await authorizeCustodyNotification(row, session)) throw missing();
+      return notificationDTO(row);
+    }, { readPreference: 'primary', readConcern: { level: 'snapshot' } });
+  } finally { await session.endSession(); }
 }
 export async function markOwnNotificationRead(
   identity: JwtPayload | undefined,
@@ -665,6 +626,7 @@ export async function markOwnNotificationRead(
     };
     let row = await Notification.findOne(filter).session(session);
     if (!row) throw missing();
+    if (!await authorizeCustodyNotification(row, session)) throw missing();
     const prior = await NotificationReadOperation.findOne({
       recipientUserId: ctx.actor._id,
       operationId,

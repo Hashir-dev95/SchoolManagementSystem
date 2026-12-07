@@ -15,6 +15,7 @@ import { authorizeStudentCustodyRecord } from './student-custody-record.trusted-
 import type { CustodyRecordActor } from './student-custody-record.service';
 import { communicationFence } from './teacher-communication-access.service';
 import { readStudentCustodyEvidence } from './student-custody-record.trusted-dependencies';
+import { publishCustodyRecordEvent, publishCustodySafetyAlert } from './custody-safety-notification.service';
 
 type WritePermit = { document: Document; session: ClientSession; consumed: boolean };
 const permits = new AsyncLocalStorage<WritePermit>();
@@ -183,6 +184,8 @@ async function decide(input: Input) {
     const document = new StudentCustodyVerification({ recordId: authority.record._id, branchId: authority.record.branchId, studentId: authority.record.studentId, enrollmentId: authority.record.enrollmentId, recordRevision: authority.record.revision, revision: (prior?.revision ?? 0) + 1, action: input.action, ...(input.outcome ? {outcome:input.outcome} : {}), policyId: activePolicy._id, policyRevision: activePolicy.revision, grantId: activeGrant._id, grantRevision: activeGrant.revision, reviewerId: input.actor.userId, reason: input.reason.trim(), evidence, operationId: input.operationId, fingerprint, at: now, validUntil: input.action === 'decision' && input.outcome === 'verified' ? new Date(now.getTime() + policyConfiguration.validityDays! * 86_400_000) : null });
     document.$session(tx);
     await persist(document, tx);
+    await publishCustodyRecordEvent({ kind: 'student', record: authority.record, event: `verification_${document.action}`, revision: document.revision, actorId: input.actor.userId, session: tx });
+    if (input.action === 'revoked' || input.action === 'invalidated') await publishCustodySafetyAlert({ kind: 'student', record: authority.record, event: input.action, revision: document.revision, session: tx });
     const commitAuthority = await currentAuthority(input, tx);
     if (commitAuthority.record.revision !== input.expectedRecordRevision || !commitAuthority.separated || String(required(commitAuthority.policy, 'policy_unavailable')._id) !== String(activePolicy._id) || String(required(commitAuthority.grant, 'grant_unavailable')._id) !== String(activeGrant._id)) fail('conflict');
     return dto(document);

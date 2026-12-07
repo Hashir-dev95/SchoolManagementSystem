@@ -36,13 +36,24 @@ const failureMessage = (error: unknown) =>
 
 export default function NotificationInboxScreen() {
   const { user } = useAuth();
-  const navigation = useNavigation<{
-    navigate: (
-      route: 'StudentChat' | 'ParentChat',
-      params: { conversationId: string },
-    ) => void;
-  }>();
+  type Navigate = {
+    (route: 'StudentChat' | 'ParentChat', params: {conversationId:string}): void;
+    (route: 'ParentCustodyRecords', params: {recordId:string;scopeId:string;enrollmentId:string}): void;
+    (route: 'ParentCollectorRecords', params: {recordId:string;scopeId:string;enrollmentId:string}): void;
+    (route: 'CustodyRecords', params: {kind:'student'|'collector';scopeId:string;enrollmentId:string;recordId:string}): void;
+  };
+  const navigation = useNavigation<{navigate: Navigate}>();
   const openReference = (item: InboxNotification) => {
+    if (item.deepLink?.type === 'student_custody_record' || item.deepLink?.type === 'collector_verification_record') {
+      const link = item.deepLink;
+      if (!/^[a-fA-F0-9]{24}$/.test(link.targetId) || !link.scopeId || !/^[a-fA-F0-9]{24}$/.test(link.scopeId) || !link.enrollmentId || !/^[a-fA-F0-9]{24}$/.test(link.enrollmentId)) return false;
+      const kind = link.type === 'student_custody_record' ? 'student' : 'collector';
+      if (user?.role === 'parent' && kind === 'student') navigation.navigate('ParentCustodyRecords', {recordId:link.targetId,scopeId:link.scopeId,enrollmentId:link.enrollmentId});
+      else if (user?.role === 'parent') navigation.navigate('ParentCollectorRecords', {recordId:link.targetId,scopeId:link.scopeId,enrollmentId:link.enrollmentId});
+      else if (user?.role === 'principal') navigation.navigate('CustodyRecords', {kind,scopeId:link.scopeId,enrollmentId:link.enrollmentId,recordId:link.targetId});
+      else return false;
+      return true;
+    }
     if (
       item.deepLink?.type !== 'chat_conversation' ||
       !/^[a-fA-F0-9]{24}$/.test(item.deepLink.targetId)

@@ -5,6 +5,10 @@ import {PERMISSIONS} from '../constants/permissions';
 import {ROLE_PERMISSIONS} from '../constants/rolePermissions';
 import {enumField, objectIdField, RequestContractError} from '../utils/request-validation';
 import {principalWriteActor, principalWriteAssignee, PRINCIPAL_WRITE_ASSIGNEE_ROLES} from './principal-write-access.service';
+import mongoose from 'mongoose';
+import { authorizeCustodySafetyAlert } from './custody-safety-notification.service';
+import { StudentCustodyRecord } from '../models/studentCustodyRecord';
+import { CollectorVerificationRecord } from '../models/collectorVerificationRecord';
 
 export const canManageSafetyAlerts = () => ROLE_PERMISSIONS.principal.includes(PERMISSIONS.PRINCIPAL_SAFETY_MANAGE);
 export const canViewSafetyAlerts = () => ROLE_PERMISSIONS.principal.includes(PERMISSIONS.PRINCIPAL_SAFETY_VIEW);
@@ -20,13 +24,26 @@ export const serializeSafetyAlerts = async (alerts: ISafetyAlert[], details: boo
   const users = await User.find().where('_id').in(ids).where('branchId').equals(alerts[0].branchId)
     .where('role').in([...PRINCIPAL_WRITE_ASSIGNEE_ROLES]).select('_id fullName role').session(session ?? null).lean();
   const identities = new Map(users.map(user => [String(user._id), {id: String(user._id), fullName: user.fullName, role: user.role}]));
+  const custodyRecords = await Promise.all(alerts.map(async alert => {
+    if (alert.type !== 'custody_exception' || !alert.sourceRecordId) return null;
+    if (alert.sourceKind === 'student') {
+      const record = await StudentCustodyRecord.findById(alert.sourceRecordId).session(session ?? null).read('primary').lean();
+      return record ? {id:String(record._id),kind:'student' as const,scopeId:String(record.studentId),enrollmentId:String(record.enrollmentId)} : null;
+    }
+    if (alert.sourceKind === 'collector') {
+      const record = await CollectorVerificationRecord.findById(alert.sourceRecordId).session(session ?? null).read('primary').lean();
+      return record ? {id:String(record._id),kind:'collector' as const,scopeId:String(record.pickupAuthorizationId),enrollmentId:String(record.enrollmentId)} : null;
+    }
+    return null;
+  }));
   const display = (id: unknown) => identities.get(String(id)) ?? null;
-  return alerts.map(alert => {
+  return alerts.map((alert, alertIndex) => {
     const active = ['open', 'in_progress'].includes(alert.status);
     const allowedActions: SafetyAction[] = canManageSafetyAlerts() && active
       ? ['assign', 'resolve', ...(alert.status === 'in_progress' && alert.severity === 'critical' ? [] : ['escalate' as const])] : [];
     return {
       id: String(alert._id), type: alert.type, title: alert.title, severity: alert.severity, status: alert.status,
+      ...(custodyRecords[alertIndex] ? { sourceRecord: { kind:custodyRecords[alertIndex]!.kind, recordId:custodyRecords[alertIndex]!.id, scopeId:custodyRecords[alertIndex]!.scopeId, enrollmentId:custodyRecords[alertIndex]!.enrollmentId } } : {}),
       assignedTo: display(alert.assignedTo), createdAt: alert.createdAt, updatedAt: alert.updatedAt,
       ...(details ? {
         description: alert.description, resolvedAt: alert.resolvedAt,
@@ -43,7 +60,7 @@ export const serializeSafetyAlerts = async (alerts: ISafetyAlert[], details: boo
 
 export type SafetyAlertDTO = Awaited<ReturnType<typeof serializeSafetyAlerts>>[number];
 
-export const getSafetyOverview = async (branchId: string, filters: SafetyFilters, details: boolean) => {
+export const getSafetyOverview = async (branchId: string, filters: SafetyFilters, details: boolean, actorId?: string) => {
   objectIdField(branchId, 'branch ID');
   const status = filters.status === undefined ? {$in: ['open', 'in_progress']}
     : enumField(filters.status, 'safety status', Object.values(SAFETY_ALERT_STATUSES));
@@ -55,20 +72,35 @@ export const getSafetyOverview = async (branchId: string, filters: SafetyFilters
   const alerts = await SafetyAlert.collection.find({branchId: new Types.ObjectId(branchId), status,
     ...(severity ? {severity} : {}), ...(type ? {type} : {}),
   }).sort({createdAt: -1}).limit(100).toArray();
-  return serializeSafetyAlerts(alerts as unknown as ISafetyAlert[], details);
+  const session = await mongoose.startSession();
+  try {
+    return await session.withTransaction(async () => {
+      const visible = [];
+      for (const alert of alerts) {
+        if (alert.type !== 'custody_exception' || (actorId && await authorizeCustodySafetyAlert(alert as never, actorId, session))) visible.push(alert);
+      }
+      return serializeSafetyAlerts(visible as unknown as ISafetyAlert[], details, session);
+    }, {readPreference:'primary',readConcern:{level:'snapshot'}});
+  } finally { await session.endSession(); }
 };
 
-export const getSafetyAlertById = async (alertId: string, branchId: string) => {
+export const getSafetyAlertById = async (alertId: string, branchId: string, actorId?: string) => {
   objectIdField(alertId, 'alert ID');
   objectIdField(branchId, 'branch ID');
   const alert = await SafetyAlert.findById(alertId).where('branchId').equals(branchId);
   if (!alert) throw new RequestContractError(404, 'Safety alert not found');
+  if (alert.type === 'custody_exception') {
+    if (!actorId) throw new RequestContractError(404, 'Safety alert not found');
+    const session = await mongoose.startSession();
+    try { const allowed = await session.withTransaction(() => authorizeCustodySafetyAlert(alert, actorId, session), {readPreference:'primary',readConcern:{level:'snapshot'}}); if (!allowed) throw new RequestContractError(404, 'Safety alert not found'); }
+    finally { await session.endSession(); }
+  }
   return alert;
 };
 
 export const getEligibleSafetyOfficers = async (alertId: string, branchId: string, actorId: string) => {
   await principalWriteActor(actorId, branchId);
-  const alert = await getSafetyAlertById(alertId, branchId);
+  const alert = await getSafetyAlertById(alertId, branchId, actorId);
   if (!['open', 'in_progress'].includes(alert.status)) throw new RequestContractError(409, 'Safety alert is already resolved');
   const users = await User.find().where('branchId').equals(branchId).where('isActive').equals(true)
     .where('role').in([...PRINCIPAL_WRITE_ASSIGNEE_ROLES]).select('_id fullName role').sort({fullName: 1, _id: 1}).lean();

@@ -39,6 +39,8 @@ import {
   authorizeCollectorVerificationRecord,
   readCollectorVerificationEvidence,
 } from './collector-verification-record.trusted-dependencies';
+import { publishCustodyRecordEvent } from './custody-safety-notification.service';
+import { publishCustodySafetyAlert } from './custody-safety-notification.service';
 
 type CollectorWriteContext = {
   document: Document;
@@ -742,6 +744,8 @@ function buildCollectorVerificationRecordService(config: Readonly<{
       });
       document.$session(session);
       await persistCollectorDocumentInTransaction(document, session);
+      await publishCustodyRecordEvent({ kind: 'collector', record: authority.record, event: `verification_${document.action}`, revision: document.revision, actorId: input.actor.userId, session });
+      if (input.action === 'revoked' || input.action === 'invalidated') await publishCustodySafetyAlert({ kind: 'collector', record: authority.record, event: input.action, revision: document.revision, session });
       const committed = await identityAuthority({ actor: input.actor, recordId: input.recordId, action: input.action === 'decision' ? 'verify_identity' : input.action === 'revoked' ? 'revoke_identity_verification' : 'invalidate_identity_verification' }, session);
       if (committed.record.revision !== input.expectedRecordRevision || !committed.separated || String(committed.policy?._id) !== String(policy._id) || String(committed.grant?._id) !== String(grant._id)) throw fail('conflict');
       return verificationDto(document);
@@ -799,6 +803,7 @@ function buildCollectorVerificationRecordService(config: Readonly<{
       const updated = updatedDocument.toObject();
       const eventAction = eventActionForMutation[input.action];
       await writeEvent(updated, input.actor.userId, eventAction, reason, session);
+      await publishCustodyRecordEvent({ kind: 'collector', record: updated, event: eventAction, revision: updated.revision, actorId: input.actor.userId, session });
       await saveReceipt(input.actor.userId, input.actor.branchId, input.operationId, fingerprint, updated, session);
       // Repeat the persisted actor/session and domain authorization checks before
       // transaction commit. Callback implementers must fence their authority data.

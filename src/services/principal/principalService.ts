@@ -296,7 +296,8 @@ export type SafetyType =
   | 'gate_exception'
   | 'incident'
   | 'helpdesk'
-  | 'backup_failure';
+  | 'backup_failure'
+  | 'custody_exception';
 export type SafetyStatus = 'open' | 'in_progress' | 'resolved';
 export type SafetySeverity = 'low' | 'medium' | 'high' | 'critical';
 export type SafetyAction = 'assign' | 'resolve' | 'escalate';
@@ -321,6 +322,7 @@ export interface SafetyAlert {
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
+  sourceRecord?: {kind:'student'|'collector';recordId:string;scopeId:string;enrollmentId:string};
   history?: Array<{
     _id?: string;
     action: SafetyAction;

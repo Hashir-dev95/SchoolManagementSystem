@@ -22,6 +22,7 @@ import {
   CollectorVerificationRecordEvidence, CollectorVerificationRecordOperation,
   ensureCollectorVerificationRecordIndexes,
 } from '../src/models/collectorVerificationRecord';
+import { CollectorIdentityVerification } from '../src/models/collectorIdentityVerification';
 import { CollectorVerificationRecordError, collectorVerificationRecordService } from '../src/services/collector-verification-record.service';
 import type { CollectorVerificationRecordActor, CollectorVerificationRecordAuthorization } from '../src/services/collector-verification-record.service';
 import type { EvidenceAuthorizationRequest, EvidenceDto } from '../src/services/protected-evidence.service';
@@ -107,10 +108,39 @@ async function makeAvailableEvidence(recordId: string, overrides: Record<string,
 }
 
 // The tests below use isolated replica-set transactions and test-runner-only module mocks.
-test('production exports expose fixed service and models, with no factory or writer permit issuer', async () => {
+test('production exports expose fixed service and read-only model guard, with no writer permit issuer', async () => {
   assert.deepEqual(Object.keys(modelApi).sort(), ['COLLECTOR_VERIFICATION_RECORD_EVENT_ACTIONS','COLLECTOR_VERIFICATION_RECORD_STATES','CollectorVerificationRecord','CollectorVerificationRecordEvent','CollectorVerificationRecordEvidence','CollectorVerificationRecordOperation','ensureCollectorVerificationRecordIndexes'].sort());
-  assert.deepEqual(Object.keys(serviceApi).sort(), ['CollectorVerificationRecordError','collectorVerificationRecordService','consumeCollectorWriteContext','hasCollectorWriteContext'].sort());
+  assert.deepEqual(Object.keys(serviceApi).sort(), ['CollectorVerificationRecordError','collectorVerificationRecordService','consumeCollectorWriteContext','hasCollectorModelWriteContext','hasCollectorWriteContext'].sort());
   for (const api of [modelApi, serviceApi]) for (const key of ['buildCollectorVerificationRecordService','persistCollectorDocumentInTransaction','issueCollectorWritePermit','setCollectorVerificationTestDependencies','createCollectorVerificationRecordService']) assert.equal(key in api, false, key);
+  assert.equal(serviceApi.hasCollectorModelWriteContext('CollectorIdentityVerification'), false);
+});
+test('read-only model guard cannot authorize a direct formal verification write, even in a transaction', async () => {
+  const session = await mongoose.startSession();
+  const decision = new CollectorIdentityVerification({
+    recordId: oid(), branchId: branch, studentId: student, enrollmentId: enrollment,
+    pickupPersonId: person, pickupAuthorizationId: authorizationId, pickupSubmissionId: submissionId,
+    submissionCycle: 1, personRevision: 0, identityFingerprint: 'a'.repeat(64),
+    requesterId: user, parentStudentLinkId: link, recordRevision: 1, revision: 1,
+    action: 'decision', outcome: 'verified', policyId: policy, policyRevision: 1,
+    grantId: oid(), grantRevision: 1, reviewerId, reason: 'unauthorized synthetic decision',
+    evidence: [], operationId: operationId('direct-write'), fingerprint: 'b'.repeat(64),
+    at: new Date(), validUntil: null,
+  });
+  try {
+    await session.withTransaction(async () => {
+      assert.equal(serviceApi.hasCollectorModelWriteContext('CollectorIdentityVerification'), false);
+      decision.$session(session);
+      await assert.rejects(
+        decision.save({ session }),
+        /Identity verification persistence requires the scoped service writer/,
+      );
+      assert.equal(serviceApi.hasCollectorModelWriteContext('CollectorIdentityVerification'), false);
+      assert.equal(await CollectorIdentityVerification.countDocuments({ recordId: decision.recordId }).session(session), 0);
+    });
+  } finally {
+    await session.endSession();
+  }
+  assert.equal(await CollectorIdentityVerification.countDocuments({ recordId: decision.recordId }), 0);
 });
 test('strict model schemas reject forged authority and operational fields', async () => {
   for (const field of ['verifiedBy','operationalStatus','branchOverride','requesterOverride']) {
