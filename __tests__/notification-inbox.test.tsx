@@ -699,3 +699,10 @@ test.each(['account', 'token', 'role', 'Branch'] as const)(
     expect(mockNavigate).not.toHaveBeenCalled();
   },
 );
+
+test('Parent Gate notification reauthorizes its detail before navigating to exact child history',async()=>{
+ mockUser={...mockUser!,role:'parent'};const targetId='abcdef0123456789abcdef01',scopeId='abcdef0123456789abcdef02',enrollmentId='abcdef0123456789abcdef03';
+ const linked={...item,deepLink:{type:'gate_event' as const,targetId,scopeId,enrollmentId}};
+ service.list.mockResolvedValue(page({items:[linked]}));service.get.mockResolvedValue(linked);const tree=await mount();await press(tree,'Open School update');
+ expect(service.get).toHaveBeenCalledWith('token1','own1');expect(mockNavigate).toHaveBeenCalledWith('ParentWorkspace',{gateStudentId:scopeId,gateEnrollmentId:enrollmentId,gateEventId:targetId});
+});

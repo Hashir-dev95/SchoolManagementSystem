@@ -11,9 +11,11 @@ import { Button, SectionCard } from '../hiraDashboard';
 export default function GateEventHistory({
   studentId,
   enrollmentId,
+  targetEventId,
 }: {
   studentId?: string;
   enrollmentId?: string;
+  targetEventId?: string;
 }) {
   const { user, accessToken, logout } = useAuth();
   return (
@@ -26,6 +28,7 @@ export default function GateEventHistory({
         studentId,
         enrollmentId,
       ].join(':')}
+      targetEventId={targetEventId}
       token={accessToken}
       role={user?.role}
       studentId={studentId}
@@ -34,11 +37,13 @@ export default function GateEventHistory({
   );
 }
 function History({
+  targetEventId,
   token,
   role,
   studentId,
   logout,
 }: {
+  targetEventId?: string;
   token: string | null;
   role?: string;
   studentId?: string;
@@ -60,7 +65,15 @@ function History({
         role === 'principal'
           ? await gateEventService.principal(token)
           : await gateEventService.parent(token, studentId!);
-      if (ticket === epoch.current) setData(next);
+      if (ticket === epoch.current) {
+        if (
+          targetEventId &&
+          !next.items.some(item => item.id === targetEventId)
+        ) {
+          setData(null);
+          setError('This historical observation is unavailable.');
+        } else setData(next);
+      }
     } catch (e) {
       if (ticket !== epoch.current) return;
       setData(null);
@@ -70,7 +83,7 @@ function History({
     } finally {
       if (ticket === epoch.current) setLoading(false);
     }
-  }, [token, role, studentId, logout]);
+  }, [token, role, studentId, logout, targetEventId]);
   useFocusEffect(
     useCallback(() => {
       load();

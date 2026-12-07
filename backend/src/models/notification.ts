@@ -19,6 +19,7 @@ export const NOTIFICATION_RECIPIENT_ROLES = [
   'finance',
 ] as const;
 export const NOTIFICATION_SOURCE_TYPES = [
+  'gate_event',
   'chat_message',
   'school_notice',
   'attendance_session',
@@ -36,6 +37,7 @@ export const NOTIFICATION_SOURCE_TYPES = [
   'system',
 ] as const;
 export const NOTIFICATION_DEEP_LINKS = [
+  'gate_event',
   'chat_conversation',
   'inbox_notice',
   'teacher_timetable',
