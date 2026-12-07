@@ -215,7 +215,7 @@ test('approval creates one exact coverage, acknowledges replay and preserves phy
     await AttendanceCorrection.findById(correction._id).lean(),
     correction,
   );
-  assert.equal(await Notification.countDocuments(), 0);
+  assert.equal(await Notification.countDocuments(), 1);
   const detail = await apiHttp(`${reviewPath}/${approvalId}`, token);
   assert.equal(detail.json.data.status, 'approved');
   assert.equal(detail.json.data.decisionVersion, null);
@@ -964,7 +964,7 @@ test('G3c protects existing physical attendance and fails closed on generic acce
     sessions,
   );
   assert.equal(await StudentLeave.countDocuments(), 0);
-  assert.equal(await Notification.countDocuments(), 0);
+  assert.equal(await Notification.countDocuments(), 1);
 });
 
 for (const opponent of [
@@ -1419,7 +1419,7 @@ for (const finalAction of ['approve', 'reject'] as const) {
       finalAction === 'approve' ? 1 : 0,
     );
     assert.equal(await PeriodAttendanceRecord.countDocuments(), 0);
-    assert.equal(await Notification.countDocuments(), 0);
+    assert.equal(await Notification.countDocuments(), 2);
   });
 }
 

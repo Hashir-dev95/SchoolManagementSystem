@@ -116,7 +116,7 @@ beforeEach(async () => {
   mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-14T05:00:00Z') });
   ROLE_PERMISSIONS.teacher = [...grants];
   for (const m of Object.values(mongoose.models))
-    await m.collection.deleteMany({});
+    await mongoose.connection.db!.collection(m.collection.name).deleteMany({});
   branch = (
     await Branch.create({
       name: 'Main',

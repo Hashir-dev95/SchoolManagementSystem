@@ -1,3 +1,4 @@
+import { medicalReferenceSchema } from './parentLeaveMedicalEvidence';
 import {
   Schema,
   model,
@@ -53,6 +54,7 @@ const history = new Schema(
   { _id: false, strict: 'throw' },
 );
 const submissionFields = {
+  medicalEvidence: { type: [medicalReferenceSchema], default: [] },
   revision: {
     type: Number,
     required: true,
@@ -180,6 +182,14 @@ function snapshot(row: {
     policy,
     version,
     fingerprint,
+    medicalEvidence:
+      row.submission.medicalEvidence?.map(r => ({
+        evidenceId: r.evidenceId,
+        revision: r.revision,
+        digest: r.digest,
+        contentType: r.contentType,
+        byteLength: r.byteLength,
+      })) ?? [],
     leaveType: row.leaveType,
     startDate: row.startDate,
     endDate: row.endDate,
@@ -240,7 +250,8 @@ schema.pre('validate', function () {
         ? !previous ||
           !archived ||
           Object.entries(previous).some(
-            ([key, value]) => archived.get(key) !== value,
+            ([key, value]) =>
+              JSON.stringify(archived.get(key)) !== JSON.stringify(value),
           ) ||
           this.submission?.policy !== previous.policy ||
           this.submission?.version !== previous.version

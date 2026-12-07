@@ -706,3 +706,29 @@ test('Parent Gate notification reauthorizes its detail before navigating to exac
  service.list.mockResolvedValue(page({items:[linked]}));service.get.mockResolvedValue(linked);const tree=await mount();await press(tree,'Open School update');
  expect(service.get).toHaveBeenCalledWith('token1','own1');expect(mockNavigate).toHaveBeenCalledWith('ParentWorkspace',{gateStudentId:scopeId,gateEnrollmentId:enrollmentId,gateEventId:targetId});
 });
+
+test('Parent leave decision notification re-reads owned notification and opens exact authenticated application', async () => {
+  mockUser = { ...mockUser!, role: 'parent' };
+  const applicationId = 'abcdef0123456789abcdef01',
+    studentId = 'abcdef0123456789abcdef02',
+    enrollmentId = 'abcdef0123456789abcdef03';
+  const linked = {
+    ...item,
+    deepLink: {
+      type: 'parent_leave_application' as const,
+      targetId: applicationId,
+      scopeId: studentId,
+      enrollmentId,
+    },
+  };
+  service.list.mockResolvedValue(page({ items: [linked] }));
+  service.get.mockResolvedValue(linked);
+  const tree = await mount();
+  await press(tree, 'Open School update');
+  expect(service.get).toHaveBeenCalledWith('token1', 'own1');
+  expect(mockNavigate).toHaveBeenCalledWith('ParentLeaveApplications', {
+    applicationId,
+    studentId,
+    enrollmentId,
+  });
+});

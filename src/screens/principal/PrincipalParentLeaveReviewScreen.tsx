@@ -1,3 +1,4 @@
+import LeaveMedicalPanel from '../../components/leave/LeaveMedicalPanel';
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -155,6 +156,7 @@ function Review({
             />
             <Text>{data.reason}</Text>
           </SectionCard>
+          <LeaveMedicalPanel approvalId={approvalId} />
           <SectionCard title="Request history">
             {data.priorCycles?.map(cycle => (
               <ListRow

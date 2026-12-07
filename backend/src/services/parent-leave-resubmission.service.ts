@@ -1,3 +1,4 @@
+import { freezeLeaveMedical } from './parent-leave-medical.service';
 import { createHash } from 'node:crypto';
 import { Types } from 'mongoose';
 import ApprovalRequest, {
@@ -166,6 +167,7 @@ export async function resubmitParentLeave(
         at: now,
         revision,
       });
+      await freezeLeaveMedical(row, session);
       await row.save({ session });
 
       const linked = await ApprovalRequest.db

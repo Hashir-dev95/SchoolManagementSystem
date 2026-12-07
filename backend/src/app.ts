@@ -1,3 +1,4 @@
+import leaveMedicalRoutes, {leaveMedicalParseError} from './routes/parent-leave-medical.routes';
 import staffSelfServiceRoutes from './routes/staff-self-service.routes';
 import {pickupParseError} from './routes/pickup-authorization.routes';
 import {earlyExitParseError} from './routes/early-exit.routes';
@@ -58,7 +59,9 @@ app.use('/api/finance-provider', createProviderCallbackRouter());
 const protectedEvidenceParser = express.raw({ type: ['application/pdf', 'image/png', 'image/jpeg'], limit: '10mb' });
 app.use('/api/parent/me/children/:studentId/custody-records/:recordId/evidence', protectedEvidenceParser);
 app.use('/api/parent/me/pickup-authorizations/:authorizationId/collector-verification-records/:recordId/evidence', protectedEvidenceParser);
+app.use('/api/parent/me/children/:studentId/leave-applications/:applicationId/medical', protectedEvidenceParser);
 app.use(express.json());
+app.use('/api/parent/me/children/:studentId/leave-applications/:applicationId/medical', leaveMedicalParseError);
 
 app.get('/', (_req, res) => {
   res.json({
@@ -77,6 +80,7 @@ app.use('/api/student/me', studentSelfRoutes);
 // Specific Parent custody routes must precede parentSelfRoutes' terminal deny.
 app.use('/api/parent/me/children/:studentId/custody-records', parentCustodyRecordsRouter);
 app.use('/api/parent/me/pickup-authorizations/:authorizationId/collector-verification-records', parentCollectorRecordsRouter);
+app.use('/api', leaveMedicalRoutes);
 app.use('/api/parent/me', parentSelfRoutes);
 app.use('/api/principal/custody-records', principalCustodyRecordsRouter);
 app.use('/api/principal/collector-verification-records', principalCollectorRecordsRouter);

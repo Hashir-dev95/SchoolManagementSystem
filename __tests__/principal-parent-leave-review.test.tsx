@@ -163,7 +163,7 @@ test.each([401, 403, 404, 409, 503])(
     expect(text('Submitted for review')).toBe(true);
     expect(
       tree.root.findAllByType(Button).map(node => node.props.title),
-    ).toEqual([]);
+    ).toEqual(['Refresh medical documents']);
     const shell = tree.root.findByType(DashboardShell);
     await act(async () => shell.props.onRefresh());
     expect(text(a.reason)).toBe(false);

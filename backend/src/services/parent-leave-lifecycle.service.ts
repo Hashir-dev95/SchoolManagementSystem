@@ -1,3 +1,4 @@
+import { freezeLeaveMedical } from './parent-leave-medical.service';
 import { createHash } from 'node:crypto';
 import {
   Types,
@@ -196,11 +197,11 @@ export async function changeParentLeaveLifecycle(
           { session },
         );
         row.approvalRequestId = approvalId;
-        row.submission = {
+        row.set('submission', {
           ...routing,
           revision,
           fingerprint: parentLeaveFingerprint(child, row),
-        };
+        });
       } else {
         const approval = await linkedApproval(row, session);
         const version: unknown = approval.get('__v');
@@ -238,6 +239,7 @@ export async function changeParentLeaveLifecycle(
         revision,
         at: now,
       });
+      if (row.state === 'pending') await freezeLeaveMedical(row, session);
       await row.save({ session });
       if (!row.approvalRequestId) throw conflict();
       await ParentLeaveOperation.create(
