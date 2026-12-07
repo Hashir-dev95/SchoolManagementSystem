@@ -153,10 +153,11 @@ test('category grant denial never displays queue data', async () => {
 test('approval stays disabled regardless of available review actions', async () => {
   await mount('approval-A');
   expect(
-    button('Approve unavailable — school policy required').props.disabled,
+    button('Approve unavailable — Early Exit policy required').props.disabled,
   ).toBe(true);
   expect(transport.decide).not.toHaveBeenCalled();
   expect(output()).toContain('No gate pass');
+  expect(output()).toContain('No separate Early Exit release authority is enabled');
 });
 test.each(['Reject request', 'Request changes'])(
   '%s uses exact expected versions and reason',

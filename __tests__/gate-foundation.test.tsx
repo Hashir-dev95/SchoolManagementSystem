@@ -21,6 +21,8 @@ afterEach(async () => {
 
 test('Gate Staff has a safe account destination with sign-out as the only action', () => {
   expect(JSON.stringify(tree.toJSON())).toContain('Gate Staff');
+  expect(JSON.stringify(tree.toJSON())).toContain('Gate tasks and physical Student release are unavailable');
+  expect(JSON.stringify(tree.toJSON())).toContain('does not authorize Student release');
   expect(
     tree.root.findAllByType(Button).map(button => button.props.title),
   ).toEqual(['Sign out']);

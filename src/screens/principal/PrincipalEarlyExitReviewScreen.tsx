@@ -308,7 +308,7 @@ function ReviewWorkspace({
             <EarlyExitHistory detail={detail} />
             <SectionCard title="School review">
               <Button
-                title="Approve unavailable — school policy required"
+                title="Approve unavailable — Early Exit policy required"
                 disabled
               />
               <View style={styles.actions}>

@@ -34,11 +34,11 @@ export function EarlyExitSafety({
   return (
     <View style={styles.safety}>
       <Text style={styles.label}>
-        School policy required · No release authority
+        Operational approval unavailable · No release authority
       </Text>
       <Text style={styles.body}>
         {principal
-          ? "Early Exit approval is unavailable until the school's identity and custody policy is formally configured."
+          ? 'This request cannot authorize a gate pass or physical checkout. No separate Early Exit release authority is enabled.'
           : 'Submitting an Early Exit request does not authorize the child to leave school.'}
       </Text>
       <Text style={styles.body}>
@@ -46,7 +46,7 @@ export function EarlyExitSafety({
       </Text>
       {record ? (
         <Text style={styles.body}>
-          {`Custody: ${record.eligibility.custodyState}. School policy: unconfigured. Review routing: ${record.reviewRoutingState.replace(/_/g, ' ')}.`}
+          {`Current enrollment custody: ${record.eligibility.custodyState}. Early Exit policy: ${record.eligibility.schoolPolicyState}. Review routing: ${record.reviewRoutingState.replace(/_/g, ' ')}.`}
         </Text>
       ) : null}
     </View>

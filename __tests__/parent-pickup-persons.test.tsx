@@ -129,8 +129,21 @@ afterEach(async () => {
 test('loads only verified child scope, with no operational collection permission', async () => {
   await mount();
   expect(transport.list).toHaveBeenCalledWith('token-A', 'A', 0, undefined);
-  expect(output()).toContain('Pickup permission inactive');
+  expect(output()).toContain('Operational pickup permission is inactive');
+  expect(output()).toContain('Current enrollment custody status is unknown');
+  expect(output()).toContain('not a gate pass');
+  expect(output()).not.toContain('identity verification and custody policy are not available');
   expect(output()).not.toContain('PRIVATE PROPOSAL');
+});
+test('a current enrollment custody Hold is explicit and keeps pickup unavailable', async () => {
+  transport.list.mockResolvedValueOnce({
+    items: [pickupDetail({ eligibility: { ...pickupDetail().eligibility, custodyState: 'hold' } })],
+    nextOffset: null,
+  });
+  await mount();
+  expect(output()).toContain('Custody Hold is active for the current enrollment');
+  expect(output()).toContain('Operational pickup remains unavailable');
+  expect(button('Submit proposal')).toBeUndefined();
 });
 test('empty list and pagination respect server offsets', async () => {
   transport.list

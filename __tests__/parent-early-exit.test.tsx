@@ -130,6 +130,7 @@ test('loads only verified child scope, with no operational collection permission
   await mount();
   expect(transport.list).toHaveBeenCalledWith('token-A', 'A', 0, undefined);
   expect(output()).toContain('does not authorize the child to leave school');
+  expect(output()).toContain('Operational approval unavailable');
   expect(output()).not.toContain('PRIVATE EARLY EXIT REASON');
 });
 test('empty list and pagination respect server offsets', async () => {

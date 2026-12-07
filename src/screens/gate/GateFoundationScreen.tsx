@@ -9,7 +9,9 @@ export default function GateFoundationScreen() {
     <View accessibilityLabel="Gate Staff account">
       <Text>Gate Staff</Text>
       <Text>
-        Your account is ready. Gate operations require school activation.
+        Gate tasks and physical Student release are unavailable. A Gate account
+        does not authorize Student release; follow your school’s approved
+        procedures.
       </Text>
       <Button
         title="Sign out"

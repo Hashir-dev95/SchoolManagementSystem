@@ -37,8 +37,10 @@ export function PickupSafety({
     <View style={pickupStyles.safety}>
       <Text style={pickupStyles.label}>School verification required</Text>
       <Text style={pickupStyles.body}>
-        School identity verification and custody policy are not available.
-        Pickup permission inactive: this proposal is not a gate pass.
+        Formal collector identity and Student custody decisions are separate
+        school review records; this proposal screen does not display their
+        outcomes. Operational pickup permission is inactive, and this proposal
+        is not a gate pass.
       </Text>
       {record?.reviewRoutingState !== undefined &&
       record.reviewRoutingState !== 'configured' ? (
@@ -55,7 +57,13 @@ export function PickupSafety({
       ) : null}
       {record?.eligibility.custodyState === 'hold' ? (
         <Text style={pickupStyles.error}>
-          School custody restrictions prevent operational pickup.
+          Custody Hold is active for the current enrollment. Operational pickup
+          remains unavailable.
+        </Text>
+      ) : record?.eligibility.custodyState === 'unknown' ? (
+        <Text style={pickupStyles.body}>
+          Current enrollment custody status is unknown. Operational pickup
+          remains unavailable.
         </Text>
       ) : null}
     </View>
