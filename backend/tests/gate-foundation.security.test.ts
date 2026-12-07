@@ -278,7 +278,7 @@ test('Gate Staff is isolated from all academic, family, approval and finance API
       `${route}: ${result.status}`,
     );
   }
-  assert.deepEqual(ROLE_PERMISSIONS.gate_staff, []);
+  assert.deepEqual(ROLE_PERMISSIONS.gate_staff, [PERMISSIONS.GATE_ENTRY_RECORD]);
   for (const role of Object.keys(ROLE_PERMISSIONS) as UserRole[])
     assert.equal(
       ROLE_PERMISSIONS[role].includes(PERMISSIONS.GATE_EXIT_CONFIRM),

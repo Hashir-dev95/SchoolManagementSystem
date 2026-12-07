@@ -8,7 +8,7 @@ const gateAdministrationPermissions: readonly Permission[] = [
 ];
 
 export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
-  [USER_ROLES.GATE_STAFF]: [], // Gate operations remain disabled in G4b.
+  [USER_ROLES.GATE_STAFF]: [PERMISSIONS.GATE_ENTRY_RECORD], // Observations only; operational guards remain disabled.
   [USER_ROLES.FINANCE]: [PERMISSIONS.FINANCE_VIEW, PERMISSIONS.FEE_MANAGE, PERMISSIONS.PAYMENT_RECORD, PERMISSIONS.PAYMENT_VERIFY],
   [USER_ROLES.PARENT]: [], // Child reads require a verified relationship, not Student/staff grants.
   // Principal safety grants do not broaden the existing administrative role.
