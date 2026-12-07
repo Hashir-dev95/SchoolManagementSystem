@@ -42,6 +42,9 @@ export interface IApprovalHistory {
   authority?: 'direct' | 'delegated';
   delegatedBy?: Types.ObjectId;
   reason?: string;
+  policyRevisionId?: Types.ObjectId;
+  policyRevision?: number;
+  policyDigest?: string;
   createdAt: Date;
 }
 
@@ -112,6 +115,9 @@ const approvalHistorySchema = new Schema<IApprovalHistory>(
       trim: true,
       maxlength: 500,
     },
+    policyRevisionId: { type: Schema.Types.ObjectId, ref: 'EarlyExitPolicyRevision', immutable: true },
+    policyRevision: { type: Number, min: 1, validate: Number.isSafeInteger, immutable: true },
+    policyDigest: { type: String, match: /^[a-f\d]{64}$/, immutable: true },
     authority: { type: String, enum: ['direct', 'delegated'] },
     delegatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },

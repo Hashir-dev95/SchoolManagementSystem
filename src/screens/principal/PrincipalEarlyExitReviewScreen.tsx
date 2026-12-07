@@ -221,7 +221,7 @@ function ReviewWorkspace({
     )
       return;
     const explanation = reason.normalize('NFC').trim();
-    if (explanation.length < 10 || explanation.length > 500) {
+    if (action !== 'approve' && (explanation.length < 10 || explanation.length > 500)) {
       setError('Enter an explanation of 10–500 characters.');
       return;
     }
@@ -229,7 +229,7 @@ function ReviewWorkspace({
       execute({
         ...detail.decisionVersion,
         action,
-        decisionReason: explanation,
+        ...(action === 'approve' ? {} : { decisionReason: explanation }),
         clientOperationId: operationId(),
       });
     } catch {
@@ -308,8 +308,14 @@ function ReviewWorkspace({
             <EarlyExitHistory detail={detail} />
             <SectionCard title="School review">
               <Button
-                title="Approve unavailable — Early Exit policy required"
-                disabled
+                title={detail.capabilities.canApprove
+                  ? 'Record administrative approval'
+                  : 'Approval unavailable — active Early Exit policy required'}
+                disabled={!detail.capabilities.canApprove || busy || uncertain || conflict || loading}
+                onPress={() => {
+                  setAction('approve');
+                  setError(null);
+                }}
               />
               <View style={styles.actions}>
                 {detail.state === 'pending' && detail.decisionVersion
@@ -339,26 +345,36 @@ function ReviewWorkspace({
               {action ? (
                 <>
                   <Text style={styles.label}>
-                    {action === 'reject'
+                    {action === 'approve'
+                      ? 'Confirm administrative approval'
+                      : action === 'reject'
                       ? 'Confirm rejection'
                       : 'Confirm request for changes'}
                   </Text>
-                  <Text style={styles.body}>
-                    Explain the decision to the Parent (10–500 characters).
-                  </Text>
-                  <TextInput
-                    accessibilityLabel="Decision explanation"
-                    multiline
-                    editable={!busy && !uncertain}
-                    value={reason}
-                    onChangeText={setReason}
-                    style={[styles.input, styles.notes]}
-                  />
-                  <Text style={styles.body}>
-                    {reason.normalize('NFC').trim().length}/500 characters
-                  </Text>
+                  {action === 'approve' ? (
+                    <Text style={styles.body}>
+                      This records an administrative decision only. It does not authorize physical release, Gate checkout, pickup eligibility or QR/OTP use.
+                    </Text>
+                  ) : (
+                    <>
+                      <Text style={styles.body}>
+                        Explain the decision to the Parent (10–500 characters).
+                      </Text>
+                      <TextInput
+                        accessibilityLabel="Decision explanation"
+                        multiline
+                        editable={!busy && !uncertain}
+                        value={reason}
+                        onChangeText={setReason}
+                        style={[styles.input, styles.notes]}
+                      />
+                      <Text style={styles.body}>
+                        {reason.normalize('NFC').trim().length}/500 characters
+                      </Text>
+                    </>
+                  )}
                   <Button
-                    title="Confirm Early Exit decision"
+                    title={action === 'approve' ? 'Confirm administrative approval' : 'Confirm Early Exit decision'}
                     disabled={
                       busy ||
                       uncertain ||

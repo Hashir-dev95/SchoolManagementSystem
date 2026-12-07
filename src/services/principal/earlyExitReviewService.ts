@@ -27,8 +27,8 @@ export type EarlyExitReviewSummary = Omit<
   };
   requester: { id: string; fullName: string };
   capabilities: {
-    allowedActions: ('reject' | 'request_changes')[];
-    canApprove: false;
+    allowedActions: ('approve' | 'reject' | 'request_changes')[];
+    canApprove: boolean;
   };
 };
 export type EarlyExitReviewDetail = Omit<
@@ -37,8 +37,8 @@ export type EarlyExitReviewDetail = Omit<
 > &
   EarlyExitReviewSummary & { decisionVersion: EarlyExitReviewVersion | null };
 export interface EarlyExitDecision extends EarlyExitReviewVersion {
-  action: 'reject' | 'request_changes';
-  decisionReason: string;
+  action: 'approve' | 'reject' | 'request_changes';
+  decisionReason?: string;
   clientOperationId: string;
 }
 const path = '/principal/early-exit-requests';
@@ -91,17 +91,17 @@ export const earlyExitReviewService = {
     ]);
     const reason = typeof body.decisionReason === 'string' ? body.decisionReason.normalize('NFC').trim() : '';
     if (
-      !['reject', 'request_changes'].includes(body.action) ||
-      reason.length < 10 ||
+      !['approve', 'reject', 'request_changes'].includes(body.action) ||
+      (body.action !== 'approve' && reason.length < 10) ||
       reason.length > 500
     )
       throw new ApiError(400, 'Invalid decision');
     const payload: EarlyExitDecision = {
       action: body.action,
-      decisionReason: reason,
       clientOperationId: earlyExitNonce(body.clientOperationId),
       applicationRevision: earlyExitRevision(body.applicationRevision),
       approvalVersion: earlyExitRevision(body.approvalVersion),
+      ...(body.action === 'approve' ? {} : { decisionReason: reason }),
     };
     const data = await earlyExitRequest<EarlyExitResult<EarlyExitReviewDetail>>(
       token,

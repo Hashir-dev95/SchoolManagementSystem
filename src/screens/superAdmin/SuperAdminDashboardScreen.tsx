@@ -31,6 +31,7 @@ import { HiraHeader, StatusPill } from '../../components/ui/HiraUI';
 import { TeacherProvisioningCard } from './TeacherProvisioningCard';
 import { verifierGrantService } from '../../services/admin/verifierGrantService';
 import {custodyPolicyService} from '../../services/admin/custodyPolicyService';
+import {earlyExitPolicyService} from '../../services/admin/earlyExitPolicyService';
 import {
   HeroBanner,
   ScreenHeading,
@@ -107,10 +108,12 @@ const SuperAdminDashboardScreen = () => {
   >('home');
   const [canManageVerifierGrants, setCanManageVerifierGrants] = useState(false);
   const [canManageCustodyPolicies, setCanManageCustodyPolicies] = useState(false);
+  const [canManageEarlyExitPolicies, setCanManageEarlyExitPolicies] = useState(false);
   useEffect(() => {
     let current = true;
     setCanManageVerifierGrants(false);
     setCanManageCustodyPolicies(false);
+    setCanManageEarlyExitPolicies(false);
     if (activeTab === 'administration' && accessToken && user?.role === 'super_admin') {
       verifierGrantService.capabilities(accessToken).then(result => {
         if (current) setCanManageVerifierGrants(result.data.branches.length > 0);
@@ -118,6 +121,9 @@ const SuperAdminDashboardScreen = () => {
       custodyPolicyService.capabilities(accessToken).then(result => {
         if (current) setCanManageCustodyPolicies(result.data.branches.length > 0);
       }).catch(() => { if (current) setCanManageCustodyPolicies(false); });
+      earlyExitPolicyService.capabilities(accessToken).then(result => {
+        if (current) setCanManageEarlyExitPolicies(result.data.branches.length > 0);
+      }).catch(() => { if (current) setCanManageEarlyExitPolicies(false); });
     }
     return () => { current = false; };
   }, [activeTab, accessToken, user?.id, user?.role]);
@@ -705,6 +711,14 @@ const SuperAdminDashboardScreen = () => {
                   style={styles.toolCard} onPress={() => navigation.navigate('CustodyPolicyManagement')}>
                   <Text style={styles.toolCardTitle}>School custody policies</Text>
                   <Text style={styles.toolCardText}>Prepare, approve and activate Branch scoped policy revisions.</Text>
+                </TouchableOpacity>
+              </View> : null}
+              {canManageEarlyExitPolicies ? <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Early Exit policy administration</Text>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Early Exit policy management"
+                  style={styles.toolCard} onPress={() => navigation.navigate('EarlyExitPolicyManagement')}>
+                  <Text style={styles.toolCardTitle}>Early Exit policy</Text>
+                  <Text style={styles.toolCardText}>Manage Branch-scoped policy revisions for administrative decisions only.</Text>
                 </TouchableOpacity>
               </View> : null}
             {hasPermission(

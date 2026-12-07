@@ -6,6 +6,7 @@ export const earlyExitStates = [
   'draft',
   'pending',
   'changes_requested',
+  'approved',
   'rejected',
   'withdrawn',
 ] as const;
@@ -32,7 +33,7 @@ export interface EarlyExitSummary {
   eligibility: {
     operationallyEligible: false;
     physicalReleaseAllowed: false;
-    schoolPolicyState: 'unconfigured';
+    schoolPolicyState: 'active' | 'unconfigured' | 'unavailable';
     custodyState: 'unknown' | 'hold';
   };
   reviewRoutingState: 'configured' | 'revision_mismatch' | 'unconfigured';
@@ -54,10 +55,12 @@ export interface EarlyExitDetail extends EarlyExitSummary {
       | 'resubmitted'
       | 'withdrawn'
       | 'rejected'
-      | 'changes_requested';
+      | 'changes_requested'
+      | 'approved';
     revision: number;
     at: string;
     decisionReason?: string;
+    policyRevision?: number;
   }[];
   submissions: (EarlyExitFields & {
     cycle: number;

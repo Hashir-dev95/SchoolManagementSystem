@@ -52,12 +52,16 @@ import { ROLE_PERMISSIONS } from '../src/constants/rolePermissions';
 import { PERMISSIONS } from '../src/constants/permissions';
 import { addScheduleDays } from '../src/services/school-date.service';
 import { readPrincipalExits } from '../src/services/early-exit-read.service';
+import { ensureEarlyExitPolicyIndexes } from '../src/models/earlyExitPolicyRevision';
+import { prepareEarlyExitPolicy, decideEarlyExitPolicy } from '../src/services/early-exit-policy-management.service';
 import type { EarlyExitWorkerInput } from './helpers/early-exit-worker';
 
 let server: Server, base: string, principalToken: string;
 const keys = [
   'EARLY_EXIT_ROUTING_POLICY',
   'PRINCIPAL_APPROVAL_AUTHORITY',
+  'EARLY_EXIT_POLICY_MANAGEMENT_JSON',
+  'EARLY_EXIT_SCHOOL_AUTHORIZATION_BINDINGS_JSON',
 ] as const;
 const originalEnv = keys.map(key => process.env[key]);
 const routing = (version = 1) =>
@@ -82,6 +86,36 @@ const versions = (applicationRevision = 1, approvalVersion = 0) => ({
   applicationRevision,
   approvalVersion,
 });
+async function installActiveTestPolicy() {
+  const makeManager = async () => {
+    const user = await User.create({ fullName: 'Synthetic Early Exit policy actor', email: `${oid()}@test.invalid`, password: 'test-only', role: 'super_admin', isActive: true });
+    const token = generateAccessToken(String(user._id), 'super_admin');
+    await Session.create({ token, userId: user._id, role: 'super_admin', isRevoked: false });
+    return { identity: { userId: String(user._id), role: 'super_admin' as const }, token, branchId: String(state.branch._id) };
+  };
+  const preparer = await makeManager(), approver = await makeManager(), activator = await makeManager();
+  process.env.EARLY_EXIT_POLICY_MANAGEMENT_JSON = JSON.stringify([
+    { userId: preparer.identity.userId, branchId: preparer.branchId, actions: ['prepare'] },
+    { userId: approver.identity.userId, branchId: approver.branchId, actions: ['approve'] },
+    { userId: activator.identity.userId, branchId: activator.branchId, actions: ['activate'] },
+  ]);
+  const configuration = { separationOfDuties: 'required', authority: 'administrative_only' };
+  const reason = 'Synthetic Early Exit administrative policy';
+  const policy = await prepareEarlyExitPolicy(preparer, { configuration, reason });
+  await decideEarlyExitPolicy(preparer, { policyId: policy.id, expectedRevision: policy.revision, action: 'submit', reason });
+  const { createHash } = await import('node:crypto');
+  process.env.EARLY_EXIT_SCHOOL_AUTHORIZATION_BINDINGS_JSON = JSON.stringify([{
+    branchId: preparer.branchId,
+    policyId: policy.policyId,
+    revision: policy.revision,
+    configurationDigest: createHash('sha256').update(JSON.stringify(configuration)).digest('hex'),
+    approvalReference: 'SYNTHETIC-INTEGRATION-AUTH',
+    state: 'active',
+  }]);
+  await decideEarlyExitPolicy(approver, { policyId: policy.id, expectedRevision: policy.revision, action: 'approve', reason });
+  await decideEarlyExitPolicy(activator, { policyId: policy.id, expectedRevision: policy.revision, action: 'activate', reason });
+  return policy;
+}
 async function http(
   path: string,
   token = parentState.token,
@@ -149,11 +183,14 @@ async function returned() {
 beforeSuite(async () => {
   await ensureEarlyExitIndexes();
   await ensureEarlyExitIndexes();
+  await ensureEarlyExitPolicyIndexes();
   server = app.listen(0, '127.0.0.1');
   await new Promise<void>(done => server.once('listening', done));
   base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 });
 beforeEach(async () => {
+  delete process.env.EARLY_EXIT_POLICY_MANAGEMENT_JSON;
+  delete process.env.EARLY_EXIT_SCHOOL_AUTHORIZATION_BINDINGS_JSON;
   process.env.EARLY_EXIT_ROUTING_POLICY = routing();
   process.env.PRINCIPAL_APPROVAL_AUTHORITY = JSON.stringify({
     [String(parentState.verifier._id)]: {
@@ -847,6 +884,52 @@ for (const hold of [false, true])
       assert.equal(await model.collection.countDocuments(), 0);
     assert.equal(await EarlyExitOperation.countDocuments(), 2); // create + submit, no approval receipt
   });
+test('active Early Exit policy permits only an administrative approval bound to its exact revision', async () => {
+  const policy = await installActiveTestPolicy();
+  const request = await pending();
+  const detail = await http(`${reviews}/${request.approvalId}`, principalToken);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.data.data.eligibility.schoolPolicyState, 'active');
+  assert.equal(detail.data.data.capabilities.canApprove, true);
+  assert.equal(detail.data.data.capabilities.allowedActions.includes('approve'), true);
+  const response = await decide(request.approvalId, 'approve');
+  assert.equal(response.status, 200, JSON.stringify(response.data));
+  const persisted = await EarlyExitRequest.findById(request.id).select('+history').orFail();
+  assert.equal(persisted.state, 'approved');
+  const event = persisted.history.at(-1)!;
+  assert.equal(event.action, 'approved');
+  assert.equal(String(event.policyRevisionId), policy.id);
+  assert.equal(event.policyRevision, policy.revision);
+  assert.match(event.policyDigest ?? '', /^[a-f\d]{64}$/);
+  const approval = await ApprovalRequest.findById(request.approvalId).orFail();
+  const mirrored = approval.history.at(-1)!;
+  assert.equal(mirrored.action, 'approved');
+  assert.equal(String(mirrored.policyRevisionId), policy.id);
+  assert.equal(mirrored.policyRevision, policy.revision);
+  assert.equal(mirrored.policyDigest, event.policyDigest);
+  const refreshed = response.data.data.request;
+  assert.equal(refreshed.state, 'approved');
+  assert.equal(refreshed.eligibility.operationallyEligible, false);
+  assert.equal(refreshed.eligibility.physicalReleaseAllowed, false);
+  assert.equal(await EarlyExitOperation.countDocuments(), 3);
+  for (const model of [PickupPerson, PickupAuthorization, StudentLeave, AttendanceCorrection, AttendanceSession, PeriodAttendanceRecord, Notification])
+    assert.equal(await model.collection.countDocuments(), 0);
+});
+
+test('withdrawn deployment authorization immediately disables Early Exit approval without a receipt', async () => {
+  await installActiveTestPolicy();
+  const request = await pending();
+  const rows = JSON.parse(process.env.EARLY_EXIT_SCHOOL_AUTHORIZATION_BINDINGS_JSON!);
+  rows[0].state = 'withdrawn';
+  process.env.EARLY_EXIT_SCHOOL_AUTHORIZATION_BINDINGS_JSON = JSON.stringify(rows);
+  const detail = await http(`${reviews}/${request.approvalId}`, principalToken);
+  assert.equal(detail.data.data.eligibility.schoolPolicyState, 'unavailable');
+  assert.equal(detail.data.data.capabilities.canApprove, false);
+  const before = await EarlyExitRequest.collection.findOne({ _id: new mongoose.Types.ObjectId(request.id) });
+  assert.equal((await decide(request.approvalId, 'approve')).status, 403);
+  assert.deepEqual(await EarlyExitRequest.collection.findOne({ _id: new mongoose.Types.ObjectId(request.id) }), before);
+  assert.equal(await EarlyExitOperation.countDocuments(), 2);
+});
 test('stale revisions, malformed dates, forged reciprocal links and snapshot corruption fail closed', async () => {
   const request = await pending();
   assert.equal(
@@ -1261,7 +1344,7 @@ for (const kind of ['create', 'submit', 'resubmit', 'decision'] as const)
         mock.method(
           EarlyExitRequest.prototype,
           'save',
-          async function (...args: Parameters<typeof save>) {
+          async function (this: InstanceType<typeof EarlyExitRequest>, ...args: Parameters<typeof save>) {
             const result = await save.apply(this, args);
             fail();
             return result;

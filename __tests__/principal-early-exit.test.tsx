@@ -153,7 +153,7 @@ test('category grant denial never displays queue data', async () => {
 test('approval stays disabled regardless of available review actions', async () => {
   await mount('approval-A');
   expect(
-    button('Approve unavailable — Early Exit policy required').props.disabled,
+    button('Approval unavailable — active Early Exit policy required').props.disabled,
   ).toBe(true);
   expect(transport.decide).not.toHaveBeenCalled();
   expect(output()).toContain('No gate pass');
@@ -202,6 +202,25 @@ test('backend capabilities, rather than role alone, control decision actions', a
   await mount('approval-A');
   expect(button('Reject request')).toBeUndefined();
   expect(button('Request changes')).toBeUndefined();
+});
+test('active-policy capability records an administrative approval without implying physical release', async () => {
+  transport.detail.mockResolvedValueOnce(
+    earlyExitReview({
+      eligibility: { operationallyEligible: false, physicalReleaseAllowed: false, schoolPolicyState: 'active', custodyState: 'unknown' },
+      capabilities: { allowedActions: ['approve', 'reject', 'request_changes'], canApprove: true },
+    }),
+  );
+  await mount('approval-A');
+  await press('Record administrative approval');
+  expect(output()).toContain('does not authorize physical release');
+  await press('Confirm administrative approval');
+  expect(transport.decide).toHaveBeenCalledWith('token-A', 'branch', 'approval-A', {
+    action: 'approve',
+    applicationRevision: 1,
+    approvalVersion: 0,
+    clientOperationId: 'review-uuid',
+  });
+  expect(JSON.stringify(transport.decide.mock.calls[0])).not.toContain('PRIVATE EARLY EXIT REASON');
 });
 test('uncertain decision retries identical versions, reason and nonce', async () => {
   transport.decide.mockRejectedValueOnce(new Error('timeout'));
