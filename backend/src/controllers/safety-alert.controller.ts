@@ -11,19 +11,19 @@ const checkQuery = (req: BranchScopedRequest, allowed: string[]) => {
 
 export const getSafetyAlertsController = async (req: BranchScopedRequest, res: Response): Promise<void> => {
   try {
-    const {branchId} = writeScope(req);
+    const {branchId, actorId} = writeScope(req);
     // Preserve legacy branchId-query behavior: ignored, never used as scope.
     checkQuery(req, ['status', 'severity', 'type', 'branchId']);
-    const data = await getSafetyOverview(branchId, req.query, canViewSafetyAlerts());
+    const data = await getSafetyOverview(branchId, req.query, canViewSafetyAlerts(), actorId);
     res.status(200).json({success: true, message: 'Safety alerts fetched successfully', data});
   } catch (error) {writeFailure(res, error);}
 };
 
 export const getSafetyAlertDetailController = async (req: BranchScopedRequest, res: Response): Promise<void> => {
   try {
-    const {branchId} = writeScope(req);
+    const {branchId, actorId} = writeScope(req);
     checkQuery(req, []);
-    const alert = await getSafetyAlertById(objectIdField(req.params.alertId, 'alert ID'), branchId);
+    const alert = await getSafetyAlertById(objectIdField(req.params.alertId, 'alert ID'), branchId, actorId);
     const data = (await serializeSafetyAlerts([alert], true))[0];
     res.status(200).json({success: true, message: 'Safety alert fetched successfully', data});
   } catch (error) {writeFailure(res, error);}

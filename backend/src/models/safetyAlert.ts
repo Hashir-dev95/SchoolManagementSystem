@@ -1,4 +1,4 @@
-import { Schema, model, Document } from 'mongoose';
+import { Schema, model, Document, Types } from 'mongoose';
 
 export const SAFETY_ALERT_TYPES = {
   MISSING_ATTENDANCE: 'missing_attendance',
@@ -8,6 +8,7 @@ export const SAFETY_ALERT_TYPES = {
   INCIDENT: 'incident',
   HELPDESK: 'helpdesk',
   BACKUP_FAILURE: 'backup_failure',
+  CUSTODY_EXCEPTION: 'custody_exception',
 } as const;
 
 export type SafetyAlertType =
@@ -33,7 +34,7 @@ export type SafetyAlertStatus =
   (typeof SAFETY_ALERT_STATUSES)[keyof typeof SAFETY_ALERT_STATUSES];
 
 export interface ISafetyAlert extends Document {
-  branchId: Schema.Types.ObjectId;
+  branchId: Types.ObjectId;
   type: SafetyAlertType;
   title: string;
   description?: string;
@@ -47,6 +48,10 @@ export interface ISafetyAlert extends Document {
     assignedTo?: Schema.Types.ObjectId;
     createdAt: Date;
   }>;
+  sourceKind?: 'student' | 'collector';
+  sourceRecordId?: Types.ObjectId;
+  sourceRevision?: number;
+  sourceEvent?: 'revoked' | 'invalidated';
   createdAt: Date;
   updatedAt: Date;
 }
@@ -126,6 +131,10 @@ const safetyAlertSchema = new Schema<ISafetyAlert>(
       ],
       default: [],
     },
+    sourceKind: { type: String, enum: ['student', 'collector'], immutable: true },
+    sourceRecordId: { type: Schema.Types.ObjectId, immutable: true },
+    sourceRevision: { type: Number, min: 1, validate: Number.isSafeInteger, immutable: true },
+    sourceEvent: { type: String, enum: ['revoked', 'invalidated'], immutable: true },
   },
   {
     timestamps: true,
@@ -148,6 +157,11 @@ safetyAlertSchema.index({
   branchId: 1,
   createdAt: -1,
 });
+
+safetyAlertSchema.index(
+  { type: 1, sourceKind: 1, sourceRecordId: 1, sourceRevision: 1 },
+  { unique: true, partialFilterExpression: { type: 'custody_exception' }, name: 'custody_safety_alert_source_unique' },
+);
 
 const SafetyAlert = model<ISafetyAlert>('SafetyAlert', safetyAlertSchema);
 

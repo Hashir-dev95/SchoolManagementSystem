@@ -31,6 +31,8 @@ export const NOTIFICATION_SOURCE_TYPES = [
   'teacher_assignment',
   'student_enrollment',
   'parent_student_link',
+  'student_custody_record',
+  'collector_verification_record',
   'system',
 ] as const;
 export const NOTIFICATION_DEEP_LINKS = [
@@ -40,6 +42,8 @@ export const NOTIFICATION_DEEP_LINKS = [
   'attendance_period',
   'submission_review',
   'catch_up_item',
+  'student_custody_record',
+  'collector_verification_record',
   'none',
 ] as const;
 
@@ -99,6 +103,8 @@ const schema = new Schema(
       immutable: true,
     },
     deepLinkTargetId: { type: Schema.Types.ObjectId, immutable: true },
+    deepLinkScopeId: { type: Schema.Types.ObjectId, immutable: true },
+    deepLinkEnrollmentId: { type: Schema.Types.ObjectId, immutable: true },
     priority: {
       type: String,
       enum: ['low', 'normal', 'high', 'urgent'],

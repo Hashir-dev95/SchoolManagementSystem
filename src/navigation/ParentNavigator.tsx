@@ -14,8 +14,8 @@ export type ParentStackParamList = {
   ParentLeaveApplications: undefined;
   ParentPickupPersons: undefined;
   ParentEarlyExitRequests: undefined;
-  ParentCustodyRecords: undefined;
-  ParentCollectorRecords: undefined;
+  ParentCustodyRecords: {recordId?: string; scopeId?: string; enrollmentId?: string} | undefined;
+  ParentCollectorRecords: {recordId?: string; scopeId?: string; enrollmentId?: string} | undefined;
   ParentNotifications: undefined;
   ParentChat: { conversationId?: string } | undefined;
 };

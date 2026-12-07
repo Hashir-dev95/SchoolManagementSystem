@@ -40,6 +40,7 @@ import {ensureStudentCustodyRecordIndexes} from './models/studentCustodyRecord';
 import {ensureStudentCustodyVerificationIndexes} from './models/studentCustodyVerification';
 import {ensureCollectorVerificationRecordIndexes} from './models/collectorVerificationRecord';
 import {ensureCollectorIdentityVerificationIndexes} from './models/collectorIdentityVerification';
+import {ensureCustodySafetyNotificationIndexes} from './services/custody-safety-notification.service';
 import {describeIndexStartupFailure, type IndexStartupFailureDiagnostic} from './services/index-startup-diagnostics';
 
 class StartupError extends Error {}
@@ -92,6 +93,7 @@ const startServer = async (): Promise<void> => {
   await initializeRequiredIndexes('studentCustodyVerification.ensureIndexes', ensureStudentCustodyVerificationIndexes);
   await initializeRequiredIndexes('collectorVerificationRecord.ensureIndexes', ensureCollectorVerificationRecordIndexes);
   await initializeRequiredIndexes('collectorIdentityVerification.ensureIndexes', ensureCollectorIdentityVerificationIndexes);
+  await initializeRequiredIndexes('custodySafetyNotifications.ensureIndexes', ensureCustodySafetyNotificationIndexes);
   await initializeRequiredIndexes('liveLesson.ensureIndexes', ensureLiveLessonIndexes);
   await initializeRequiredIndexes('teacherAccount.ensureIndex', ensureTeacherAccountIndex);
   await initializeRequiredIndexes('attendanceAmendment.ensureIndexes', ensureAttendanceAmendmentIndexes);

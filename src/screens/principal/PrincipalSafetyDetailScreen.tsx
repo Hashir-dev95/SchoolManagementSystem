@@ -233,9 +233,7 @@ export default function PrincipalSafetyDetailScreen({
                 active alert to in progress.
               </Text>
             ) : null}
-            <Text style={styles.muted}>
-              No affected-record reference is available for this alert.
-            </Text>
+            {alert.sourceRecord ? <Button title="Open protected custody record" variant="secondary" onPress={() => navigation.navigate('CustodyRecords', {kind:alert.sourceRecord!.kind,scopeId:alert.sourceRecord!.scopeId,enrollmentId:alert.sourceRecord!.enrollmentId,recordId:alert.sourceRecord!.recordId})} /> : <Text style={styles.muted}>No affected-record reference is available for this alert.</Text>}
           </SectionCard>
           <SectionCard title="Alert history">
             {!alert.history?.length ? (

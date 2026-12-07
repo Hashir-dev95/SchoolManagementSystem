@@ -17,8 +17,12 @@ export type NotificationDeepLink = {
     | 'teacher_timetable'
     | 'attendance_period'
     | 'submission_review'
-    | 'catch_up_item';
+    | 'catch_up_item'
+    | 'student_custody_record'
+    | 'collector_verification_record';
   targetId: string;
+  scopeId?: string;
+  enrollmentId?: string;
 } | null;
 export interface InboxNotification {
   notificationId: string;

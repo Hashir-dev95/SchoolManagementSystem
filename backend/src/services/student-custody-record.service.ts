@@ -26,6 +26,7 @@ import type {
 } from './protected-evidence.service';
 import { withAcademicCatalogLock } from './academic-catalog-lock.service';
 import { communicationFence } from './teacher-communication-access.service';
+import { publishCustodyRecordEvent } from './custody-safety-notification.service';
 import {
   authorizeStudentCustodyRecord,
   readStudentCustodyEvidence,
@@ -478,6 +479,7 @@ function buildStudentCustodyRecordService(config: Readonly<{
       const updated = updatedDocument.toObject();
       const eventAction = eventActionForMutation[input.action];
       await writeEvent(updated, input.actor.userId, eventAction, reason, session);
+      await publishCustodyRecordEvent({ kind: 'student', record: updated, event: eventAction, revision: updated.revision, actorId: input.actor.userId, session });
       await saveReceipt(input.actor.userId, input.actor.branchId, input.operationId, fingerprint, String(updated._id), session);
       // Repeat the persisted actor/session and domain authorization checks before
       // transaction commit. Callback implementers must fence their authority data.
