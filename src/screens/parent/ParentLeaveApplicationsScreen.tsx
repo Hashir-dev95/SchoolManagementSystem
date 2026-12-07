@@ -1,3 +1,4 @@
+import LeaveMedicalPanel from '../../components/leave/LeaveMedicalPanel';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -38,11 +39,18 @@ const empty: LeaveFields = {
 };
 const label = (child: VerifiedChild) =>
   `${child.fullName} · ${child.enrollment.branch.name} · ${child.enrollment.schoolClass.name} ${child.enrollment.section.name}`;
+type LeaveLink = {
+  applicationId: string;
+  studentId: string;
+  enrollmentId: string;
+};
 export default function ParentLeaveApplicationsScreen({
+  route,
   transport = leaveApplicationService,
   childrenTransport = parentService,
   operationId = leaveOperationId,
 }: {
+  route?: { params?: LeaveLink };
   transport?: LeaveTransport;
   childrenTransport?: Pick<typeof parentService, 'children'>;
   operationId?: () => string;
@@ -52,7 +60,14 @@ export default function ParentLeaveApplicationsScreen({
     return <Text>Session unavailable. Sign in as a Parent.</Text>;
   return (
     <Applications
-      key={JSON.stringify([user.id, user.role, user.branchId, accessToken])}
+      key={JSON.stringify([
+        user.id,
+        user.role,
+        user.branchId,
+        accessToken,
+        route?.params,
+      ])}
+      link={route?.params}
       token={accessToken}
       transport={transport}
       childrenTransport={childrenTransport}
@@ -61,12 +76,14 @@ export default function ParentLeaveApplicationsScreen({
   );
 }
 function Applications({
+  link,
   token,
   transport,
   childrenTransport,
   operationId,
 }: {
   token: string;
+  link?: LeaveLink;
   transport: LeaveTransport;
   childrenTransport: Pick<typeof parentService, 'children'>;
   operationId: () => string;
@@ -74,7 +91,7 @@ function Applications({
   const { logout } = useAuth();
   const generation = useRef(0),
     focused = useRef(false),
-    preferred = useRef('');
+    preferred = useRef(link?.studentId ?? '');
   const [children, setChildren] = useState<VerifiedChild[]>([]),
     [selected, setSelected] = useState('');
   const [loading, setLoading] = useState(true),
@@ -104,9 +121,12 @@ function Applications({
       if (!focused.current || request !== generation.current) return;
       setChildren(page.items);
       setSelected(
-        page.items.find(child => child.studentId === preferred.current)
-          ?.studentId ??
-          page.items[0]?.studentId ??
+        page.items.find(
+          child =>
+            child.studentId === preferred.current &&
+            (!link || child.enrollment.enrollmentId === link.enrollmentId),
+        )?.studentId ??
+          (link ? '' : page.items[0]?.studentId) ??
           '',
       );
     } catch (failure) {
@@ -116,7 +136,7 @@ function Applications({
     } finally {
       if (focused.current && request === generation.current) setLoading(false);
     }
-  }, [childrenTransport, token, conceal]);
+  }, [childrenTransport, token, conceal, link]);
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
@@ -176,6 +196,7 @@ function Applications({
             child={child}
             transport={transport}
             operationId={operationId}
+            link={link}
             onDenied={conceal}
           />
         </>
@@ -204,6 +225,7 @@ const eventLabels: Record<LeaveDraft['history'][number]['action'], string> = {
 type LifecycleAction = 'submit' | 'withdraw' | 'resubmit';
 
 function DraftWorkspace({
+  link,
   token,
   child,
   transport,
@@ -211,11 +233,13 @@ function DraftWorkspace({
   onDenied,
 }: {
   token: string;
+  link?: LeaveLink;
   child: VerifiedChild;
   transport: LeaveTransport;
   operationId: () => string;
   onDenied: (failure: unknown) => void;
 }) {
+  const initialOpened = useRef(false);
   const generation = useRef(0),
     alive = useRef(true),
     inFlight = useRef(false);
@@ -272,7 +296,26 @@ function DraftWorkspace({
       const request = ++generation.current;
       try {
         const result = await transport.list(token, child.studentId, offset);
-        if (alive.current && request === generation.current) setPage(result);
+        if (alive.current && request === generation.current) {
+          setPage(result);
+          if (link && !initialOpened.current) {
+            const linked = await transport.detail(
+              token,
+              child.studentId,
+              link.applicationId,
+            );
+            if (alive.current && request === generation.current) {
+              initialOpened.current = true;
+              setDetail(linked);
+              setForm({
+                leaveType: linked.leaveType,
+                startDate: linked.startDate,
+                endDate: linked.endDate,
+                reason: linked.reason,
+              });
+            }
+          }
+        }
       } catch (failure) {
         if (alive.current && request === generation.current) {
           if (denied(failure)) onDenied(failure);
@@ -285,7 +328,7 @@ function DraftWorkspace({
         }
       }
     },
-    [transport, token, child.studentId, onDenied],
+    [transport, token, child.studentId, onDenied, link],
   );
   useEffect(() => {
     load();
@@ -599,6 +642,14 @@ function DraftWorkspace({
           </View>
         ) : null}
       </SectionCard>
+      {detail ? (
+        <LeaveMedicalPanel
+          studentId={child.studentId}
+          applicationId={detail.applicationId}
+          applicationRevision={detail.revision}
+          state={detail.state}
+        />
+      ) : null}
       {form ? (
         <SectionCard
           title={

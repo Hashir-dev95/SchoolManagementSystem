@@ -1,3 +1,5 @@
+import { publishLeaveDecision } from './parent-leave-notification.service';
+import { validateMedicalReferences } from './parent-leave-medical.service';
 import mongoose, { Types, type ClientSession } from 'mongoose';
 import { createHash } from 'node:crypto';
 import { PERMISSIONS } from '../constants/permissions';
@@ -503,6 +505,8 @@ export async function decideParentLeave(
       revision,
       decisionReason,
     });
+    if (action === 'approve')
+      await validateMedicalReferences(application, session);
     await application.save({ session });
     // A native CAS preserves the shared decision instant. Mongoose's nested
     // timestamp middleware overwrites createdAt on pushed history entries.
@@ -572,6 +576,7 @@ export async function decideParentLeave(
       ],
       { session },
     );
+    await publishLeaveDecision(application, session);
     await finish();
     return {
       approvalId: String(id),

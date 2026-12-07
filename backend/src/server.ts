@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { ensureParentLeaveMedicalIndexes } from './models/parentLeaveMedicalEvidence';
 import {once} from 'node:events';
 import {ensureStaffSelfServiceIndexes} from './models/staffSelfService';
 import {ensureLiveLessonIndexes} from './models/liveLessonSession';
@@ -85,6 +86,7 @@ const startServer = async (): Promise<void> => {
   await initializeRequiredIndexes('academicSetup.ensureIndexes', ensureAcademicSetupIndexes);
   await initializeRequiredIndexes('staffSelfService.ensureIndexes', ensureStaffSelfServiceIndexes);
   await initializeRequiredIndexes('parentLeave.ensureIndexes', ensureParentLeaveApplicationIndexes);
+  await initializeRequiredIndexes('parentLeaveMedical.ensureIndexes', ensureParentLeaveMedicalIndexes);
   await initializeRequiredIndexes('gateFoundation.ensureIndexes', ensureGateFoundationIndexes);
   await initializeRequiredIndexes('gateEvent.ensureIndexes', ensureGateEventIndexes);
   await initializeRequiredIndexes('pickupAuthorization.ensureIndexes', ensurePickupAuthorizationIndexes);

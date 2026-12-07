@@ -745,3 +745,12 @@ test('G3c a late successful resubmission cannot reveal evidence after an account
   expect(text()).not.toContain('Application resubmitted for approval.');
   expect(text()).not.toContain('Old account working copy');
 });
+
+test('notification navigation selects the exact verified child and re-reads its protected leave detail',async()=>{
+ await mount(<Screen route={{params:{applicationId:'not-on-first-page',studentId:'B',enrollmentId:'B'}}} transport={transport} childrenTransport={childrenTransport} operationId={operationId}/>);
+ expect(transport.detail).toHaveBeenCalledWith('token-A','B','not-on-first-page');expect(transport.create).not.toHaveBeenCalled();
+});
+test('notification with a replaced enrollment never opens earlier application data',async()=>{
+ await mount(<Screen route={{params:{applicationId:'not-on-first-page',studentId:'B',enrollmentId:'obsolete-enrollment'}}} transport={transport} childrenTransport={childrenTransport} operationId={operationId}/>);
+ expect(transport.detail).not.toHaveBeenCalled();expect(transport.list).not.toHaveBeenCalled();
+});

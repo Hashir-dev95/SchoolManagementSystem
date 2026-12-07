@@ -12,6 +12,7 @@ export type NotificationCategory =
   | 'system';
 export type NotificationDeepLink = {
   type:
+    | 'parent_leave_application'
     | 'gate_event'
     | 'chat_conversation'
     | 'inbox_notice'

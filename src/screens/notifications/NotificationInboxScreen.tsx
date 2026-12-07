@@ -37,6 +37,7 @@ const failureMessage = (error: unknown) =>
 export default function NotificationInboxScreen() {
   const { user } = useAuth();
   type Navigate = {
+    (route:'ParentLeaveApplications',params:{applicationId:string;studentId:string;enrollmentId:string}):void;
     (route:'ParentWorkspace',params:{gateStudentId:string;gateEnrollmentId:string;gateEventId:string}):void;
     (route: 'StudentChat' | 'ParentChat', params: {conversationId:string}): void;
     (route: 'ParentCustodyRecords', params: {recordId:string;scopeId:string;enrollmentId:string}): void;
@@ -45,6 +46,24 @@ export default function NotificationInboxScreen() {
   };
   const navigation = useNavigation<{navigate: Navigate}>();
   const openReference = (item: InboxNotification) => {
+    if (item.deepLink?.type === 'parent_leave_application') {
+      const link = item.deepLink;
+      if (
+        user?.role !== 'parent' ||
+        ![link.targetId, link.scopeId, link.enrollmentId].every(
+          x => typeof x === 'string' && /^[a-fA-F0-9]{24}$/.test(x),
+        )
+      )
+        return false;
+      navigation.navigate('ParentLeaveApplications', {
+        applicationId: link.targetId,
+        studentId: link.scopeId!,
+        enrollmentId: link.enrollmentId!,
+      });
+      return true;
+    }
+
+
     if(item.deepLink?.type==='gate_event'){
       const link=item.deepLink;if(user?.role!=='parent'||![link.targetId,link.scopeId,link.enrollmentId].every(value=>typeof value==='string'&&/^[a-fA-F0-9]{24}$/.test(value)))return false;
       navigation.navigate('ParentWorkspace',{gateStudentId:link.scopeId!,gateEnrollmentId:link.enrollmentId!,gateEventId:link.targetId});return true;

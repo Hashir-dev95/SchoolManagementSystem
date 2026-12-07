@@ -19,6 +19,7 @@ export const NOTIFICATION_RECIPIENT_ROLES = [
   'finance',
 ] as const;
 export const NOTIFICATION_SOURCE_TYPES = [
+  'parent_leave_application',
   'gate_event',
   'chat_message',
   'school_notice',
@@ -37,6 +38,7 @@ export const NOTIFICATION_SOURCE_TYPES = [
   'system',
 ] as const;
 export const NOTIFICATION_DEEP_LINKS = [
+  'parent_leave_application',
   'gate_event',
   'chat_conversation',
   'inbox_notice',
