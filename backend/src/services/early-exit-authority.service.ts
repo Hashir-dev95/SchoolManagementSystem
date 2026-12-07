@@ -220,9 +220,3 @@ export async function exitReviewer(
   });
   return { actor, login, branchId, routing: readExitRouting(branchId) };
 }
-export function requireEarlyExitApprovalPolicy(): never {
-  throw new RequestContractError(
-    403,
-    'Early Exit approval is unavailable pending independently verified school policy',
-  );
-}

@@ -33,6 +33,7 @@ import {ensureParentLeaveApplicationIndexes} from './models/parentLeaveApplicati
 import {ensureGateFoundationIndexes} from './models/gateFoundation';
 import {ensurePickupAuthorizationIndexes} from './models/pickupAuthorization';
 import {ensureEarlyExitIndexes} from './models/earlyExitRequest';
+import {ensureEarlyExitPolicyIndexes} from './models/earlyExitPolicyRevision';
 import {ensureCustodyVerifierIndexes} from './models/custodyVerifierGrant';
 import {ensureCustodyEvidenceAccessAuditIndexes} from './models/custodyEvidenceAccessAudit';
 import {ensureProtectedEvidenceIndexes} from './models/protectedEvidence';
@@ -86,6 +87,7 @@ const startServer = async (): Promise<void> => {
   await initializeRequiredIndexes('gateFoundation.ensureIndexes', ensureGateFoundationIndexes);
   await initializeRequiredIndexes('pickupAuthorization.ensureIndexes', ensurePickupAuthorizationIndexes);
   await initializeRequiredIndexes('earlyExit.ensureIndexes', ensureEarlyExitIndexes);
+  await initializeRequiredIndexes('earlyExitPolicy.ensureIndexes', ensureEarlyExitPolicyIndexes);
   await initializeRequiredIndexes('custodyVerifier.ensureIndexes', ensureCustodyVerifierIndexes);
   await initializeRequiredIndexes('custodyEvidenceAccessAudit.ensureIndexes', ensureCustodyEvidenceAccessAuditIndexes);
   await initializeRequiredIndexes('protectedEvidence.ensureIndexes', ensureProtectedEvidenceIndexes);

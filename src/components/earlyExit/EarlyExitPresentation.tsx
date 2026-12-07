@@ -13,6 +13,7 @@ export const earlyExitLabels: Record<EarlyExitState, string> = {
   draft: 'Draft',
   pending: 'Pending',
   changes_requested: 'Changes Requested',
+  approved: 'Administrative Approval Recorded',
   rejected: 'Rejected',
   withdrawn: 'Withdrawn',
 };
@@ -34,7 +35,7 @@ export function EarlyExitSafety({
   return (
     <View style={styles.safety}>
       <Text style={styles.label}>
-        Operational approval unavailable · No release authority
+        Physical release unavailable · Administrative decision is separate
       </Text>
       <Text style={styles.body}>
         {principal

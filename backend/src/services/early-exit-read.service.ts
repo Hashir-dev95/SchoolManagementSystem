@@ -11,6 +11,7 @@ import {
   type EarlyExitDocument,
 } from '../models/earlyExitRequest';
 import { StudentCustodyState } from '../models/gateFoundation';
+import { earlyExitPolicyState } from './early-exit-policy-management.service';
 import { authorizeParentApplication } from './parent-application-access.service';
 import type { JwtPayload } from './jwt.service';
 import { ROLE_PERMISSIONS } from '../constants/rolePermissions';
@@ -115,6 +116,9 @@ export async function readExitGraph(
           event.action !== other.action ||
           String(event.actorId) !== String(other.performedBy) ||
           event.decisionReason !== other.reason ||
+          String(event.policyRevisionId ?? '') !== String(other.policyRevisionId ?? '') ||
+          event.policyRevision !== other.policyRevision ||
+          String(event.policyDigest ?? '') !== String(other.policyDigest ?? '') ||
           event.at.getTime() !== other.createdAt?.getTime()
         );
       })
@@ -171,6 +175,7 @@ export async function exitDTO(
     .lean();
   const routingCurrent =
     !!routingVersion && (!latest || routingVersion === latest.routingVersion);
+  const schoolPolicyState = await earlyExitPolicyState(String(row.branchId), session);
   return {
     requestId: String(row._id),
     studentId: String(row.studentId),
@@ -183,7 +188,7 @@ export async function exitDTO(
     eligibility: {
       operationallyEligible: false,
       physicalReleaseAllowed: false,
-      schoolPolicyState: 'unconfigured',
+      schoolPolicyState,
       custodyState: custody?.state === 'hold' ? 'hold' : 'unknown',
     },
     reviewRoutingState: routingCurrent
@@ -207,11 +212,14 @@ export async function exitDTO(
               }
             : null,
           history: row.history.map(
-            ({ action, revision, at, decisionReason }) => ({
+            ({ action, revision, at, decisionReason, policyRevision }) => ({
               action,
               revision,
               at,
               ...(decisionReason ? { decisionReason } : {}),
+              ...(action === 'approved'
+                ? { policyRevision }
+                : {}),
             }),
           ),
           submissions: snapshots.map(snapshot => ({
@@ -399,8 +407,12 @@ export async function readPrincipalExits(
                 fullName: subject.parent.actor.fullName,
               },
               capabilities: {
-                allowedActions: manageable ? ['reject', 'request_changes'] : [],
-                canApprove: false,
+                allowedActions: manageable
+                  ? dto.eligibility.schoolPolicyState === 'active'
+                    ? ['approve', 'reject', 'request_changes']
+                    : ['reject', 'request_changes']
+                  : [],
+                canApprove: manageable && dto.eligibility.schoolPolicyState === 'active',
               },
               ...(id
                 ? {

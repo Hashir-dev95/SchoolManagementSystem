@@ -38,8 +38,8 @@ import {
   verifyExitQueue,
   exitReviewer,
   exitSubject,
-  requireEarlyExitApprovalPolicy,
 } from './early-exit-authority.service';
+import { requireActiveEarlyExitPolicy } from './early-exit-policy-management.service';
 import {
   EXIT_PRIVATE_FIELDS,
   readExitGraph,
@@ -77,17 +77,18 @@ async function receipt(
 }
 async function advance(
   graph: ExitGraph,
-  state: 'pending' | 'withdrawn' | 'rejected' | 'changes_requested',
+  state: 'pending' | 'withdrawn' | 'rejected' | 'changes_requested' | 'approved',
   actorId: string,
   at: Date,
-  action: 'resubmitted' | 'withdrawn' | 'rejected' | 'changes_requested',
+  action: 'resubmitted' | 'withdrawn' | 'rejected' | 'changes_requested' | 'approved',
   submittedRevision: number,
   session: ClientSession,
   reason?: string,
+  policyBinding?: { policyRevisionId: string; revision: number; configurationDigest: string },
 ) {
   const { approval, row, latest } = graph;
   if (!approval || !latest) throw exitConflict();
-  const reviewed = state === 'rejected' || state === 'changes_requested';
+  const reviewed = state === 'rejected' || state === 'changes_requested' || state === 'approved';
   const result = await ApprovalRequest.db
     .collection<IApprovalRequest>(ApprovalRequest.collection.name)
     .updateOne(
@@ -123,6 +124,11 @@ async function advance(
             performedBy: new Types.ObjectId(actorId),
             createdAt: at,
             ...(reason ? { reason, authority: 'direct' } : {}),
+            ...(policyBinding ? {
+              policyRevisionId: new Types.ObjectId(policyBinding.policyRevisionId),
+              policyRevision: policyBinding.revision,
+              policyDigest: policyBinding.configurationDigest,
+            } : {}),
           },
         },
       },
@@ -475,6 +481,9 @@ export async function decideEarlyExit(
         ...new Map(dependencies.map(pair => [pair.join(':'), pair])).values(),
       ].sort(([a, x], [b, y]) => (a + x).localeCompare(b + y)))
         await communicationFence(session, collection, sourceId);
+      const policyBinding = action === 'approve'
+        ? await requireActiveEarlyExitPolicy(reader.branchId, session)
+        : undefined;
       const child = String(graph.row.studentId),
         actorId = String(reader.actor._id),
         fingerprint = earlyExitDigest([
@@ -485,6 +494,7 @@ export async function decideEarlyExit(
           revision,
           approvalVersion,
           reason,
+          ...(policyBinding ? [policyBinding.policyRevisionId, policyBinding.revision, policyBinding.configurationDigest] : []),
         ]);
       const prior = await receipt(
         actorId,
@@ -509,8 +519,7 @@ export async function decideEarlyExit(
         graph.approval?.__v !== approvalVersion
       )
         throw exitConflict();
-      if (action === 'approve') requireEarlyExitApprovalPolicy();
-      const state = action === 'reject' ? 'rejected' : 'changes_requested',
+      const state = action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'changes_requested',
         at = new Date();
       graph.row.$where = {
         revision,
@@ -526,6 +535,11 @@ export async function decideEarlyExit(
         at,
         decisionReason: reason,
         fingerprint: graph.latest!.fingerprint,
+        ...(policyBinding ? {
+          policyRevisionId: new Types.ObjectId(policyBinding.policyRevisionId),
+          policyRevision: policyBinding.revision,
+          policyDigest: policyBinding.configurationDigest,
+        } : {}),
       });
       await graph.row.save({ session });
       await advance(
@@ -537,6 +551,7 @@ export async function decideEarlyExit(
         graph.latest!.applicationRevision,
         session,
         reason,
+        policyBinding,
       );
       const result = {
         requestId: String(graph.row._id),

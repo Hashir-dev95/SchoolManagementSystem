@@ -17,6 +17,7 @@ export const EARLY_EXIT_STATES = [
   'draft',
   'pending',
   'changes_requested',
+  'approved',
   'rejected',
   'withdrawn',
 ] as const;
@@ -54,6 +55,7 @@ const history = new Schema(
         'withdrawn',
         'rejected',
         'changes_requested',
+        'approved',
       ],
       required: true,
     },
@@ -67,6 +69,9 @@ const history = new Schema(
     at: { type: Date, required: true },
     decisionReason: { type: String, maxlength: 500 },
     fingerprint: { type: String, required: true },
+    policyRevisionId: { type: Schema.Types.ObjectId, ref: 'EarlyExitPolicyRevision', immutable: true },
+    policyRevision: { type: Number, min: 1, validate: Number.isSafeInteger, immutable: true },
+    policyDigest: { type: String, match: /^[a-f\d]{64}$/, immutable: true },
   },
   { _id: false, strict: 'throw' },
 );
@@ -161,15 +166,17 @@ request.pre('validate', function () {
         ? state === 'pending' && owner
         : state === 'pending' &&
           !owner &&
-          ['rejected', 'changes_requested'].includes(event.action) &&
-          (event.decisionReason?.length ?? 0) >= 10;
+          ['rejected', 'changes_requested', 'approved'].includes(event.action) &&
+          (event.action === 'approved'
+            ? !!event.policyRevisionId && Number.isSafeInteger(event.policyRevision) && !!event.policyDigest
+            : (event.decisionReason?.length ?? 0) >= 10 && !event.policyRevisionId && event.policyRevision == null && !event.policyDigest);
     if (!valid)
       this.invalidate('history', 'Invalid typed Early Exit lifecycle');
     if (['submitted', 'resubmitted'].includes(event.action)) {
       state = 'pending';
       cycle++;
     } else if (
-      ['withdrawn', 'rejected', 'changes_requested'].includes(event.action)
+      ['withdrawn', 'rejected', 'changes_requested', 'approved'].includes(event.action)
     )
       state = event.action;
   }
@@ -257,6 +264,7 @@ const operation = new Schema(
         'resubmit',
         'reject',
         'request_changes',
+        'approve',
       ],
       required: true,
       immutable: true,

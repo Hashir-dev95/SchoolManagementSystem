@@ -12,6 +12,7 @@ import CreateTeacherScreen from '../screens/superAdmin/CreateTeacherScreen';
 import SuperAdminSettingsScreen from '../screens/superAdmin/SuperAdminSettingsScreen';
 import VerifierManagementScreen from '../screens/superAdmin/VerifierManagementScreen';
 import CustodyPolicyManagementScreen from '../screens/superAdmin/CustodyPolicyManagementScreen';
+import EarlyExitPolicyManagementScreen from '../screens/superAdmin/EarlyExitPolicyManagementScreen';
 export type SuperAdminStackParamList = {
   Rooms: undefined;
   TimetableAdmin: undefined;
@@ -24,6 +25,7 @@ export type SuperAdminStackParamList = {
   SuperAdminBranchDetails: { branchId: string };
   VerifierManagement: undefined;
   CustodyPolicyManagement: undefined;
+  EarlyExitPolicyManagement: undefined;
 };
 
 const Stack = createNativeStackNavigator<SuperAdminStackParamList>();
@@ -59,6 +61,8 @@ const SuperAdminNavigator = () => {
         options={{title: 'Verifier management', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a'}} />
       <Stack.Screen name="CustodyPolicyManagement" component={CustodyPolicyManagementScreen}
         options={{title: 'School custody policies', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a'}} />
+      <Stack.Screen name="EarlyExitPolicyManagement" component={EarlyExitPolicyManagementScreen}
+        options={{title: 'Early Exit policy', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
       <Stack.Screen
         name="SuperAdminBranchDetails"
         component={SuperAdminBranchDetailsScreen}
