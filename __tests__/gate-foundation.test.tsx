@@ -8,6 +8,7 @@ const mockLogout = jest.fn();
 jest.mock('../src/context/AuthContext', () => ({
   useAuth: () => ({ logout: mockLogout }),
 }));
+jest.mock('@react-navigation/native',()=>({useFocusEffect:(effect:()=>void|(()=>void))=>{const R=jest.requireActual('react');R.useEffect(effect,[effect]);}}));
 let tree: Renderer.ReactTestRenderer;
 beforeEach(async () => {
   mockLogout.mockReset().mockResolvedValue(undefined);
@@ -21,17 +22,17 @@ afterEach(async () => {
 
 test('Gate Staff has a safe account destination with sign-out as the only action', () => {
   expect(JSON.stringify(tree.toJSON())).toContain('Gate Staff');
-  expect(JSON.stringify(tree.toJSON())).toContain('Gate tasks and physical Student release are unavailable');
+  expect(JSON.stringify(tree.toJSON())).toContain('Physical release, Gate checkout and QR/OTP remain unavailable');
   expect(JSON.stringify(tree.toJSON())).toContain('does not authorize Student release');
   expect(
     tree.root.findAllByType(Button).map(button => button.props.title),
-  ).toEqual(['Sign out']);
+  ).toEqual(['Refresh assignments','Sign out']);
   expect(ROLE_PERMISSIONS.gate_staff).toEqual([]);
 });
 
 test('the foundation account can sign out through the canonical session context', async () => {
   await act(async () => {
-    await tree.root.findByType(Button).props.onPress();
+    await tree.root.findAllByType(Button).find(b=>b.props.title==='Sign out')!.props.onPress();
   });
   expect(mockLogout).toHaveBeenCalledTimes(1);
 });
@@ -39,7 +40,7 @@ test('the foundation account can sign out through the canonical session context'
 test('sign-out transport failure is handled by the existing local-clear boundary', async () => {
   mockLogout.mockRejectedValueOnce(new Error('Offline'));
   await act(async () => {
-    await tree.root.findByType(Button).props.onPress();
+    await tree.root.findAllByType(Button).find(b=>b.props.title==='Sign out')!.props.onPress();
   });
   expect(mockLogout).toHaveBeenCalledTimes(1);
 });

@@ -1,3 +1,4 @@
+import GateEventHistory from '../../components/gate/GateEventHistory';
 import React, { useCallback, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -70,6 +71,7 @@ export default function PrincipalSafetyOverviewScreen({ navigation }: Props) {
         title="Safety / School Overview"
         subtitle="Operational alerts in your branch"
       />
+      <GateEventHistory />
       <SectionCard title="Filters">
         <Text style={styles.muted}>Status</Text>
         <View style={styles.filters}>

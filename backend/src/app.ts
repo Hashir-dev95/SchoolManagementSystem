@@ -1,6 +1,7 @@
 import staffSelfServiceRoutes from './routes/staff-self-service.routes';
 import {pickupParseError} from './routes/pickup-authorization.routes';
 import {earlyExitParseError} from './routes/early-exit.routes';
+import gateEventRoutes from './routes/gate-event.routes';
 import {gateAdministrationRouter, gateFoundationRouter, gateFoundationParseError} from './routes/gate-foundation.routes';
 import studentSelfRoutes from './routes/student-self.routes';
 import parentSelfRoutes from './routes/parent-self.routes';
@@ -68,6 +69,7 @@ app.get('/', (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/gate-admin', gateAdministrationRouter);
+app.use('/api', gateEventRoutes);
 app.use('/api/gate', gateFoundationRouter);
 app.use('/api/gate-admin', gateFoundationParseError);
 app.use('/api/gate', gateFoundationParseError);

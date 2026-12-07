@@ -1,3 +1,4 @@
+import GateEventHistory from '../../components/gate/GateEventHistory';
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -34,6 +35,7 @@ const panes = [
   'Quiz',
   'Results',
   'Fees',
+  'Gate events',
 ] as const;
 type Pane = (typeof panes)[number];
 type PaneData = {
@@ -57,6 +59,7 @@ async function loadPane(
   pane: Pane,
 ): Promise<PaneData> {
   switch (pane) {
+    case 'Gate events': return {empty:'',records:[]};
     case 'Profile': {
       const child = await service.child(token, id);
       return {
@@ -255,6 +258,7 @@ function Workspace({ token }: { token: string }) {
                 }
               }}
             />
+            {activePane === 'Gate events' ? <GateEventHistory studentId={child.studentId} enrollmentId={child.enrollment.enrollmentId}/> : null}
             <Text style={styles.childContext}>
               {child.enrollment.schoolClass.name} · Section {child.enrollment.section.name} · {child.enrollment.academicPeriod.name}
             </Text>

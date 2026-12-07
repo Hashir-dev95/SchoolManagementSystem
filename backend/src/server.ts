@@ -30,6 +30,7 @@ import {ensureTeacherAccountIndex} from './services/teacher-provisioning.service
 import {ensureAssignmentAdminIndexes} from './services/teacher-assignment-admin.service';
 import {ensureChatIndexes} from './models/chat';
 import {ensureParentLeaveApplicationIndexes} from './models/parentLeaveApplication';
+import {ensureGateEventIndexes} from './models/gateEvent';
 import {ensureGateFoundationIndexes} from './models/gateFoundation';
 import {ensurePickupAuthorizationIndexes} from './models/pickupAuthorization';
 import {ensureEarlyExitIndexes} from './models/earlyExitRequest';
@@ -85,6 +86,7 @@ const startServer = async (): Promise<void> => {
   await initializeRequiredIndexes('staffSelfService.ensureIndexes', ensureStaffSelfServiceIndexes);
   await initializeRequiredIndexes('parentLeave.ensureIndexes', ensureParentLeaveApplicationIndexes);
   await initializeRequiredIndexes('gateFoundation.ensureIndexes', ensureGateFoundationIndexes);
+  await initializeRequiredIndexes('gateEvent.ensureIndexes', ensureGateEventIndexes);
   await initializeRequiredIndexes('pickupAuthorization.ensureIndexes', ensurePickupAuthorizationIndexes);
   await initializeRequiredIndexes('earlyExit.ensureIndexes', ensureEarlyExitIndexes);
   await initializeRequiredIndexes('earlyExitPolicy.ensureIndexes', ensureEarlyExitPolicyIndexes);

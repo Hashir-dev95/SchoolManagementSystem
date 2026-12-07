@@ -27,7 +27,7 @@ const forbidden = () =>
 const invalidSession = () =>
   new RequestContractError(401, 'Session or identity is unavailable');
 
-async function currentIdentity(
+export async function currentIdentity(
   identity: JwtPayload | undefined,
   token: string,
   session?: ClientSession,
