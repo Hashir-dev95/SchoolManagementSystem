@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import mongoose, { type ClientSession } from 'mongoose';
 import User from '../models/user';
+import Branch from '../models/branch';
 import Student from '../models/student';
 import Session from '../models/session';
 import {
@@ -17,6 +18,7 @@ import { HomeworkSubmission } from '../models/homeworkSubmission';
 import { QuizAttempt } from '../models/quizAttempt';
 import { TeacherReview } from '../models/teacherReview';
 import { CatchUpItem } from '../models/catchUpItem';
+import { StudentLearningBookmark } from '../models/studentLearningBookmark';
 import {
   getTeacherScope,
   currentAcademicActor,
@@ -721,8 +723,8 @@ export const mutateTeacherCatchUp = async (
   );
 };
 
-const studentActor = async (identity: JwtPayload | undefined) => {
-  const actor: any = await currentAcademicActor(identity);
+const studentActor = async (identity: JwtPayload | undefined, session?: ClientSession) => {
+  const actor: any = await currentAcademicActor(identity, session);
   if (actor.role !== 'student')
     throw new RequestContractError(403, 'Student catch-up is not permitted');
   const branchId = await requireActiveAcademicBranch(
@@ -730,25 +732,140 @@ const studentActor = async (identity: JwtPayload | undefined) => {
   );
   const student: any = await (Student as any)
     .findOne({ userId: actor._id, branchId, isActive: true })
-    .read('primary');
+    .read('primary').session(session ?? null);
   if (!student) throw unavailable();
   return { actor, student, branchId };
 };
-export const listStudentCatchUps = async (identity: JwtPayload | undefined) => {
+
+const resourceFilter = (input: unknown) => {
+  const query = input && typeof input === 'object' ? input as Record<string, unknown> : {};
+  if (Object.keys(query).some(key => !['limit', 'cursor', 'q', 'type', 'bookmarked'].includes(key)))
+    throw new RequestContractError(400, 'Unsupported learning resource filter');
+  const limitValue = query.limit === undefined ? 25 : Number(query.limit);
+  if (!Number.isSafeInteger(limitValue) || limitValue < 1 || limitValue > 50)
+    throw new RequestContractError(400, 'Invalid learning resource page size');
+  const cursor = query.cursor === undefined ? undefined : objectIdField(query.cursor, 'resource cursor');
+  const q = query.q === undefined ? '' : textField(query.q, 'search text', 80);
+  const type = query.type === undefined ? undefined : enumField(query.type, 'resource type', ['text', 'chapter', 'resource_link'] as const);
+  const bookmarked = query.bookmarked === undefined ? false : query.bookmarked === 'true';
+  if (query.bookmarked !== undefined && query.bookmarked !== 'true' && query.bookmarked !== 'false')
+    throw new RequestContractError(400, 'Invalid bookmarked filter');
+  const safePattern = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const element: Record<string, unknown> = {};
+  if (type) element.type = type;
+  if (q) element.$or = [{label: {$regex: safePattern, $options: 'i'}}, {value: {$regex: safePattern, $options: 'i'}}];
+  return {limit: limitValue, cursor, type, q, bookmarked, element};
+};
+
+export const listStudentLearningResources = async (identity: JwtPayload | undefined, rawQuery: unknown) => {
+  const filter = resourceFilter(rawQuery);
   const ctx = await studentActor(identity);
-  const rows = await CatchUpItem.find({
+  const source: Record<string, unknown> = {
+    branchId: ctx.branchId, studentId: ctx.student._id, recipientUserId: ctx.actor._id,
+    status: {$nin: ['stale', 'cancelled']}, 'resources.0': {$exists: true},
+  };
+  if (filter.cursor) source._id = {$lt: filter.cursor};
+  if (filter.type || filter.q) source.resources = {$elemMatch: filter.element};
+  const rows: any[] = await CatchUpItem.find(source).sort({_id: -1}).limit(filter.limit + 1).read('primary');
+  const hasMore = rows.length > filter.limit;
+  const page = rows.slice(0, filter.limit);
+  const ids = page.map(row => row._id);
+  const bookmarks = ids.length ? await StudentLearningBookmark.find({branchId:ctx.branchId,studentId:ctx.student._id,userId:ctx.actor._id,catchUpId: {$in: ids}}).read('primary').lean() : [];
+  const saved = new Set(bookmarks.map(row => `${String(row.catchUpId)}:${row.resourceId}`));
+  const items = [];
+  for (let row of page) {
+    row = await reconcile(row);
+    if (['stale', 'cancelled'].includes(row.status)) continue;
+    for (const resource of row.resources) {
+      if (filter.type && resource.type !== filter.type) continue;
+      if (filter.q && !`${resource.label} ${resource.value}`.toLocaleLowerCase().includes(filter.q.toLocaleLowerCase())) continue;
+      const bookmarked = saved.has(`${String(row._id)}:${resource.resourceId}`);
+      if (filter.bookmarked && !bookmarked) continue;
+      items.push({
+        catchUpId: String(row._id), resourceId: resource.resourceId, type: resource.type,
+        label: resource.label, value: resource.value, subjectId: String(row.subjectId),
+        occurrenceDate: row.occurrenceDate, catchUpStatus: row.status, bookmarked,
+      });
+    }
+  }
+  return {items, nextCursor: hasMore && page.length ? String(page[page.length - 1]._id) : null};
+};
+
+export const setStudentLearningBookmark = async (
+  identity: JwtPayload | undefined, token: string, catchUpId: unknown, resourceIdValue: unknown, bookmarked: boolean,
+) => {
+  const catchUpObjectId = objectIdField(catchUpId, 'catch-up ID');
+  const resourceId = textField(resourceIdValue, 'resource ID', 80, 1);
+  if (!/^[A-Za-z0-9_-]+$/.test(resourceId)) throw new RequestContractError(400, 'Invalid resource ID');
+  const session = await mongoose.startSession();
+  try {
+    return (await session.withTransaction(async () => {
+      const decoded = verifyAccessToken(token);
+      if (decoded.userId !== identity?.userId || decoded.role !== 'student') throw new RequestContractError(401, 'Authentication changed');
+      const ctx = await studentActor(identity, session);
+      const login = await Session.collection.updateMany(
+        {token, userId: ctx.actor._id, role: 'student', isRevoked: false}, {$inc: {__v: 1}}, {session},
+      );
+      if (!login.matchedCount) throw new RequestContractError(401, 'Session is unavailable');
+      for (const [collection, id] of [
+        [User.collection.name, ctx.actor._id], [Branch.collection.name, new mongoose.Types.ObjectId(ctx.branchId)], [Student.collection.name, ctx.student._id],
+      ] as const) {
+        const fenced = await mongoose.connection.collection(collection).updateOne({_id: id}, {$inc: {__v: 1}}, {session});
+        if (!fenced.matchedCount) throw unavailable();
+      }
+      let row: any = await CatchUpItem.findOne({
+        _id: catchUpObjectId, branchId: ctx.branchId, studentId: ctx.student._id,
+        recipientUserId: ctx.actor._id,
+      }).session(session);
+      if (!row) throw unavailable();
+      row = await reconcile(row, session);
+      if (['stale', 'cancelled'].includes(row.status) || !row.resources.some((item: any) => item.resourceId === resourceId)) throw unavailable();
+      const catchUpFence = await mongoose.connection.collection(CatchUpItem.collection.name).updateOne(
+        {_id: new mongoose.Types.ObjectId(catchUpObjectId), branchId: new mongoose.Types.ObjectId(ctx.branchId), studentId: ctx.student._id, recipientUserId: ctx.actor._id},
+        {$inc: {__v: 1}}, {session},
+      );
+      if (!catchUpFence.matchedCount) throw unavailable();
+      const key = {branchId: ctx.branchId, studentId: ctx.student._id, userId: ctx.actor._id, catchUpId: catchUpObjectId, resourceId};
+      if (bookmarked) {
+        await StudentLearningBookmark.updateOne(key, {$setOnInsert: key}, {upsert: true, session});
+      } else {
+        await StudentLearningBookmark.deleteOne(key).session(session);
+      }
+      return {catchUpId: String(catchUpObjectId), resourceId, bookmarked};
+    }, {readConcern: {level: 'snapshot'}, writeConcern: {w: 'majority'}}))!;
+  } finally {
+    await session.endSession();
+  }
+};
+export const listStudentCatchUps = async (identity: JwtPayload | undefined, rawQuery: unknown = {}) => {
+  const ctx = await studentActor(identity);
+  const query = rawQuery && typeof rawQuery === 'object' ? rawQuery as Record<string, unknown> : {};
+  if (Object.keys(query).some(key => !['limit', 'cursor'].includes(key)))
+    throw new RequestContractError(400, 'Unsupported catch-up list filter');
+  const limit = query.limit === undefined ? 50 : Number(query.limit);
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50)
+    throw new RequestContractError(400, 'Invalid catch-up page size');
+  const cursor = query.cursor === undefined ? undefined : objectIdField(query.cursor, 'catch-up cursor');
+  const filter: Record<string, unknown> = {
     branchId: ctx.branchId,
     studentId: ctx.student._id,
     recipientUserId: ctx.actor._id,
-  })
-    .sort({ updatedAt: -1 })
-    .read('primary');
+  };
+  if (cursor) filter._id = {$lt: cursor};
+  const [rows, total] = await Promise.all([CatchUpItem.find(filter)
+    .sort({_id: -1})
+    .limit(limit + 1)
+    .read('primary'), CatchUpItem.countDocuments({
+      branchId: ctx.branchId, studentId: ctx.student._id, recipientUserId: ctx.actor._id,
+    }).read('primary')]);
+  const hasMore = rows.length > limit;
+  const page = rows.slice(0, limit);
   const items = [];
-  for (let row of rows) {
+  for (let row of page) {
     row = await reconcile(row);
     items.push(await studentDTO(row));
   }
-  return { items, total: items.length };
+  return {items, total, nextCursor: hasMore && page.length ? String(page[page.length - 1]._id) : null};
 };
 export const getStudentCatchUp = async (
   identity: JwtPayload | undefined,
@@ -866,4 +983,4 @@ export const suppressCatchUpsForCorrection = async (
     await row.save({ session: transaction });
   }
 };
-export const ensureCatchUpIndexes = () => CatchUpItem.createIndexes();
+export const ensureCatchUpIndexes = () => Promise.all([CatchUpItem.createIndexes(), StudentLearningBookmark.createIndexes()]);

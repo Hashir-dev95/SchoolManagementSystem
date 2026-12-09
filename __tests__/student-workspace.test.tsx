@@ -165,6 +165,10 @@ test('Student navigator starts at canonical workspace and retains both live less
     'StudentLiveLessons',
     'StudentLiveRoom',
     'StudentQuizAttempt',
+    'StudentHomework',
+    'StudentCatchUps',
+    'StudentCatchUpDetail',
+    'StudentLearningResources',
   ]);
 });
 test('profile and placement display real self-service enrollment data', async () => {
@@ -187,7 +191,9 @@ test('homework/quiz/results use assigned cards and honest empty states', async (
   await mount();
   await press('Homework');
   expect(text()).toContain('Own Homework');
-  expect(text()).toContain('Read-only assigned work');
+  expect(text()).toContain('Assigned homework and your own submission status');
+  await press('Open homework');
+  expect(mockNavigate).toHaveBeenCalledWith('StudentHomework', {homework: expect.objectContaining({id:'h1'})});
   await press('Quiz');
   expect(text()).toContain('No assigned published');
   await press('Results');

@@ -14,6 +14,10 @@ import {HomeworkSubmission} from '../models/homeworkSubmission';
 import {QuizAttempt} from '../models/quizAttempt';
 import {AcademicRubric} from '../models/academicRubric';
 import {TeacherReview} from '../models/teacherReview';
+import {ProtectedEvidence} from '../models/protectedEvidence';
+import {protectedEvidenceRuntime} from './protected-evidence-runtime';
+import type {createProtectedEvidenceService, EvidenceAuthorizationRequest} from './protected-evidence.service';
+import type {EvidenceInput} from './protected-evidence-storage';
 import {StudentEnrollment} from '../models/studentEnrollment';
 import {resolveStudentReadScope} from './student-self-scope.service';
 import {LessonPlan} from '../models/lessonPlan';
@@ -118,15 +122,22 @@ const homeworkStudentDTO = async (row: InstanceType<typeof HomeworkSubmission>) 
   latest: row.revisions.length ? {
     revision: row.revisions.at(-1)!.revision, content: row.revisions.at(-1)!.content,
     submittedAt: row.revisions.at(-1)!.submittedAt.toISOString(), timing: row.revisions.at(-1)!.timing,
+    attachments: row.revisions.at(-1)!.attachments.map(v => ({evidenceId: v.evidenceId, contentType: v.contentType, byteLength: v.byteLength})),
   } : null,
   resubmitAllowed: row.resubmitAllowed, returnedReason: row.returnedReason ?? null,
+  history: row.revisions.map(value => ({revision: value.revision, content: value.content,
+    submittedAt: value.submittedAt.toISOString(), timing: value.timing,
+    attachments: value.attachments.map(file => ({evidenceId: file.evidenceId, contentType: file.contentType, byteLength: file.byteLength}))})),
   releasedReview: await releasedReview('homework_submission', row._id),
 });
 
 export const submitHomeworkEvidence = async (identity: JwtPayload | undefined, token: string, homeworkId: unknown, body: unknown) => {
-  const input = objectBody(body, ['content', 'clientOperationId']);
-  const content = textField(input.content, 'submission content', 12000, 1), op = operationId(input.clientOperationId);
-  const payloadHash = hash({homeworkId: String(homeworkId), content});
+  const input = objectBody(body, ['content', 'clientOperationId', 'attachmentIds', 'expectedSubmissionRevision']);
+  const content = textField(input.content === undefined ? '' : input.content, 'submission content', 12000, 0), op = operationId(input.clientOperationId);
+  const attachmentIds = input.attachmentIds === undefined ? [] : input.attachmentIds;
+  if (!Array.isArray(attachmentIds) || attachmentIds.length > 3 || attachmentIds.some(id => typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) || new Set(attachmentIds).size !== attachmentIds.length) throw new RequestContractError(400, 'Invalid attachments');
+  if (!content.trim() && !attachmentIds.length) throw new RequestContractError(400, 'Submission needs text or an attachment');
+  const payloadHash = hash({homeworkId: String(homeworkId), content, ...(attachmentIds.length ? {attachmentIds, expectedSubmissionRevision: input.expectedSubmissionRevision} : {})});
   try {
     return await studentMutation(identity, token, 'homework', homeworkId, async (session, context) => {
       const work = context.work as InstanceType<typeof Homework>;
@@ -135,6 +146,22 @@ export const submitHomeworkEvidence = async (identity: JwtPayload | undefined, t
       if (replay) {
         if (replay.fingerprint !== payloadHash) throw conflict('Operation ID was used for different submission content');
         return homeworkStudentDTO(existing!);
+      }
+      const attachments = [];
+      if (attachmentIds.length) {
+        if (input.expectedSubmissionRevision !== (existing?.submissionRevision ?? 0)) throw conflict('Submission changed');
+        const enrollment = await resolveStudentReadScope(String(context.actor._id), String(context.actor.branchId), session);
+        await fence(session, StudentEnrollment.collection.name, enrollment.enrollment._id);
+        for (const evidenceId of attachmentIds) {
+          const evidence = await ProtectedEvidence.findOne({evidenceId, branchId: context.work.branchId,
+            domain: 'homework', purpose: 'homework_attachment', ownerType: 'student', ownerId: context.student._id,
+            resourceId: context.work._id, uploaderId: context.actor._id, status: 'available', scanStatus: 'clean'})
+            .select('+sha256 +scanDigest').session(session);
+          if (!evidence || !evidence.sha256 || evidence.scanDigest !== evidence.sha256 || !evidence.detectedContentType || !evidence.byteLength) throw conflict('Attachment is unavailable or not scanned');
+          const fenced = await ProtectedEvidence.updateOne({_id: evidence._id, revision: evidence.revision, status: 'available'}, {$inc: {__v: 1}}, {session});
+          if (!fenced.matchedCount) throw conflict('Attachment changed');
+          attachments.push({evidenceId, evidenceRevision: evidence.revision, contentType: evidence.detectedContentType, byteLength: evidence.byteLength, digest: evidence.sha256});
+        }
       }
       const today = schoolToday();
       if (today > work.dueAt) throw conflict('Homework submission is closed after the school-local due date');
@@ -146,7 +173,7 @@ export const submitHomeworkEvidence = async (identity: JwtPayload | undefined, t
           classId: work.classId, sectionId: work.sectionId, subjectId: work.subjectId, syllabusId: work.syllabusId,
           syllabusVersion: work.syllabusVersion, lessonPlanId: work.lessonPlanId, lessonPlanRevision: work.lessonPlanRevision,
           lessonDeliveryId: work.lessonDeliveryId, topicIds: work.topicIds, submissionRevision: 1, status: 'submitted',
-          revisions: [{revision: 1, content, submittedAt, timing, operationId: op, fingerprint: payloadHash}],
+          revisions: [{revision: 1, content, submittedAt, timing, operationId: op, fingerprint: payloadHash, attachments}],
         });
         await created.save({session});
         return homeworkStudentDTO(created);
@@ -154,7 +181,7 @@ export const submitHomeworkEvidence = async (identity: JwtPayload | undefined, t
       if (existing.status !== 'returned_for_resubmission' || !existing.resubmitAllowed)
         throw conflict('Resubmission requires explicit Teacher permission');
       existing.submissionRevision += 1;
-      existing.revisions.push({revision: existing.submissionRevision, content, submittedAt, timing, operationId: op, fingerprint: payloadHash});
+      existing.revisions.push({revision: existing.submissionRevision, content, submittedAt, timing, operationId: op, fingerprint: payloadHash, attachments});
       existing.status = 'resubmitted'; existing.resubmitAllowed = false; existing.returnedReason = undefined;
       await existing.save({session});
       return homeworkStudentDTO(existing);
@@ -177,6 +204,73 @@ export const getStudentHomeworkEvidence = async (identity: JwtPayload | undefine
   if (!row) return {state: schoolToday() > (context.work as InstanceType<typeof Homework>).dueAt ? 'missing' : 'not_submitted'};
   return homeworkStudentDTO(row);
 };
+
+type HomeworkEvidenceRuntime = ReturnType<typeof createProtectedEvidenceService> | null;
+export async function uploadHomeworkAttachment(identity: JwtPayload | undefined, token: string, homeworkId: unknown,
+  contentType: string, op: string, source: EvidenceInput, runtime: HomeworkEvidenceRuntime = protectedEvidenceRuntime) {
+  const context = await studentContext(identity, 'homework', homeworkId);
+  const initialEnrollment = await resolveStudentReadScope(String(context.actor._id), String(context.actor.branchId));
+  const login = await Session.findOne({userId: context.actor._id, token, role: 'student', isRevoked: false}).lean();
+  if (!login) throw unavailable();
+  operationId(op);
+  if (!['application/pdf','image/png','image/jpeg'].includes(contentType)) throw new RequestContractError(400, 'Choose PDF, PNG or JPEG');
+  const retentionPolicyRef = process.env.HOMEWORK_EVIDENCE_RETENTION_POLICY_REF;
+  if (!runtime || !retentionPolicyRef) throw new RequestContractError(503, 'Protected homework storage is unavailable');
+  const authorize = async (request: EvidenceAuthorizationRequest) => {
+    try {
+      const current = await studentContext(identity, 'homework', homeworkId);
+      const currentEnrollment = await resolveStudentReadScope(String(current.actor._id), String(current.actor.branchId));
+      const previous = await HomeworkSubmission.findOne({audienceEntitlementId: current.entitlement._id}).lean();
+      return String(currentEnrollment.enrollment._id) === String(initialEnrollment.enrollment._id) &&
+        String(current.entitlement._id) === String(context.entitlement._id) && current.work.publishedRevision === context.work.publishedRevision &&
+        request.action === 'upload' && request.domain === 'homework' && request.purpose === 'homework_attachment' &&
+        request.actorId === String(current.actor._id) && request.branchId === String(current.work.branchId) &&
+        request.ownerType === 'student' && request.ownerId === String(current.student._id) && request.resourceId === String(current.work._id) &&
+        schoolToday() <= current.work.dueAt && (!previous || (previous.status === 'returned_for_resubmission' && previous.resubmitAllowed));
+    } catch {return false;}
+  };
+  return runtime.ingest({actor: {userId: String(context.actor._id), branchId: String(context.actor.branchId), sessionId: String(login._id)},
+    operationId: op, domain: 'homework', purpose: 'homework_attachment', ownerType: 'student', ownerId: String(context.student._id),
+    resourceId: String(context.work._id), retentionPolicyRef, declaredContentType: contentType, source, authorize});
+}
+
+export async function inspectHomeworkAttachment(identity: Identity, token: string, submissionId: unknown, evidenceId: string,
+  runtime: HomeworkEvidenceRuntime = protectedEvidenceRuntime) {
+  const readScope = async () => {
+    if (identity?.role === 'student') {
+      const row = await HomeworkSubmission.findById(objectIdField(submissionId, 'submission')).lean();
+      if (!row) throw unavailable();
+      const ctx = await studentContext(identity, 'homework', String(row.homeworkId));
+      if (String(row.studentId) !== String(ctx.student._id) || String(row.recipientUserId) !== String(ctx.actor._id) || String(row.audienceEntitlementId) !== String(ctx.entitlement._id)) throw unavailable();
+      return {actorId: String(ctx.actor._id), branchId: String(ctx.work.branchId), studentId: String(ctx.student._id), workId: String(ctx.work._id)};
+    }
+    const ctx = await teacherAuthority(identity, 'homework_submission', submissionId);
+    return {actorId: String(ctx.scope.actorId), branchId: String(ctx.work.branchId), studentId: String(ctx.evidence.studentId), workId: String(ctx.work._id)};
+  };
+  const initial = await readScope();
+  const login = await Session.findOne({userId: initial.actorId, token, role: identity?.role, isRevoked: false}).lean();
+  if (!login) throw unavailable();
+  const submission = await HomeworkSubmission.findById(submissionId).select('+revisions.attachments.digest');
+  const bound = submission?.revisions.flatMap(value => value.attachments).find(value => value.evidenceId === evidenceId);
+  if (!bound) throw unavailable();
+  if (!runtime) throw new RequestContractError(503, 'Protected homework storage is unavailable');
+  const result = await runtime.readAvailable({actor: {userId: initial.actorId, branchId: initial.branchId, sessionId: String(login._id)}, evidenceId,
+    authorize: async request => {
+      try {
+        const current = await readScope();
+        const evidence = await ProtectedEvidence.findOne({evidenceId, branchId: current.branchId,
+          domain: 'homework', purpose: 'homework_attachment', ownerType: 'student', ownerId: current.studentId,
+          resourceId: current.workId, status: 'available', scanStatus: 'clean', revision: bound.evidenceRevision})
+          .select('+sha256 +scanDigest').lean();
+        return !!evidence && evidence.sha256 === bound.digest && evidence.scanDigest === bound.digest &&
+          request.action === 'read' && request.domain === 'homework' && request.purpose === 'homework_attachment' && request.ownerType === 'student' &&
+          request.resourceId === current.workId && request.ownerId === current.studentId && request.branchId === current.branchId && request.actorId === current.actorId;
+      } catch {return false;}
+    }});
+  if (result.metadata.revision !== bound.evidenceRevision || result.metadata.contentType !== bound.contentType || result.metadata.byteLength !== bound.byteLength || hashBytes(result.content) !== bound.digest) throw unavailable();
+  return result;
+}
+const hashBytes = (value: Buffer) => createHash('sha256').update(value).digest('hex');
 
 const safeQuestions = (quiz: InstanceType<typeof Quiz>) => quiz.questions.map(q => ({
   questionId: q.questionId, type: q.type, text: q.text, options: q.options.map(o => ({optionId: o.optionId, text: o.text})),
@@ -487,7 +581,7 @@ export const getTeacherReviewDetail = async (identity: Identity, targetTypeValue
     await AcademicRubric.findOne({workType: targetType === 'homework_submission' ? 'homework' : 'quiz', workId: authority.work._id, publishedRevision: authority.work.publishedRevision}).read('primary');
   const evidence = targetType === 'homework_submission' ? {
     submissionId: String(authority.evidence._id), revision: authority.evidence.submissionRevision, status: authority.evidence.status,
-    revisions: authority.evidence.revisions.map((v: any) => ({revision: v.revision, content: v.content, submittedAt: v.submittedAt.toISOString(), timing: v.timing})),
+    revisions: authority.evidence.revisions.map((v: any) => ({revision: v.revision, content: v.content, submittedAt: v.submittedAt.toISOString(), timing: v.timing, attachments: (v.attachments ?? []).map((a: {evidenceId:string;contentType:string;byteLength:number}) => ({evidenceId:a.evidenceId,contentType:a.contentType,byteLength:a.byteLength}))})),
   } : {
     attemptId: String(authority.evidence._id), revision: authority.evidence.revision, attemptNumber: authority.evidence.attemptNumber,
     status: authority.evidence.status, startedAt: authority.evidence.startedAt.toISOString(), submittedAt: authority.evidence.submittedAt?.toISOString() ?? null,

@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
+import AcademicAttachmentViewer from '../../components/AcademicAttachmentViewer';
 import {Text, TextInput} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {TeacherStackParamList} from '../../navigation/TeacherNavigator';
@@ -67,6 +68,7 @@ export default function TeacherReviewScreen({route}: NativeStackScreenProps<Teac
         {'revisions' in (evidence ?? {}) ? (evidence as any).revisions.map((item: any) => <Text key={item.revision} style={styles.body}>Revision {item.revision} • {item.timing}{'\n'}{item.content}</Text>) :
           <Text style={styles.body}>Attempt {evidence?.attemptNumber} • Objective evidence {evidence?.objectiveScore}/{evidence?.objectiveMax}{'\n'}{evidence?.requiresManualReview ? 'Short answer requires Teacher review.' : 'Objective questions scored deterministically.'}</Text>}
       </SectionCard>
+      {targetType === 'homework_submission' && accessToken ? (evidence?.revisions ?? []).flatMap((revision: {revision:number;attachments?:{evidenceId:string}[]}) => (revision.attachments ?? []).map(file => <AcademicAttachmentViewer key={`${accessToken}:${evidenceId}:${revision.revision}:${file.evidenceId}`} token={accessToken} path={`/teacher/reviews/homework_submission/${evidenceId}/attachments/${file.evidenceId}/content`}/>)) : null}
       <SectionCard title="Rubric / Score"><Text style={formStyles.label}>Maximum score</Text><TextInput accessibilityLabel="Maximum score" style={formStyles.input}
         value={detail.rubric ? String(detail.rubric.criteria[0]?.maxScore ?? '') : maxScore} editable={canEditReview && !detail.rubric && !busy} keyboardType="decimal-pad" onChangeText={setMaxScore} />
         <Text style={formStyles.label}>Score</Text><TextInput accessibilityLabel="Criterion score" style={formStyles.input} value={score} editable={canEditReview && !busy} keyboardType="decimal-pad" onChangeText={setScore} /></SectionCard>

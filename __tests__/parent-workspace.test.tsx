@@ -145,6 +145,7 @@ beforeEach(() => {
         dueAt: '2026-11-01',
         availableFrom: null,
         availableUntil: null,
+        progress: { status: 'feedback_released', revision: 2, submittedAt: '2026-10-30T12:00:00.000Z' },
       },
     ],
     readOnly: true,
@@ -205,6 +206,7 @@ test('academic panes are read-only and empty results are honest', async () => {
   await mount();
   await press('Homework');
   expect(text()).toContain('Authorized homework');
+  expect(text()).toContain('Progress: feedback released · revision 2');
   await press('Quiz');
   expect(text()).toContain('No authorized published work');
   await press('Results');

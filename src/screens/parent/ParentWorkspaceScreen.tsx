@@ -142,6 +142,9 @@ async function loadPane(
             item.dueAt
               ? `Due ${item.dueAt}`
               : `${item.availableFrom} – ${item.availableUntil}`,
+            ...(item.progress
+              ? [`Progress: ${item.progress.status.replaceAll('_', ' ')}${item.progress.revision ? ` · revision ${item.progress.revision}` : ''}`]
+              : []),
           ],
         })),
       };

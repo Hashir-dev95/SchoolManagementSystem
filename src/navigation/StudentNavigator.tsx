@@ -9,6 +9,9 @@ import StudentWorkspaceScreen from '../screens/student/StudentWorkspaceScreen';
 import NotificationInboxScreen from '../screens/notifications/NotificationInboxScreen';
 import ChatWorkspaceScreen from '../screens/chat/ChatWorkspaceScreen';
 import StudentQuizAttemptScreen from '../screens/student/StudentQuizAttemptScreen';
+import StudentHomeworkScreen from '../screens/student/StudentHomeworkScreen';
+import StudentCatchUpScreen, {StudentCatchUpDetailScreen} from '../screens/student/StudentCatchUpScreen';
+import StudentLearningResourcesScreen from '../screens/student/StudentLearningResourcesScreen';
 import type {AssignedRead} from '../services/student/workspaceService';
 export type StudentStackParamList = {
   StudentWorkspace: undefined;
@@ -17,6 +20,10 @@ export type StudentStackParamList = {
   StudentLiveLessons: undefined;
   StudentLiveRoom: { sessionId: string };
   StudentQuizAttempt: { quiz: AssignedRead };
+  StudentHomework: { homework: AssignedRead };
+  StudentCatchUps: undefined;
+  StudentCatchUpDetail: { catchUpId: string };
+  StudentLearningResources: undefined;
 };
 const Stack = createNativeStackNavigator<StudentStackParamList>();
 function StudentLiveRoom({
@@ -62,6 +69,10 @@ export default function StudentNavigator() {
         component={StudentQuizAttemptScreen}
         options={{ title: 'Quiz attempt' }}
       />
+      <Stack.Screen name="StudentHomework" component={StudentHomeworkScreen} options={{title:'Homework'}} />
+      <Stack.Screen name="StudentCatchUps" component={StudentCatchUpScreen} options={{title:'Catch-up activities'}} />
+      <Stack.Screen name="StudentCatchUpDetail" component={StudentCatchUpDetailScreen} options={{title:'Catch-up activity'}} />
+      <Stack.Screen name="StudentLearningResources" component={StudentLearningResourcesScreen} options={{title:'Learning resources'}} />
     </Stack.Navigator>
   );
 }
