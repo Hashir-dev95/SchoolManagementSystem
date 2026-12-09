@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {after, before, beforeEach, test} from 'node:test';
+import {after, before, beforeEach, test, mock} from 'node:test';
 import type {Server} from 'node:http';
 import mongoose from 'mongoose';
 import {MongoMemoryReplSet} from 'mongodb-memory-server';
@@ -29,6 +29,15 @@ import {generateAccessToken} from '../src/services/jwt.service';
 import {registerSession} from '../src/services/session.service';
 import {addScheduleDays, schoolToday} from '../src/services/school-date.service';
 import {ensureAcademicEvidenceIndexes} from '../src/services/academic-evidence.service';
+import {uploadHomeworkAttachment, inspectHomeworkAttachment} from '../src/services/academic-evidence.service';
+import {verifyAccessToken} from '../src/services/jwt.service';
+import {createProtectedEvidenceService} from '../src/services/protected-evidence.service';
+import {createPrivateFilesystemEvidenceStorage} from '../src/services/protected-evidence-storage';
+import {ProtectedEvidence} from '../src/models/protectedEvidence';
+import {StudentLearningBookmark} from '../src/models/studentLearningBookmark';
+import {mkdtemp, rm} from 'node:fs/promises';
+import os from 'node:os';
+import nodePath from 'node:path';
 
 let db: MongoMemoryReplSet, server: Server, base: string;
 let branch: any, foreign: any, teacher: any, other: any, foreignTeacher: any, learner: any, outsider: any;
@@ -36,6 +45,34 @@ let schoolClass: any, section: any, subject: any, assignment: any, student: any,
 let syllabus: any, plan: any, homework: any, quiz: any, homeworkAudience: any;
 const oldSecret = process.env.JWT_SECRET, oldZone = process.env.SCHOOL_TIMEZONE;
 const oid = () => new mongoose.Types.ObjectId();
+const syntheticPdf = Buffer.from('%PDF-1.7\nowned academic fixture\n%%EOF');
+async function withAttachmentRuntime(run: (fixture: {
+  runtime: ReturnType<typeof createProtectedEvidenceService>;
+  upload: () => ReturnType<typeof uploadHomeworkAttachment>;
+  onScan: (action: () => Promise<void>) => void;
+  onRead: (action: () => Promise<void>) => void;
+}) => Promise<void>) {
+  const root = await mkdtemp(nodePath.join(os.tmpdir(), 'homework-domain-fixture-'));
+  const previousEnv = process.env.NODE_ENV, previousRef = process.env.HOMEWORK_EVIDENCE_RETENTION_POLICY_REF;
+  process.env.NODE_ENV = 'test'; process.env.HOMEWORK_EVIDENCE_RETENTION_POLICY_REF = 'isolated-test-only';
+  let scanAction = async () => {}, readAction = async () => {};
+  try {
+    await ProtectedEvidence.createIndexes();
+    const storage = await createPrivateFilesystemEvidenceStorage(root);
+    const runtime = createProtectedEvidenceService({storage: {...storage, read: async (key, limit) => {
+      const content = await storage.read(key, limit); await readAction(); return content;
+    }}, maxBytes: 10_000_000, scanner: {scan: async value => {
+      await scanAction(); return {result: 'clean', scannerId: 'synthetic-test', sha256: value.sha256};
+    }}});
+    await run({runtime, upload: () => uploadHomeworkAttachment(verifyAccessToken(learner.token), learner.token,
+      String(homework._id), 'application/pdf', 'domain_upload_operation_01', syntheticPdf, runtime),
+      onScan: action => {scanAction = action;}, onRead: action => {readAction = action;}});
+  } finally {
+    if (previousEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previousEnv;
+    if (previousRef === undefined) delete process.env.HOMEWORK_EVIDENCE_RETENTION_POLICY_REF; else process.env.HOMEWORK_EVIDENCE_RETENTION_POLICY_REF = previousRef;
+    await rm(root, {recursive: true, force: true});
+  }
+}
 const actor = async (role: UserRole, branchId = branch, name = 'Person') => {
   const user = await User.create({fullName: name, email: `${oid()}@test.invalid`, password: 'private', role, branchId});
   const token = generateAccessToken(String(user._id), role); await registerSession(String(user._id), token, role);
@@ -73,7 +110,7 @@ before(async () => {
   base = `http://127.0.0.1:${(server.address() as {port: number}).port}/api`;
 });
 beforeEach(async () => {
-  for (const model of [TeacherReview, AcademicRubric, QuizAttempt, HomeworkSubmission, AcademicWorkAudience, Homework, Quiz, StudentEnrollment, AcademicPeriod,
+  for (const model of [StudentLearningBookmark, ProtectedEvidence, TeacherReview, AcademicRubric, QuizAttempt, HomeworkSubmission, AcademicWorkAudience, Homework, Quiz, StudentEnrollment, AcademicPeriod,
     SubstituteAssignment, TimetablePeriod, TimetableVersion, LessonPlan, Syllabus, TeacherAssignment, Student, Subject, Section, SchoolClass, Session, User, Branch])
     await model.collection.deleteMany({});
   branch = (await Branch.create({name: 'Branch A', code: 'AA', address: 'private', city: 'Lahore'}))._id;
@@ -121,6 +158,62 @@ beforeEach(async () => {
     publishedRevision: 1, studentId: student._id, recipientUserId: learner.id, admissionNumber: 'A-1', studentName: 'Learner One', entitledAt: new Date()});
   await AcademicWorkAudience.create({branchId: branch, workType: 'quiz', workId: quiz._id,
     publishedRevision: 1, studentId: student._id, recipientUserId: learner.id, admissionNumber: 'A-1', studentName: 'Learner One', entitledAt: new Date()});
+});
+
+test('published materials use exact audience and immutable lesson snapshot; bookmarks never grant revoked access', async () => {
+  await StudentLearningBookmark.createIndexes();
+  await LessonPlan.updateOne({_id: plan._id}, {$set: {'submissions.0.content.resources': 'Synthetic authorized chapter reference', notes: 'PRIVATE TEACHER NOTES'}});
+  let page = await http('/student/catch-ups/published-resources?limit=1', learner);
+  assert.equal(page.status, 200); assert.equal(page.json.data.items.length, 2);
+  assert.equal(JSON.stringify(page.json).includes('PRIVATE TEACHER NOTES'), false);
+  assert.equal((await http('/student/catch-ups/published-resources', outsider)).json.data.items.length, 0);
+  const bookmark = `/student/catch-ups/published-resources/${homework._id}/1/lesson_resources/bookmark`;
+  assert.equal((await http(bookmark, outsider, {}, 'POST')).status, 404);
+  assert.equal((await http(bookmark, learner, {}, 'POST')).status, 200);
+  assert.equal((await http(bookmark, learner, {}, 'POST')).status, 200);
+  assert.equal(await StudentLearningBookmark.countDocuments(), 1);
+  page = await http('/student/catch-ups/published-resources?bookmarked=true&q=chapter', learner);
+  assert.equal(page.json.data.items.length, 1);
+  await AcademicWorkAudience.updateOne({_id: homeworkAudience._id}, {$set: {state: 'cancelled'}});
+  assert.equal((await http('/student/catch-ups/published-resources', learner)).json.data.items.length, 0);
+  assert.equal((await http(bookmark, learner, {}, 'POST')).status, 404);
+});
+
+test('homework attachments deny unavailable storage and malformed associations without changing text submission compatibility', async () => {
+  const response = await fetch(`${base}/student/evidence/homework/${homework._id}/attachments`, {method:'POST',
+    headers:{Authorization:`Bearer ${learner.token}`,'Content-Type':'application/pdf','Idempotency-Key':'synthetic_upload_operation'},body:Buffer.from('%PDF-1.7\nfixture\n%%EOF')});
+  assert.equal(response.status, 503);
+  assert.equal((await hwSubmit({attachmentIds:['invalid']})).status, 400);
+  assert.equal((await hwSubmit({attachmentIds:['a'.repeat(32)],expectedSubmissionRevision:0})).status,409);
+  assert.equal(await HomeworkSubmission.countDocuments(),0);
+  assert.equal((await hwSubmit()).status,200);
+});
+
+test('synthetic scanned homework file binds to immutable submission and only current assigned Teacher can inspect', async () => {
+  const oldEnv=process.env.NODE_ENV, oldRef=process.env.HOMEWORK_EVIDENCE_RETENTION_POLICY_REF;
+  const root=await mkdtemp(nodePath.join(os.tmpdir(),'homework-evidence-test-'));
+  process.env.NODE_ENV='test';process.env.HOMEWORK_EVIDENCE_RETENTION_POLICY_REF='synthetic-retention';
+  try {
+    await ProtectedEvidence.createIndexes();
+    const runtime=createProtectedEvidenceService({storage:await createPrivateFilesystemEvidenceStorage(root),maxBytes:10_000_000,
+      scanner:{scan:async input=>({result:'clean',scannerId:'synthetic-only',sha256:input.sha256})}});
+    const bytes=Buffer.from('%PDF-1.7\nsynthetic homework\n%%EOF');
+    const uploaded=await uploadHomeworkAttachment(verifyAccessToken(learner.token),learner.token,String(homework._id),'application/pdf','synthetic_file_operation_01',bytes,runtime);
+    assert.equal(uploaded.status,'available');
+    const repeated=await uploadHomeworkAttachment(verifyAccessToken(learner.token),learner.token,String(homework._id),'application/pdf','synthetic_file_operation_01',bytes,runtime);
+    assert.equal(repeated.evidenceId,uploaded.evidenceId);assert.equal(await ProtectedEvidence.countDocuments(),1);
+    const submitted=await hwSubmit({attachmentIds:[uploaded.evidenceId],expectedSubmissionRevision:0});assert.equal(submitted.status,200,JSON.stringify(submitted.json));
+    assert.equal(submitted.json.data.latest.attachments[0].evidenceId,uploaded.evidenceId);
+    assert.equal(JSON.stringify(submitted.json).includes('digest'),false);
+    const result=await inspectHomeworkAttachment({userId:String(teacher.id),role:'teacher'},teacher.token,submitted.json.data.submissionId,uploaded.evidenceId,runtime);
+    assert.deepEqual(result.content,bytes);
+    assert.deepEqual((await inspectHomeworkAttachment(verifyAccessToken(learner.token),learner.token,submitted.json.data.submissionId,uploaded.evidenceId,runtime)).content,bytes);
+    await assert.rejects(inspectHomeworkAttachment(verifyAccessToken(outsider.token),outsider.token,submitted.json.data.submissionId,uploaded.evidenceId,runtime),{status:404});
+    await assert.rejects(inspectHomeworkAttachment({userId:String(other.id),role:'teacher'},other.token,submitted.json.data.submissionId,uploaded.evidenceId,runtime));
+    await TeacherAssignment.updateOne({_id:assignment._id},{$set:{isActive:false}});
+    await assert.rejects(inspectHomeworkAttachment({userId:String(teacher.id),role:'teacher'},teacher.token,submitted.json.data.submissionId,uploaded.evidenceId,runtime));
+    assert.equal((await HomeworkSubmission.findOne())!.revisions[0].attachments[0].evidenceId,uploaded.evidenceId);
+  }finally{if(oldEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=oldEnv;if(oldRef===undefined)delete process.env.HOMEWORK_EVIDENCE_RETENTION_POLICY_REF;else process.env.HOMEWORK_EVIDENCE_RETENTION_POLICY_REF=oldRef;await rm(root,{recursive:true,force:true});}
 });
 after(async () => {
   if (server) await new Promise<void>(resolve => server.close(() => resolve())); await mongoose.disconnect(); if (db) await db.stop();
@@ -419,4 +512,143 @@ test('review queue includes safe submitted evidence and derives missing without 
   queue = await http('/teacher/reviews', teacher); const missing = queue.json.data.items.find((v: any) => v.submissionState === 'missing');
   assert.equal(missing.student.fullName, 'Learner One'); assert.equal(await HomeworkSubmission.countDocuments(), 0);
   assert.equal(JSON.stringify(queue.json.data).match(/guardian|address|password|answerKey|correctOption/), null);
+});
+
+for (const change of ['session', 'enrollment', 'replacement enrollment', 'assignment', 'deadline'] as const) {
+  test(`homework upload denies ${change} revocation while scanner is running`, async () => {
+    await withAttachmentRuntime(async fixture => {
+      fixture.onScan(async () => {
+        if (change === 'session') await Session.updateOne({token: learner.token}, {$set: {isRevoked: true}});
+        if (change === 'assignment') await AcademicWorkAudience.updateOne({_id: homeworkAudience._id}, {$set: {state: 'cancelled'}});
+        if (change === 'deadline') await Homework.updateOne({_id: homework._id}, {$set: {dueAt: addScheduleDays(schoolToday(), -1)}});
+        if (change === 'enrollment' || change === 'replacement enrollment') {
+          const membership = await StudentEnrollment.findOne({studentId: student._id, status: 'active'}).lean();
+          assert.ok(membership);
+          await StudentEnrollment.collection.updateOne({_id: membership._id}, {$set: {status: 'withdrawn', effectiveTo: new Date()}});
+          if (change === 'replacement enrollment') await StudentEnrollment.create({...membership, _id: oid(), effectiveFrom: new Date(Date.now()-1000)});
+        }
+      });
+      await assert.rejects(fixture.upload(), {code: 'unauthorized'});
+      assert.equal(await ProtectedEvidence.countDocuments({status: 'available'}), 0);
+      assert.equal(await HomeworkSubmission.countDocuments(), 0);
+    });
+  });
+}
+
+test('homework retrieval denies evidence revoked during the private storage read', async () => {
+  await withAttachmentRuntime(async fixture => {
+    const uploaded = await fixture.upload();
+    const submitted = await hwSubmit({attachmentIds: [uploaded.evidenceId], expectedSubmissionRevision: 0});
+    assert.equal(submitted.status, 200);
+    fixture.onRead(async () => {await ProtectedEvidence.updateOne({evidenceId: uploaded.evidenceId}, {$set: {status: 'failed'}, $inc: {revision: 1}});});
+    await assert.rejects(inspectHomeworkAttachment(verifyAccessToken(learner.token), learner.token, submitted.json.data.submissionId, uploaded.evidenceId, fixture.runtime), {code: 'unauthorized'});
+    assert.equal((await HomeworkSubmission.findOne())!.submissionRevision, 1);
+  });
+});
+
+test('evidence revocation racing homework association rolls back the submission transaction', async () => {
+  await withAttachmentRuntime(async fixture => {
+    const uploaded = await fixture.upload();
+    const original = ProtectedEvidence.updateOne.bind(ProtectedEvidence);
+    let revoked = false;
+    const interceptor = mock.method(ProtectedEvidence, 'updateOne', async (filter: any, update: any, options: any) => {
+      if (options?.session && !revoked) {
+        revoked = true;
+        await original({evidenceId: uploaded.evidenceId}, {$set: {status: 'failed'}, $inc: {revision: 1}});
+      }
+      return original(filter, update, options);
+    });
+    try {
+      assert.equal((await hwSubmit({attachmentIds: [uploaded.evidenceId], expectedSubmissionRevision: 0})).status, 409);
+      assert.equal(revoked, true); assert.equal(await HomeworkSubmission.countDocuments(), 0);
+      assert.equal((await ProtectedEvidence.findOne({evidenceId: uploaded.evidenceId}))!.status, 'failed');
+    } finally {interceptor.mock.restore();}
+  });
+});
+
+test('attachment association rejects foreign, wrong-source, unclean, duplicate and stale references without a write', async () => {
+  await withAttachmentRuntime(async fixture => {
+    const uploaded = await fixture.upload();
+    const evidence = await ProtectedEvidence.findOne({evidenceId: uploaded.evidenceId}).lean(); assert.ok(evidence);
+    const denied = async () => {
+      assert.equal((await hwSubmit({attachmentIds: [uploaded.evidenceId], expectedSubmissionRevision: 0})).status, 409);
+      assert.equal(await HomeworkSubmission.countDocuments(), 0);
+    };
+    await ProtectedEvidence.updateOne({_id: evidence._id}, {$set: {scanStatus: 'unsafe'}}); await denied();
+    await ProtectedEvidence.updateOne({_id: evidence._id}, {$set: {scanStatus: 'clean', status: 'quarantined'}}); await denied();
+    await ProtectedEvidence.updateOne({_id: evidence._id}, {$set: {status: 'available'}});
+    // Deliberately corrupt isolated native fixtures; immutable production identity is not relaxed.
+    for (const [field, replacement] of [['ownerId', outsider.id], ['resourceId', oid()], ['branchId', foreign]] as const) {
+      const originalValue = evidence[field];
+      await ProtectedEvidence.collection.updateOne({_id: evidence._id}, {$set: {[field]: replacement}}); await denied();
+      await ProtectedEvidence.collection.updateOne({_id: evidence._id}, {$set: {[field]: originalValue}});
+    }
+    assert.equal((await hwSubmit({attachmentIds: [uploaded.evidenceId, uploaded.evidenceId], expectedSubmissionRevision: 0})).status, 400);
+    assert.equal((await hwSubmit({attachmentIds: [uploaded.evidenceId], expectedSubmissionRevision: 1})).status, 409);
+    assert.equal(await HomeworkSubmission.countDocuments(), 0);
+  });
+});
+
+test('file-only homework receipts replay exactly and preserve prior-only attachment access after text resubmission', async () => {
+  await withAttachmentRuntime(async fixture => {
+    const uploaded = await fixture.upload();
+    assert.equal((await hwSubmit({content: '', attachmentIds: []})).status, 400);
+    const payload = {content: '', attachmentIds: [uploaded.evidenceId], expectedSubmissionRevision: 0};
+    const first = await hwSubmit(payload); assert.equal(first.status, 200, JSON.stringify(first.json));
+    assert.equal((await hwSubmit(payload)).status, 200);
+    assert.equal((await hwSubmit({...payload, content: 'changed'})).status, 409);
+    assert.equal((await hwSubmit({...payload, expectedSubmissionRevision: 1})).status, 409);
+    const returned = await review('homework_submission', first.json.data.submissionId, {action: 'return_for_resubmission', revision: 0,
+      returnReason: 'Add a written explanation', resubmitAllowed: true, clientOperationId: 'file_return_operation_01'});
+    assert.equal(returned.status, 200);
+    const second = await hwSubmit({content: 'Text-only revised explanation', clientOperationId: 'file_resubmit_operation_01'});
+    assert.equal(second.status, 200);
+    assert.equal(second.json.data.history.length, 2);
+    assert.equal(second.json.data.history[0].content, '');
+    assert.equal(second.json.data.history[0].attachments[0].evidenceId, uploaded.evidenceId);
+    assert.equal(second.json.data.history[1].attachments.length, 0);
+    assert.equal(JSON.stringify(second.json).includes('digest'), false);
+    assert.deepEqual((await inspectHomeworkAttachment(verifyAccessToken(learner.token), learner.token, first.json.data.submissionId, uploaded.evidenceId, fixture.runtime)).content, syntheticPdf);
+    const teacherDetail = await http(`/teacher/reviews/homework_submission/${first.json.data.submissionId}`, teacher);
+    assert.equal(teacherDetail.json.data.evidence.revisions.length, 2);
+    await TeacherAssignment.updateOne({_id: assignment._id}, {$set: {isActive: false}});
+    await assert.rejects(inspectHomeworkAttachment(verifyAccessToken(teacher.token), teacher.token, first.json.data.submissionId, uploaded.evidenceId, fixture.runtime), {status: 404});
+    const row = await HomeworkSubmission.findOne(); assert.equal(row!.revisions.length, 2);
+  });
+});
+
+test('enrollment withdrawal racing attachment association cannot commit a stale authorized submission', async () => {
+  await withAttachmentRuntime(async fixture => {
+    const uploaded = await fixture.upload();
+    const membership = await StudentEnrollment.findOne({studentId: student._id, status: 'active'}).lean(); assert.ok(membership);
+    const collection = mongoose.connection.collection(StudentEnrollment.collection.name);
+    const original = collection.updateOne.bind(collection);
+    let revoked = false;
+    const interceptor = mock.method(collection, 'updateOne', async (filter: any, update: any, options: any) => {
+      if (options?.session && String(filter._id) === String(membership._id) && !revoked) {
+        revoked = true;
+        await original({_id: membership._id}, {$set: {status: 'withdrawn', effectiveTo: new Date()}});
+      }
+      return original(filter, update, options);
+    });
+    try {
+      const result = await hwSubmit({attachmentIds: [uploaded.evidenceId], expectedSubmissionRevision: 0});
+      assert.equal(revoked, true); assert.equal(result.status, 403); assert.equal(await HomeworkSubmission.countDocuments(), 0);
+      assert.equal((await StudentEnrollment.findById(membership._id))!.status, 'withdrawn');
+    } finally {interceptor.mock.restore();}
+  });
+});
+
+test('published resource filters keep empty pages cursor-continuable and reject revision drift', async () => {
+  const additional = await Homework.create({...homework.toObject(), _id: oid(), title: 'Second source', createOperationId: 'resource_second_operation_01'});
+  await AcademicWorkAudience.create({...homeworkAudience.toObject(), _id: oid(), workId: additional._id});
+  const first = await http('/student/catch-ups/published-resources?limit=1&q=unmatched-search-token', learner);
+  assert.equal(first.status, 200); assert.equal(first.json.data.items.length, 0); assert.equal(typeof first.json.data.nextCursor, 'string');
+  const second = await http(`/student/catch-ups/published-resources?limit=1&q=unmatched-search-token&cursor=${first.json.data.nextCursor}`, learner);
+  assert.equal(second.status, 200); assert.equal(second.json.data.items.length, 0); assert.equal(second.json.data.nextCursor, null);
+  assert.equal((await http('/student/catch-ups/published-resources?limit=51', learner)).status, 400);
+  await Homework.collection.updateOne({_id: homework._id}, {$inc: {publishedRevision: 1}});
+  const listing = await http('/student/catch-ups/published-resources', learner);
+  assert.equal(listing.json.data.items.some((item: any) => item.homeworkId === String(homework._id)), false);
+  assert.equal((await http(`/student/catch-ups/published-resources/${homework._id}/1/instructions/bookmark`, learner, {}, 'POST')).status, 404);
 });

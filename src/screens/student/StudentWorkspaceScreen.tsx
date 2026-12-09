@@ -168,11 +168,13 @@ function Workspace({ token }: { token: string }) {
         onSelect={value => setPane(value as Pane)}
       />
       <DashboardStateCard loading={loading} error={error} onRetry={retry} />
-      {!loading && !error && data ? <ReadContent data={data} onOpenQuiz={quiz => navigation.navigate('StudentQuizAttempt', {quiz})} /> : null}
+      <Button title="Catch-up activities" variant="secondary" onPress={() => navigation.navigate('StudentCatchUps')} />
+      <Button title="Learning resources" variant="secondary" onPress={() => navigation.navigate('StudentLearningResources')} />
+      {!loading && !error && data ? <ReadContent data={data} onOpenQuiz={quiz => navigation.navigate('StudentQuizAttempt', {quiz})} onOpenHomework={homework => navigation.navigate('StudentHomework', {homework})} /> : null}
     </DashboardShell>
   );
 }
-function ReadContent({ data, onOpenQuiz }: { data: Data; onOpenQuiz: (quiz: AssignedRead) => void }) {
+function ReadContent({ data, onOpenQuiz, onOpenHomework }: { data: Data; onOpenQuiz: (quiz: AssignedRead) => void; onOpenHomework: (homework: AssignedRead) => void }) {
   if (data.kind === 'Fees') {
     return <FeeCards data={data.fees} />;
   }
@@ -253,7 +255,7 @@ function ReadContent({ data, onOpenQuiz }: { data: Data; onOpenQuiz: (quiz: Assi
   if (data.kind === 'Homework' || data.kind === 'Quiz') {
     return (
       <>
-        {data.kind === 'Homework' ? <Text style={styles.note}>Read-only assigned work.</Text> : null}
+        {data.kind === 'Homework' ? <Text style={styles.note}>Assigned homework and your own submission status.</Text> : null}
         {data.items.length ? (
           data.items.map(item => (
             <SectionCard key={item.id} title={item.title}>
@@ -271,7 +273,7 @@ function ReadContent({ data, onOpenQuiz }: { data: Data; onOpenQuiz: (quiz: Assi
                   </Text>
                   <Button title="Open quiz" onPress={() => onOpenQuiz(item)} />
                 </>
-              ) : null}
+              ) : <Button title="Open homework" onPress={() => onOpenHomework(item)} />}
             </SectionCard>
           ))
         ) : (

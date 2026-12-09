@@ -129,4 +129,5 @@ schema.index({
   dueAt: 1,
 });
 schema.index({ recipientUserId: 1, status: 1, dueAt: 1 });
+schema.index({branchId: 1, studentId: 1, recipientUserId: 1, _id: -1}, {name: 'student_catch_up_cursor'});
 export const CatchUpItem = model('CatchUpItem', schema);

@@ -40,6 +40,10 @@ export interface AssignedRead {
   availableUntil: string | null;
   attemptLimit?: number | null;
   timeLimitMinutes?: number | null;
+  subjectId?: string;
+  topicIds?: string[];
+  lessonDeliveryId?: string | null;
+  progress?: {status:string;revision:number|null;submittedAt:string|null};
 }
 const read = async <T>(token: string, path: string): Promise<T> =>
   (

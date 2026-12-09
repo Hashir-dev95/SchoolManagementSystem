@@ -73,7 +73,14 @@ before(async () => {
 });
 beforeEach(async () => {
   ROLE_PERMISSIONS.principal = [...principalGrants]; ROLE_PERMISSIONS.super_admin = [...adminGrants];
-  for (const model of Object.values(mongoose.models)) await model.collection.deleteMany({});
+  // Only models this academic fixture owns. Do not mutate unrelated protected domains.
+  for (const name of ['Room','AttendanceSession','PeriodAttendanceRecord','AttendanceOperation','AttendanceCorrection','StudentLeave',
+    'ApprovalRequest','Student','StudentEnrollment','EnrollmentOperation','LessonPlan','Homework','HomeworkSubmission',
+    'AcademicWorkAudience','Syllabus','TimetablePeriod','TimetableVersion','TimetableIssue','SubstituteAssignment','ClassSubject',
+    'Branch','User','SchoolClass','Section','Subject','TeacherAssignment','AcademicPeriod','Session']) {
+    const model = mongoose.models[name];
+    if (model) await model.collection.deleteMany({});
+  }
   branch = String((await Branch.create({name: 'Main', code: 'MAIN', address: 'Fixture', city: 'Fixture'}))._id);
   await Branch.create({name: 'Other', code: 'OTHER', address: 'Fixture', city: 'Fixture'});
   const a = await actor('super_admin'); admin = a.token;
@@ -122,7 +129,7 @@ async function prepared() {
   const homework = await http('/teacher/academic-work/homework', teacher, workBody());
   assert.equal(homework.status, 200, JSON.stringify(homework.json));
   const pupil = await actor('student', branch);
-  const student = await Student.create({userId: pupil.id, branchId: branch, classId, sectionId, admissionNumber: 'FOUNDATION-001'});
+  const student = await new Student({userId: pupil.id, branchId: branch, classId, sectionId, admissionNumber: 'FOUNDATION-001'}).save();
   const enrolled = await http('/students/' + student._id + '/enrollments', principal, {academicPeriodId: periodId, classId, sectionId, operationId: 'foundation-enroll-operation-001', reason: 'Confirmed current placement'});
   assert.equal(enrolled.status, 200);
   const schedule = scheduleInput(); schedule.periods.push({...schedule.periods[0], startTime: '09:00', endTime: '10:00'});
@@ -189,7 +196,7 @@ test('published audience and own submissions survive Period closure without admi
   assert.equal(published.status, 200, JSON.stringify(published.json));
   assert.equal((await http('/academic-setup/periods/' + periodId + '/close?branchId=' + branch, admin, {revision: 1})).status, 200);
   assert.equal((await http('/student/academic-work/homework/' + ctx.homework.homeworkId, ctx.pupil.token)).status, 200);
-  const other = await actor('student', branch); await Student.create({userId: other.id, branchId: branch, classId, sectionId, admissionNumber: 'OTHER-001'});
+  const other = await actor('student', branch); await new Student({userId: other.id, branchId: branch, classId, sectionId, admissionNumber: 'OTHER-001'}).save();
   assert.equal((await http('/student/academic-work/homework/' + ctx.homework.homeworkId, other.token)).status, 404);
   assert.equal((await http('/student/evidence/homework/' + ctx.homework.homeworkId + '/submit', ctx.pupil.token, {clientOperationId: 'foundation-student-submit-operation', content: 'Owned historical evidence'})).status, 200);
   assert.equal((await http('/student/evidence/homework/' + ctx.homework.homeworkId, ctx.pupil.token)).status, 200);

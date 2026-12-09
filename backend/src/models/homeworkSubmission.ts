@@ -9,14 +9,18 @@ const ref = (name: string) => ({
 const submittedRevision = new Schema(
   {
     revision: { type: Number, required: true },
-    content: { type: String, required: true, maxlength: 12000 },
+    content: { type: String, default: '', maxlength: 12000 },
     submittedAt: { type: Date, required: true },
     timing: { type: String, enum: ['on_time', 'late'], required: true },
     operationId: { type: String, required: true },
     fingerprint: { type: String, required: true },
+    attachments: {type: [new Schema({evidenceId: {type: String, required: true}, evidenceRevision: {type: Number, required: true}, contentType: {type: String, required: true}, byteLength: {type: Number, required: true}, digest: {type: String, required: true, select: false}}, {_id: false})], default: []},
   },
   { _id: false },
 );
+submittedRevision.pre('validate', function () {
+  if (!this.content?.trim() && !this.attachments.length) throw new Error('Submission needs text or an attachment');
+});
 
 const schema = new Schema(
   {
