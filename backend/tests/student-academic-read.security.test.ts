@@ -25,6 +25,7 @@ async function assigned(type: 'homework' | 'quiz' = 'homework') {
     dueAt: state.today,
     availableFrom: state.today,
     availableUntil: state.today,
+    ...(type === 'quiz' ? {attemptLimit: 2, timeLimitMinutes: 25} : {}),
     questions: [
       {
         questionId: 'q1',
@@ -88,6 +89,8 @@ test('own current published quiz metadata does not expose answers or write capab
   const r = await http('/quizzes');
   assert.equal(r.status, 200);
   assert.equal(r.json.data.items.length, 1);
+  assert.equal(r.json.data.items[0].attemptLimit, 2);
+  assert.equal(r.json.data.items[0].timeLimitMinutes, 25);
   assert.equal(JSON.stringify(r.json).includes('correctBoolean'), false);
 });
 test('foreign Student audience, scope and revision corruption are excluded', async () => {

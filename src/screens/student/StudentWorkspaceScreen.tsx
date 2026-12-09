@@ -168,11 +168,11 @@ function Workspace({ token }: { token: string }) {
         onSelect={value => setPane(value as Pane)}
       />
       <DashboardStateCard loading={loading} error={error} onRetry={retry} />
-      {!loading && !error && data ? <ReadContent data={data} /> : null}
+      {!loading && !error && data ? <ReadContent data={data} onOpenQuiz={quiz => navigation.navigate('StudentQuizAttempt', {quiz})} /> : null}
     </DashboardShell>
   );
 }
-function ReadContent({ data }: { data: Data }) {
+function ReadContent({ data, onOpenQuiz }: { data: Data; onOpenQuiz: (quiz: AssignedRead) => void }) {
   if (data.kind === 'Fees') {
     return <FeeCards data={data.fees} />;
   }
@@ -249,14 +249,11 @@ function ReadContent({ data }: { data: Data }) {
       <Text style={styles.text}>No published results.</Text>
     );
   }
-  // Only Homework/Quiz variants remain; no submission or attempt controls.
+  // Student quiz attempts reuse the published quiz and canonical QuizAttempt API.
   if (data.kind === 'Homework' || data.kind === 'Quiz') {
     return (
       <>
-        <Text style={styles.note}>
-          Read-only assigned work. Submission and quiz attempt flows are not
-          integrated in this phase.
-        </Text>
+        {data.kind === 'Homework' ? <Text style={styles.note}>Read-only assigned work.</Text> : null}
         {data.items.length ? (
           data.items.map(item => (
             <SectionCard key={item.id} title={item.title}>
@@ -266,6 +263,15 @@ function ReadContent({ data }: { data: Data }) {
                   ? `Due ${item.dueAt}`
                   : `${item.availableFrom} – ${item.availableUntil}`}
               </Text>
+              {data.kind === 'Quiz' ? (
+                <>
+                  <Text style={styles.text}>
+                    {item.timeLimitMinutes ? `${item.timeLimitMinutes} minute limit` : 'No timer'}
+                    {item.attemptLimit ? ` · up to ${item.attemptLimit} attempts` : ''}
+                  </Text>
+                  <Button title="Open quiz" onPress={() => onOpenQuiz(item)} />
+                </>
+              ) : null}
             </SectionCard>
           ))
         ) : (

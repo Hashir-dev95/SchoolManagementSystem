@@ -8,12 +8,15 @@ import LiveLessonRoomScreen from '../screens/liveLessons/LiveLessonRoomScreen';
 import StudentWorkspaceScreen from '../screens/student/StudentWorkspaceScreen';
 import NotificationInboxScreen from '../screens/notifications/NotificationInboxScreen';
 import ChatWorkspaceScreen from '../screens/chat/ChatWorkspaceScreen';
+import StudentQuizAttemptScreen from '../screens/student/StudentQuizAttemptScreen';
+import type {AssignedRead} from '../services/student/workspaceService';
 export type StudentStackParamList = {
   StudentWorkspace: undefined;
   StudentNotifications: undefined;
   StudentChat: { conversationId?: string } | undefined;
   StudentLiveLessons: undefined;
   StudentLiveRoom: { sessionId: string };
+  StudentQuizAttempt: { quiz: AssignedRead };
 };
 const Stack = createNativeStackNavigator<StudentStackParamList>();
 function StudentLiveRoom({
@@ -53,6 +56,11 @@ export default function StudentNavigator() {
         component={StudentLiveRoom}
         getId={({ params }) => params.sessionId}
         options={{ title: 'Live lesson' }}
+      />
+      <Stack.Screen
+        name="StudentQuizAttempt"
+        component={StudentQuizAttemptScreen}
+        options={{ title: 'Quiz attempt' }}
       />
     </Stack.Navigator>
   );

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {after, before, beforeEach, test} from 'node:test';
 import type {Server} from 'node:http';
 import mongoose from 'mongoose';
@@ -9,6 +10,8 @@ import Branch from '../src/models/branch';
 import Session from '../src/models/session';
 import SchoolClass from '../src/models/schoolClass';
 import Section from '../src/models/section';
+import {AcademicPeriod} from '../src/models/academicPeriod';
+import {StudentEnrollment} from '../src/models/studentEnrollment';
 import Subject from '../src/models/subject';
 import Student from '../src/models/student';
 import TeacherAssignment from '../src/models/teacherAssignment';
@@ -29,7 +32,7 @@ import {ensureAcademicEvidenceIndexes} from '../src/services/academic-evidence.s
 
 let db: MongoMemoryReplSet, server: Server, base: string;
 let branch: any, foreign: any, teacher: any, other: any, foreignTeacher: any, learner: any, outsider: any;
-let schoolClass: any, section: any, subject: any, assignment: any, student: any;
+let schoolClass: any, section: any, subject: any, assignment: any, student: any, academicPeriod: any;
 let syllabus: any, plan: any, homework: any, quiz: any, homeworkAudience: any;
 const oldSecret = process.env.JWT_SECRET, oldZone = process.env.SCHOOL_TIMEZONE;
 const oid = () => new mongoose.Types.ObjectId();
@@ -53,6 +56,11 @@ const answers = () => [
 const submitAttempt = (attempt: any, extra = {}, person = learner) =>
   http(`/student/evidence/quiz/${quiz._id}/attempts/${(attempt.json?.data ?? attempt).attemptId}/submit`, person,
     {answers: answers(), revision: (attempt.json?.data ?? attempt).revision, clientOperationId: 'quiz_submit_operation_001', ...extra});
+const saveAttemptAnswers = (attempt: any, draftAnswers: unknown[], extra = {}, person = learner) => {
+  const data = attempt.json?.data ?? attempt;
+  return http(`/student/evidence/quiz/${quiz._id}/attempts/${data.attemptId}/answers`, person,
+    {answers: draftAnswers, revision: data.revision, clientOperationId: 'quiz_save_operation_001', ...extra});
+};
 const review = (target: string, evidenceId: string, body: any, person = teacher) =>
   http(`/teacher/reviews/${target}/${evidenceId}`, person, body);
 
@@ -65,7 +73,7 @@ before(async () => {
   base = `http://127.0.0.1:${(server.address() as {port: number}).port}/api`;
 });
 beforeEach(async () => {
-  for (const model of [TeacherReview, AcademicRubric, QuizAttempt, HomeworkSubmission, AcademicWorkAudience, Homework, Quiz,
+  for (const model of [TeacherReview, AcademicRubric, QuizAttempt, HomeworkSubmission, AcademicWorkAudience, Homework, Quiz, StudentEnrollment, AcademicPeriod,
     SubstituteAssignment, TimetablePeriod, TimetableVersion, LessonPlan, Syllabus, TeacherAssignment, Student, Subject, Section, SchoolClass, Session, User, Branch])
     await model.collection.deleteMany({});
   branch = (await Branch.create({name: 'Branch A', code: 'AA', address: 'private', city: 'Lahore'}))._id;
@@ -73,14 +81,18 @@ beforeEach(async () => {
   teacher = await actor('teacher', branch, 'Ayesha Teacher'); other = await actor('teacher', branch, 'Other Teacher');
   foreignTeacher = await actor('teacher', foreign, 'Foreign Teacher');
   learner = await actor('student', branch, 'Learner One'); outsider = await actor('student', branch, 'Learner Two');
-  schoolClass = await SchoolClass.create({branchId: branch, name: 'Grade 8', code: '8', academicYear: '2026–27'});
+  academicPeriod = await AcademicPeriod.create({branchId: branch, name: 'Current term', code: `T-${oid().toString().slice(-8)}`, startDate: '2026-01-01', endDate: '2027-12-31', status: 'active', createdBy: teacher.id, updatedBy: teacher.id});
+  schoolClass = await SchoolClass.create({branchId: branch, academicPeriodId: academicPeriod._id, name: 'Grade 8', code: '8', academicYear: '2026–27'});
   section = await Section.create({branchId: branch, classId: schoolClass._id, name: 'A', code: 'A'});
   subject = await Subject.create({branchId: branch, name: 'Mathematics'});
   assignment = await TeacherAssignment.create({teacherId: teacher.id, branchId: branch, classId: schoolClass._id,
     sectionId: section._id, subjectId: subject._id, validFrom: new Date(Date.now() - 86400000),
     validUntil: new Date(Date.now() + 86400000 * 30), createdBy: teacher.id, updatedBy: teacher.id});
   student = await Student.create({userId: learner.id, branchId: branch, classId: schoolClass._id, sectionId: section._id, admissionNumber: 'A-1'});
-  await Student.create({userId: outsider.id, branchId: branch, classId: schoolClass._id, sectionId: section._id, admissionNumber: 'A-2'});
+  const otherStudent = await Student.create({userId: outsider.id, branchId: branch, classId: schoolClass._id, sectionId: section._id, admissionNumber: 'A-2'});
+  for (const enrolledStudent of [student, otherStudent]) await StudentEnrollment.create({studentId: enrolledStudent._id, branchId: branch,
+    academicPeriodId: academicPeriod._id, classId: schoolClass._id, sectionId: section._id, status: 'active',
+    effectiveFrom: new Date(Date.now() - 86400000), reason: 'Synthetic test enrollment', createdBy: teacher.id, updatedBy: teacher.id});
   const topicId = oid(), unitId = oid();
   syllabus = await Syllabus.create({branchId: branch, classId: schoolClass._id, subjectId: subject._id, academicYear: '2026–27',
     title: 'Mathematics', version: 1, revision: 1, status: 'published', units: [{_id: unitId, title: 'Numbers', order: 1,
@@ -93,7 +105,7 @@ beforeEach(async () => {
     createOperationId: 'lesson_create_operation_001', createFingerprint: 'fingerprint', createdBy: teacher.id, updatedBy: teacher.id});
   const common = {branchId: branch, teacherId: teacher.id, assignmentId: assignment._id, classId: schoolClass._id,
     sectionId: section._id, subjectId: subject._id, academicYear: '2026–27', syllabusId: syllabus._id, syllabusVersion: 1,
-    lessonPlanId: plan._id, lessonPlanRevision: 1, topicIds: [topicId], status: 'published', revision: 1, publishedRevision: 1,
+    lessonPlanId: plan._id, lessonPlanRevision: 1, topicIds: [topicId], status: 'published' as const, revision: 1, publishedRevision: 1,
     publishedAt: new Date(), recipientCount: 1, createFingerprint: 'fingerprint', publishOperationId: 'publish_operation_001',
     publishFingerprint: 'publish_fingerprint'};
   homework = await Homework.create({...common, title: 'Practice', instructions: 'Complete it', dueAt: addScheduleDays(schoolToday(), 2),
@@ -174,7 +186,154 @@ test('Quiz timer and school-local release window are server authoritative', asyn
   assert.equal((await start()).status, 409);
   await Quiz.updateOne({_id: quiz._id}, {$set: {availableFrom: schoolToday()}});
   const active = await start(); await QuizAttempt.collection.updateOne({_id: new mongoose.Types.ObjectId(active.json.data.attemptId)}, {$set: {expiresAt: new Date(Date.now() - 1000)}});
+  const saveAfterExpiry = await saveAttemptAnswers(active, [{questionId: 'mcq', optionIds: ['a']}]);
+  assert.equal(saveAfterExpiry.status, 409);
   const expired = await submitAttempt(active); assert.equal(expired.status, 409, JSON.stringify(expired.json));
+});
+
+test('Quiz answer drafts save by revision, restore after reconnect, and replay safely', async () => {
+  const active = await start();
+  const draft = [{questionId: 'mcq', optionIds: ['b']}, {questionId: 'tf', booleanAnswer: false},
+    {questionId: 'short', textAnswer: 'Draft response'}];
+  const saved = await saveAttemptAnswers(active, draft);
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  assert.equal(saved.json.data.revision, active.json.data.revision + 1);
+  const serialized = JSON.stringify(saved.json.data);
+  for (const secret of ['correctOptionIds', 'correctBoolean', 'expectedAnswer', 'objectiveScore', 'Teacher only'])
+    assert.equal(serialized.includes(secret), false);
+  const restored = await http(`/student/evidence/quiz/${quiz._id}/attempts/current`, learner);
+  assert.equal(restored.status, 200);
+  assert.deepEqual(restored.json.data.answers, [
+    {questionId: 'mcq', optionIds: ['b'], textAnswer: ''},
+    {questionId: 'tf', optionIds: [], booleanAnswer: false, textAnswer: ''},
+    {questionId: 'short', optionIds: [], textAnswer: 'Draft response'},
+  ]);
+  const replay = await saveAttemptAnswers(active, draft);
+  assert.equal(replay.status, 200, JSON.stringify(replay.json));
+  assert.equal(replay.json.data.revision, saved.json.data.revision);
+  assert.equal((await QuizAttempt.findById(active.json.data.attemptId))!.answerSaveOperations.length, 1);
+  const changedReplay = await saveAttemptAnswers(active, [{questionId: 'mcq', optionIds: ['a']}]);
+  assert.equal(changedReplay.status, 409);
+  const changedRevisionReplay = await saveAttemptAnswers(saved, draft);
+  assert.equal(changedRevisionReplay.status, 409);
+  const stale = await saveAttemptAnswers(active, draft, {clientOperationId: 'quiz_save_stale_operation_01'});
+  assert.equal(stale.status, 409);
+  const invalidQuestion = await saveAttemptAnswers(saved, [{questionId: 'guessed', optionIds: ['a']}],
+    {clientOperationId: 'quiz_save_invalid_question_01'});
+  assert.equal(invalidQuestion.status, 400);
+  const unexpectedAnswerKey = await saveAttemptAnswers(saved, [{questionId: 'mcq', optionIds: ['a'], correctOptionIds: ['a']}],
+    {clientOperationId: 'quiz_save_unexpected_field_01'});
+  assert.equal(unexpectedAnswerKey.status, 400);
+  const unchanged = await QuizAttempt.findById(active.json.data.attemptId).lean();
+  assert.equal(unchanged!.revision, saved.json.data.revision);
+  assert.deepEqual(unchanged!.answers.map(value => value.toObject ? value.toObject() : value), [
+    {questionId: 'mcq', optionIds: ['b']}, {questionId: 'tf', optionIds: [], booleanAnswer: false},
+    {questionId: 'short', optionIds: [], textAnswer: 'Draft response'},
+  ]);
+});
+
+test('Quiz answer-save legacy receipts replay only for their original expected revision', async () => {
+  const active = await start();
+  const draft = [{questionId: 'mcq', optionIds: ['b']}, {questionId: 'tf', booleanAnswer: false},
+    {questionId: 'short', textAnswer: 'Legacy receipt'}];
+  const saved = await saveAttemptAnswers(active, draft);
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  const legacyFingerprint = createHash('sha256').update(JSON.stringify({attemptId: saved.json.data.attemptId,
+    publishedRevision: quiz.publishedRevision, answers: [
+      {questionId: 'mcq', optionIds: ['b']}, {questionId: 'tf', optionIds: [], booleanAnswer: false},
+      {questionId: 'short', optionIds: [], textAnswer: 'Legacy receipt'},
+    ]})).digest('hex');
+  await QuizAttempt.collection.updateOne({_id: new mongoose.Types.ObjectId(saved.json.data.attemptId)},
+    {$set: {'answerSaveOperations.0.fingerprint': legacyFingerprint}});
+  const originalRevisionReplay = await saveAttemptAnswers(active, draft);
+  assert.equal(originalRevisionReplay.status, 200, JSON.stringify(originalRevisionReplay.json));
+  assert.equal(originalRevisionReplay.json.data.revision, saved.json.data.revision);
+  const changedRevisionReplay = await saveAttemptAnswers(saved, draft);
+  assert.equal(changedRevisionReplay.status, 409);
+  const persisted = await QuizAttempt.findById(saved.json.data.attemptId).lean();
+  assert.equal(persisted!.revision, saved.json.data.revision);
+  assert.equal(persisted!.answerSaveOperations.length, 1);
+});
+
+test('Quiz concurrent answer saves use revision compare-and-set without lost updates', async () => {
+  const active = await start();
+  const [first, second] = await Promise.all([
+    saveAttemptAnswers(active, [{questionId: 'mcq', optionIds: ['a']}], {clientOperationId: 'quiz_save_race_first_01'}),
+    saveAttemptAnswers(active, [{questionId: 'mcq', optionIds: ['b']}], {clientOperationId: 'quiz_save_race_second_01'}),
+  ]);
+  assert.deepEqual([first.status, second.status].sort(), [200, 409], JSON.stringify([first.json, second.json]));
+  const persisted = await QuizAttempt.findById(active.json.data.attemptId).lean();
+  assert.equal(persisted!.revision, 2);
+  assert.equal(persisted!.answerSaveOperations.length, 1);
+  assert.ok(['a', 'b'].includes(persisted!.answers[0].optionIds[0]));
+});
+
+test('Quiz identical concurrent answer-save retries converge on one revision receipt', async () => {
+  const active = await start();
+  const body = [{questionId: 'mcq', optionIds: ['a']}];
+  const [first, replay] = await Promise.all([
+    saveAttemptAnswers(active, body, {clientOperationId: 'quiz_save_same_operation_01'}),
+    saveAttemptAnswers(active, body, {clientOperationId: 'quiz_save_same_operation_01'}),
+  ]);
+  assert.deepEqual([first.status, replay.status].sort(), [200, 200], JSON.stringify([first.json, replay.json]));
+  assert.equal(first.json.data.attemptId, replay.json.data.attemptId);
+  const row = await QuizAttempt.findById(active.json.data.attemptId).lean();
+  assert.equal(row!.revision, 2); assert.equal(row!.answerSaveOperations.length, 1);
+  assert.deepEqual(row!.answers[0].optionIds, ['a']);
+});
+
+test('Quiz answer saves cannot cross Student authority or race terminal submission', async () => {
+  const active = await start();
+  const foreignAttempt = await saveAttemptAnswers(active, [{questionId: 'mcq', optionIds: ['a']}],
+    {clientOperationId: 'quiz_save_foreign_student_01'}, outsider);
+  assert.equal(foreignAttempt.status, 404);
+  const unlinkedStudent = await actor('student');
+  const revokedAttempt = await saveAttemptAnswers(active, [{questionId: 'mcq', optionIds: ['a']}],
+    {clientOperationId: 'quiz_save_unlinked_student_01'}, unlinkedStudent);
+  assert.equal(revokedAttempt.status, 404);
+  const parent = await actor('parent');
+  assert.equal((await saveAttemptAnswers(active, [{questionId: 'mcq', optionIds: ['a']}],
+    {clientOperationId: 'quiz_save_wrong_role_01'}, parent)).status, 403);
+  await Session.updateMany({userId: learner.id}, {$set: {isRevoked: true}});
+  assert.equal((await saveAttemptAnswers(active, [{questionId: 'mcq', optionIds: ['a']}],
+    {clientOperationId: 'quiz_save_invalid_session_01'})).status, 401);
+});
+
+test('Quiz mutations require a current enrollment and stop after enrollment closure', async () => {
+  const active = await start();
+  await StudentEnrollment.updateOne({_id: (await StudentEnrollment.findOne({studentId: student._id}))!._id},
+    {$set: {status: 'withdrawn', effectiveTo: new Date()}, $inc: {revision: 1}});
+  const deniedSave = await saveAttemptAnswers(active, [{questionId: 'mcq', optionIds: ['a']}],
+    {clientOperationId: 'quiz_save_after_transfer_01'});
+  assert.equal(deniedSave.status, 403);
+  assert.equal((await http(`/student/evidence/quiz/${quiz._id}/attempts/current`, learner)).status, 403);
+  const persisted = await QuizAttempt.findById(active.json.data.attemptId).lean();
+  assert.equal(persisted!.revision, 1); assert.equal(persisted!.answers.length, 0);
+});
+
+test('Quiz concurrent save and submit cannot modify a terminal attempt', async () => {
+  const active = await start();
+  const [saved, submitted] = await Promise.all([
+    saveAttemptAnswers(active, [{questionId: 'mcq', optionIds: ['b']}], {clientOperationId: 'quiz_save_submit_race_01'}),
+    submitAttempt(active, {clientOperationId: 'quiz_submit_race_operation_01'}),
+  ]);
+  assert.deepEqual([saved.status, submitted.status].sort(), [200, 409], JSON.stringify([saved.json, submitted.json]));
+  let persisted = await QuizAttempt.findById(active.json.data.attemptId);
+  assert.ok(persisted);
+  if (persisted!.status === 'active') {
+    const final = await submitAttempt({...active, json: {data: {...active.json.data, revision: persisted!.revision}}},
+      {clientOperationId: 'quiz_submit_after_saved_race_01'});
+    assert.equal(final.status, 200, JSON.stringify(final.json));
+    persisted = await QuizAttempt.findById(active.json.data.attemptId);
+  }
+  assert.equal(persisted!.status, 'submitted');
+  const persistedBefore = persisted!.toObject();
+  const denied = await saveAttemptAnswers({...active, json: {data: {...active.json.data, revision: persisted!.revision}}},
+    [{questionId: 'mcq', optionIds: ['b']}], {clientOperationId: 'quiz_save_after_submit_01'});
+  assert.equal(denied.status, 409);
+  const afterSave = await QuizAttempt.findById(active.json.data.attemptId).lean();
+  assert.equal(afterSave!.revision, persistedBefore.revision);
+  assert.deepEqual(afterSave!.answers, persistedBefore.answers.map(value => value.toObject ? value.toObject() : value));
 });
 
 test('Quiz submit is retry-safe, rule-scores objective items, and never exposes answer keys', async () => {
