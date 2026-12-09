@@ -62,13 +62,11 @@ export async function readStudentAssignedWork(
       status: 'published' as const,
       publishedRevision: item.publishedRevision,
     };
-    const row =
-      type === 'homework'
-        ? await Homework.exists(filter).read('primary')
-        : await Quiz.exists(filter).read('primary');
-    if (!row) {
-      continue;
-    }
+    const quizDetails = type === 'quiz'
+      ? await Quiz.findOne(filter).select('attemptLimit timeLimitMinutes').read('primary').lean()
+      : null;
+    const row = type === 'homework' ? await Homework.exists(filter).read('primary') : quizDetails;
+    if (!row) continue;
     items.push({
       id: workId,
       type: item.type,
@@ -78,6 +76,8 @@ export async function readStudentAssignedWork(
       dueAt: item.type === 'homework' ? item.dueAt : null,
       availableFrom: item.type === 'quiz' ? item.availableFrom : null,
       availableUntil: item.type === 'quiz' ? item.availableUntil : null,
+      attemptLimit: quizDetails?.attemptLimit ?? null,
+      timeLimitMinutes: quizDetails?.timeLimitMinutes ?? null,
     });
   }
   return { items, readOnly: true as const };

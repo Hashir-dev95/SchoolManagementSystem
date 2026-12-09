@@ -14,10 +14,12 @@ import {HomeworkSubmission} from '../models/homeworkSubmission';
 import {QuizAttempt} from '../models/quizAttempt';
 import {AcademicRubric} from '../models/academicRubric';
 import {TeacherReview} from '../models/teacherReview';
+import {StudentEnrollment} from '../models/studentEnrollment';
+import {resolveStudentReadScope} from './student-self-scope.service';
 import {LessonPlan} from '../models/lessonPlan';
 import {PERMISSIONS} from '../constants/permissions';
 import {ROLE_PERMISSIONS} from '../constants/rolePermissions';
-import {getTeacherScope} from './teacher-scope.service';
+import {currentAcademicActor, getTeacherScope} from './teacher-scope.service';
 import {getTeacherPeriod, mutateOccurrence} from './teacher-timetable.service';
 import {withTeacherCommunication, type Identity} from './teacher-communication-access.service';
 import {schoolToday} from './school-date.service';
@@ -54,9 +56,11 @@ const fence = async (session: ClientSession, collection: string, id: unknown) =>
 
 const studentContext = async (identity: JwtPayload | undefined, type: WorkType, requestedId: unknown, session?: ClientSession) => {
   if (!identity || identity.role !== 'student') throw new RequestContractError(403, 'Student evidence is not permitted');
-  const actor: any = await User.findOne({_id: identity.userId, role: 'student', isActive: true}).read('primary').session(session ?? null);
-  if (!actor?.branchId || !(await Branch.exists({_id: actor.branchId, isActive: true}).session(session ?? null))) throw unavailable();
-  const student: any = await Student.findOne({userId: actor._id, branchId: actor.branchId, isActive: true}).read('primary').session(session ?? null);
+  const actor: any = await currentAcademicActor(identity, session);
+  if (actor.role !== 'student' || !actor.branchId) throw unavailable();
+  if (!await Branch.exists({_id: actor.branchId, isActive: true}).session(session ?? null).read('primary')) throw unavailable();
+  const student: any = await Student.findOne({userId: actor._id, branchId: actor.branchId, isActive: true})
+    .read('primary').session(session ?? null);
   if (!student) throw unavailable();
   const workId = objectIdField(requestedId, `${type} ID`);
   const entitlement: any = await AcademicWorkAudience.findOne({
@@ -76,6 +80,9 @@ const studentMutation = async <T>(
   write: (session: ClientSession, context: Awaited<ReturnType<typeof studentContext>>) => Promise<T>,
 ) => {
   const initial = await studentContext(identity, type, id);
+  const initialEnrollment = type === 'quiz'
+    ? await resolveStudentReadScope(String(initial.actor._id), String(initial.actor.branchId))
+    : null;
   const session = await mongoose.startSession();
   try {
     return (await session.withTransaction(async () => {
@@ -86,9 +93,12 @@ const studentMutation = async <T>(
       await fence(session, User.collection.name, initial.actor._id);
       await fence(session, Branch.collection.name, initial.actor.branchId);
       await fence(session, Student.collection.name, initial.student._id);
+      if (initialEnrollment) await fence(session, StudentEnrollment.collection.name, initialEnrollment.enrollment._id);
       await fence(session, AcademicWorkAudience.collection.name, initial.entitlement._id);
       await fence(session, modelFor(type).collection.name, initial.work._id);
-      return write(session, await studentContext(identity, type, id, session));
+      const current = await studentContext(identity, type, id, session);
+      if (type === 'quiz') await resolveStudentReadScope(String(current.actor._id), String(current.actor.branchId), session);
+      return write(session, current);
     }, {readConcern: {level: 'snapshot'}, writeConcern: {w: 'majority'}}))!;
   } finally { await session.endSession(); }
 };
@@ -250,6 +260,78 @@ const answersFrom = (value: unknown, quiz: InstanceType<typeof Quiz>) => {
   });
 };
 
+const draftAnswersFrom = (value: unknown, questions: InstanceType<typeof QuizAttempt>['questions']) => {
+  if (!Array.isArray(value) || value.length > questions.length) throw new RequestContractError(400, 'Invalid quiz answers');
+  const seen = new Set<string>();
+  return value.map(raw => {
+    const input = objectBody(raw, ['questionId', 'optionIds', 'booleanAnswer', 'textAnswer']);
+    const questionId = textField(input.questionId, 'question ID', 40, 1);
+    if (seen.has(questionId)) throw new RequestContractError(400, 'Duplicate question answer');
+    seen.add(questionId);
+    const question = questions.find(item => item.questionId === questionId);
+    if (!question) throw new RequestContractError(400, 'Unknown quiz question');
+    if (question.type === 'multiple_choice') {
+      if (!Array.isArray(input.optionIds)) throw new RequestContractError(400, 'Invalid quiz option');
+      const optionIds = input.optionIds.map(rawOptionId => textField(rawOptionId, 'option ID', 40, 1)).sort();
+      if (new Set(optionIds).size !== optionIds.length || optionIds.some(id => !question.options?.some(option => option.optionId === id)))
+        throw new RequestContractError(400, 'Invalid quiz option');
+      if (input.booleanAnswer !== undefined || input.textAnswer !== undefined) throw new RequestContractError(400, 'Unsupported answer fields');
+      return {questionId, optionIds};
+    }
+    if (question.type === 'true_false') {
+      if ((input.booleanAnswer !== undefined && typeof input.booleanAnswer !== 'boolean') || input.optionIds !== undefined || input.textAnswer !== undefined)
+        throw new RequestContractError(400, 'True/false answer must be boolean');
+      return {questionId, optionIds: [], ...(input.booleanAnswer === undefined ? {} : {booleanAnswer: input.booleanAnswer})};
+    }
+    if (question.type === 'short_answer') {
+      if (input.textAnswer !== undefined && typeof input.textAnswer !== 'string' || input.optionIds !== undefined || input.booleanAnswer !== undefined)
+        throw new RequestContractError(400, 'Short answer must be text');
+      const textAnswer = input.textAnswer === undefined ? '' : textField(input.textAnswer, 'short answer', 8000, 0);
+      return {questionId, optionIds: [], textAnswer};
+    }
+    throw new RequestContractError(400, 'Unsupported quiz question type');
+  });
+};
+
+export const saveQuizAttemptAnswers = async (
+  identity: JwtPayload | undefined, token: string, quizId: unknown, attemptId: unknown, body: unknown,
+) => {
+  const input = objectBody(body, ['answers', 'revision', 'clientOperationId']);
+  const expected = revision(input.revision), op = operationId(input.clientOperationId);
+  return studentMutation(identity, token, 'quiz', quizId, async (session, context) => {
+    const quiz = context.work as InstanceType<typeof Quiz>;
+    const id = objectIdField(attemptId, 'attempt ID');
+    const attempt = await QuizAttempt.findOne({_id: id, quizId: quiz._id, publishedRevision: quiz.publishedRevision,
+      audienceEntitlementId: context.entitlement._id}).session(session);
+    if (!attempt) throw unavailable();
+    const answers = draftAnswersFrom(input.answers, attempt.questions);
+    const payloadHash = hash({attemptId: String(id), publishedRevision: quiz.publishedRevision, revision: expected, answers});
+    const legacyPayloadHash = hash({attemptId: String(id), publishedRevision: quiz.publishedRevision, answers});
+    const previous = attempt.answerSaveOperations.find(value => value.id === op);
+    if (previous) {
+      const sameCurrentOperation = previous.fingerprint === payloadHash;
+      const compatibleLegacyReplay = previous.fingerprint === legacyPayloadHash && expected === previous.revision - 1;
+      if (!sameCurrentOperation && !compatibleLegacyReplay) throw conflict('Operation ID was used for a different save request');
+      return attemptStudentDTO(attempt);
+    }
+    const now = new Date(), today = schoolToday();
+    if (attempt.status !== 'active' || attempt.revision !== expected) throw conflict('Attempt changed or is no longer editable');
+    if (today < quiz.availableFrom || today > quiz.availableUntil || attempt.expiresAt && now > attempt.expiresAt)
+      throw conflict('Quiz attempt is no longer available for saving');
+    if (attempt.answerSaveOperations.length >= 100) throw conflict('Attempt save history is full; submit or contact your school');
+    const nextRevision = expected + 1;
+    const updated = await QuizAttempt.findOneAndUpdate(
+      {_id: id, quizId: quiz._id, publishedRevision: quiz.publishedRevision,
+        audienceEntitlementId: context.entitlement._id, status: 'active', revision: expected,
+        'answerSaveOperations.id': {$ne: op}},
+      {$set: {answers}, $inc: {revision: 1}, $push: {answerSaveOperations: {id: op, fingerprint: payloadHash, revision: nextRevision}}},
+      {returnDocument: 'after', runValidators: true, session},
+    );
+    if (!updated) throw conflict('Attempt changed while saving answers');
+    return attemptStudentDTO(updated);
+  });
+};
+
 export const submitQuizAttempt = async (
   identity: JwtPayload | undefined, token: string, quizId: unknown, attemptId: unknown, body: unknown,
 ) => {
@@ -289,6 +371,7 @@ export const submitQuizAttempt = async (
 
 export const getStudentQuizAttempt = async (identity: JwtPayload | undefined, quizId: unknown, attemptId?: unknown) => {
   const context = await studentContext(identity, 'quiz', quizId);
+  await resolveStudentReadScope(String(context.actor._id), String(context.actor.branchId));
   const filter: Record<string, unknown> = {quizId: context.work._id, publishedRevision: context.work.publishedRevision, audienceEntitlementId: context.entitlement._id};
   if (attemptId !== undefined) filter._id = objectIdField(attemptId, 'attempt ID');
   const row = await QuizAttempt.findOne(filter).sort({attemptNumber: -1}).read('primary');

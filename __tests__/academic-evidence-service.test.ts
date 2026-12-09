@@ -15,9 +15,14 @@ test('Student Homework evidence uses an entitlement-scoped submit contract', asy
 test('Student Quiz start, reconnect and submit use server attempt identifiers and revisions', async () => {
   await academicEvidenceService.startQuiz('token', 'quiz', 'start-operation');
   await academicEvidenceService.currentQuiz('token', 'quiz');
-  await academicEvidenceService.submitQuiz('token', 'quiz', 'attempt', 2, [{questionId: 'q', booleanAnswer: true}], 'submit-operation');
+  const draft = [{questionId: 'q', optionIds: ['a']}];
+  await academicEvidenceService.saveQuizAnswers('token', 'quiz', 'attempt', 2, draft, 'save-operation');
+  await academicEvidenceService.submitQuiz('token', 'quiz', 'attempt', 2, [{questionId: 'q', optionIds: [], booleanAnswer: true}], 'submit-operation');
+  expect(apiClient.request).toHaveBeenNthCalledWith(3, '/student/evidence/quiz/quiz/attempts/attempt/answers', {
+    token: 'token', method: 'POST', body: {revision: 2, answers: draft, clientOperationId: 'save-operation'},
+  });
   expect(apiClient.request).toHaveBeenLastCalledWith('/student/evidence/quiz/quiz/attempts/attempt/submit', {
-    token: 'token', method: 'POST', body: {revision: 2, answers: [{questionId: 'q', booleanAnswer: true}], clientOperationId: 'submit-operation'},
+    token: 'token', method: 'POST', body: {revision: 2, answers: [{questionId: 'q', optionIds: [], booleanAnswer: true}], clientOperationId: 'submit-operation'},
   });
 });
 

@@ -4,7 +4,7 @@ import {requireRole} from '../middleware/rbac.middleware';
 import {RequestContractError} from '../utils/request-validation';
 import {
   getStudentHomeworkEvidence, getStudentQuizAttempt, getTeacherReviewDetail, listTeacherReviewQueue,
-  mutateTeacherReview, startQuizAttempt, submitHomeworkEvidence, submitQuizAttempt,
+  mutateTeacherReview, saveQuizAttemptAnswers, startQuizAttempt, submitHomeworkEvidence, submitQuizAttempt,
 } from '../services/academic-evidence.service';
 
 const token = (request: AuthenticatedRequest) => request.headers.authorization!.slice(7);
@@ -32,6 +32,8 @@ studentEvidenceRouter.post('/quiz/:quizId/attempts/start', handle(request =>
   startQuizAttempt(request.user, token(request), request.params.quizId, request.body)));
 studentEvidenceRouter.post('/quiz/:quizId/attempts/:attemptId/submit', handle(request =>
   submitQuizAttempt(request.user, token(request), request.params.quizId, request.params.attemptId, request.body)));
+studentEvidenceRouter.post('/quiz/:quizId/attempts/:attemptId/answers', handle(request =>
+  saveQuizAttemptAnswers(request.user, token(request), request.params.quizId, request.params.attemptId, request.body)));
 studentEvidenceRouter.get('/quiz/:quizId/attempts/current', handle(request => {
   if (Object.keys(request.query).length) throw new RequestContractError(400, 'Unsupported query fields');
   return getStudentQuizAttempt(request.user, request.params.quizId);

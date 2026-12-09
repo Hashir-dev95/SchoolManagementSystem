@@ -164,6 +164,7 @@ test('Student navigator starts at canonical workspace and retains both live less
     'StudentWorkspace',
     'StudentLiveLessons',
     'StudentLiveRoom',
+    'StudentQuizAttempt',
   ]);
 });
 test('profile and placement display real self-service enrollment data', async () => {
@@ -182,7 +183,7 @@ test('timetable uses effective Teacher and attendance keeps unmarked separate fr
   expect(text()).toContain('Physical attendance only');
   expect(text()).not.toContain('absent');
 });
-test('homework/quiz/results use read-only cards and honest empty states', async () => {
+test('homework/quiz/results use assigned cards and honest empty states', async () => {
   await mount();
   await press('Homework');
   expect(text()).toContain('Own Homework');
@@ -221,6 +222,8 @@ test('published quiz metadata and safe result fields render without submission c
         dueAt: null,
         availableFrom: '2026-10-01',
         availableUntil: '2026-11-01',
+        attemptLimit: 2,
+        timeLimitMinutes: 20,
       },
     ],
     readOnly: true,
@@ -250,6 +253,10 @@ test('published quiz metadata and safe result fields render without submission c
   await mount();
   await press('Quiz');
   expect(text()).toContain('Published Quiz');
+  expect(text()).toContain('20 minute limit');
+  expect(text()).toContain('up to 2 attempts');
+  await press('Open quiz');
+  expect(mockNavigate).toHaveBeenCalledWith('StudentQuizAttempt', {quiz: expect.objectContaining({id: 'q1'})});
   await press('Results');
   expect(text()).toContain('Published Score');
   expect(text()).toContain('Released feedback');

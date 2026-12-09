@@ -76,7 +76,10 @@ before(async () => {
 });
 beforeEach(async () => {
   ROLE_PERMISSIONS.principal = [...principalGrants]; ROLE_PERMISSIONS.super_admin = [...adminGrants];
-  for (const model of Object.values(mongoose.models)) await model.collection.deleteMany({});
+  for (const model of [Fee, FeeObligation, FinanceTransaction, Homework, Quiz, AcademicWorkAudience, HomeworkSubmission,
+    AcademicResult, CatchUpItem, AttendanceSession, PeriodAttendanceRecord, Student, StudentEnrollment,
+    EnrollmentOperation, TimetablePeriod, TimetableVersion, Branch, User, SchoolClass, Section, Subject,
+    TeacherAssignment, AcademicPeriod]) await model.collection.deleteMany({});
   branch = String((await Branch.create({name: 'Main', code: 'MAIN', address: 'Fixture', city: 'Fixture'}))._id);
   foreign = String((await Branch.create({name: 'Other', code: 'OTHER', address: 'Fixture', city: 'Fixture'}))._id);
   const a = await actor('super_admin'); admin = a.token;

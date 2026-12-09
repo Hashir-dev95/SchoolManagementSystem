@@ -38,6 +38,8 @@ export interface AssignedRead {
   dueAt: string | null;
   availableFrom: string | null;
   availableUntil: string | null;
+  attemptLimit?: number | null;
+  timeLimitMinutes?: number | null;
 }
 const read = async <T>(token: string, path: string): Promise<T> =>
   (

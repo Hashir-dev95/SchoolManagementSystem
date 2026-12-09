@@ -25,6 +25,14 @@ const answer = new Schema(
   },
   { _id: false },
 );
+const answerSaveOperation = new Schema(
+  {
+    id: { type: String, required: true },
+    fingerprint: { type: String, required: true },
+    revision: { type: Number, required: true },
+  },
+  { _id: false },
+);
 const schema = new Schema(
   {
     branchId: ref('Branch'),
@@ -57,6 +65,7 @@ const schema = new Schema(
     expiresAt: { type: Date, immutable: true },
     submittedAt: Date,
     answers: { type: [answer], default: [] },
+    answerSaveOperations: { type: [answerSaveOperation], default: [] },
     status: {
       type: String,
       enum: [
