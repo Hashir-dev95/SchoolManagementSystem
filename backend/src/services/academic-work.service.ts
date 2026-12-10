@@ -184,6 +184,7 @@ export const resolveAcademicWorkRecipients = async (
   branchId: string,
   context: { classId: string; sectionId: string },
   session?: ClientSession,
+  maxRecipients?: number,
 ) => Student.aggregate<{
   studentId: mongoose.Types.ObjectId;
   recipientUserId: mongoose.Types.ObjectId;
@@ -204,6 +205,7 @@ export const resolveAcademicWorkRecipients = async (
   { $project: {
     _id: 0, studentId: '$_id', recipientUserId: '$userId', admissionNumber: 1, studentName: '$identity.fullName',
   } },
+  ...(maxRecipients === undefined ? [] : [{$limit: maxRecipients + 1}]),
 ]).session(session ?? null).read('primary');
 
 const lockRecipients = async (session: ClientSession, branchId: string, context: { classId: string; sectionId: string }) => {
@@ -362,6 +364,18 @@ export const getAcademicWorkContext = async (identity: Identity, lessonPlanId: u
     publicationPolicy: 'approved_lesson_required' as const,
     schedulingSupported: false,
   };
+};
+
+/** Reuse the exact academic lesson/occurrence authority and transaction fences. */
+export const readAcademicLessonAuthority = planAuthority;
+export const withAcademicLessonMutation = async <T>(identity: Identity, token: string, lessonId: unknown,
+  write: (session: ClientSession, authority: Awaited<ReturnType<typeof planAuthority>>) => Promise<T>) => {
+  const initial = await planAuthority(identity, lessonId);
+  return runMutation(identity, token, initial, async (session) => {
+    await fenceAcademicContext(session, initial);
+    const current = await planAuthority(identity, lessonId);
+    return write(session, current);
+  });
 };
 
 const createOrUpdate = async (
@@ -532,7 +546,7 @@ export const listStudentAcademicWork = async (identity: JwtPayload | undefined) 
 // verified Parent-child relationship; this function grants no role/session.
 export const readAcademicWorkForRecipient = async (branchId: string, recipientUserId: string) => {
   const entitlements = await AcademicWorkAudience.find({
-    branchId, recipientUserId, state: 'assigned',
+    branchId, recipientUserId, state: 'assigned', workType: {$in: ['homework', 'quiz']},
   }).sort({ entitledAt: -1 }).limit(100).read('primary');
   const homeworkIds = entitlements.filter(v => v.workType === 'homework').map(v => v.workId);
   const quizIds = entitlements.filter(v => v.workType === 'quiz').map(v => v.workId);

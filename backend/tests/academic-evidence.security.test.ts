@@ -35,6 +35,10 @@ import {createProtectedEvidenceService} from '../src/services/protected-evidence
 import {createPrivateFilesystemEvidenceStorage} from '../src/services/protected-evidence-storage';
 import {ProtectedEvidence} from '../src/models/protectedEvidence';
 import {StudentLearningBookmark} from '../src/models/studentLearningBookmark';
+import {LessonLearningResource} from '../src/models/lessonLearningResource';
+import {uploadLessonResource,readLessonResource,listStudentLessonResources} from '../src/services/lesson-learning-resource.service';
+import {seedCurriculumFixtures} from './helpers/curriculum-fixtures';
+import {ClassSubject} from '../src/models/classSubject';
 import {mkdtemp, rm} from 'node:fs/promises';
 import os from 'node:os';
 import nodePath from 'node:path';
@@ -44,6 +48,7 @@ let branch: any, foreign: any, teacher: any, other: any, foreignTeacher: any, le
 let schoolClass: any, section: any, subject: any, assignment: any, student: any, academicPeriod: any;
 let syllabus: any, plan: any, homework: any, quiz: any, homeworkAudience: any;
 const oldSecret = process.env.JWT_SECRET, oldZone = process.env.SCHOOL_TIMEZONE;
+const oldResourcePolicy=process.env.ACADEMIC_RESOURCE_PUBLISHING,oldResourceRetention=process.env.LESSON_RESOURCE_RETENTION_POLICY_REF;
 const oid = () => new mongoose.Types.ObjectId();
 const syntheticPdf = Buffer.from('%PDF-1.7\nowned academic fixture\n%%EOF');
 async function withAttachmentRuntime(run: (fixture: {
@@ -110,7 +115,7 @@ before(async () => {
   base = `http://127.0.0.1:${(server.address() as {port: number}).port}/api`;
 });
 beforeEach(async () => {
-  for (const model of [StudentLearningBookmark, ProtectedEvidence, TeacherReview, AcademicRubric, QuizAttempt, HomeworkSubmission, AcademicWorkAudience, Homework, Quiz, StudentEnrollment, AcademicPeriod,
+  for (const model of [LessonLearningResource,ClassSubject, StudentLearningBookmark, ProtectedEvidence, TeacherReview, AcademicRubric, QuizAttempt, HomeworkSubmission, AcademicWorkAudience, Homework, Quiz, StudentEnrollment, AcademicPeriod,
     SubstituteAssignment, TimetablePeriod, TimetableVersion, LessonPlan, Syllabus, TeacherAssignment, Student, Subject, Section, SchoolClass, Session, User, Branch])
     await model.collection.deleteMany({});
   branch = (await Branch.create({name: 'Branch A', code: 'AA', address: 'private', city: 'Lahore'}))._id;
@@ -219,6 +224,8 @@ after(async () => {
   if (server) await new Promise<void>(resolve => server.close(() => resolve())); await mongoose.disconnect(); if (db) await db.stop();
   if (oldSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = oldSecret;
   if (oldZone === undefined) delete process.env.SCHOOL_TIMEZONE; else process.env.SCHOOL_TIMEZONE = oldZone;
+  if(oldResourcePolicy===undefined)delete process.env.ACADEMIC_RESOURCE_PUBLISHING;else process.env.ACADEMIC_RESOURCE_PUBLISHING=oldResourcePolicy;
+  if(oldResourceRetention===undefined)delete process.env.LESSON_RESOURCE_RETENTION_POLICY_REF;else process.env.LESSON_RESOURCE_RETENTION_POLICY_REF=oldResourceRetention;
 });
 
 test('entitlement, not current class membership, authorizes immutable Homework evidence', async () => {
@@ -651,4 +658,231 @@ test('published resource filters keep empty pages cursor-continuable and reject 
   const listing = await http('/student/catch-ups/published-resources', learner);
   assert.equal(listing.json.data.items.some((item: any) => item.homeworkId === String(homework._id)), false);
   assert.equal((await http(`/student/catch-ups/published-resources/${homework._id}/1/instructions/bookmark`, learner, {}, 'POST')).status, 404);
+});
+
+async function resourceFixture(downloadAllowed=true){
+  await AcademicPeriod.collection.updateOne({_id:academicPeriod._id},{$set:{code:schoolClass.academicYear}});
+  await seedCurriculumFixtures(true);await LessonLearningResource.createIndexes();await StudentLearningBookmark.createIndexes();
+  process.env.ACADEMIC_RESOURCE_PUBLISHING=JSON.stringify({grants:[{userId:String(teacher.id),branchId:String(branch),actions:['read','prepare','upload','associate','publish','withdraw']}],licenses:[{reference:'synthetic-rights',branchId:String(branch),viewAllowed:true,downloadAllowed}]});
+  process.env.LESSON_RESOURCE_RETENTION_POLICY_REF='synthetic-retention';
+}
+const prepareResource=(extra={},person=teacher)=>http(`/teacher/lesson-resources/lessons/${plan._id}`,person,{title:'Approved synthetic chapter',licenseRef:'synthetic-rights',usage:'view_only',operationId:'lesson_resource_prepare_001',...extra});
+const resourceMutation=(row:any,action:string,extra={})=>http(`/teacher/lesson-resources/${row.id}`,teacher,{action,expectedRevision:row.revision,operationId:`resource_${action}_operation_001`,...extra});
+async function publishResource(runtime:ReturnType<typeof createProtectedEvidenceService>,extra={}){
+  const created=await prepareResource(extra);assert.equal(created.status,200,JSON.stringify(created.json));
+  const draft=created.json.data;
+  const uploaded=await uploadLessonResource(verifyAccessToken(teacher.token),teacher.token,draft.id,'application/pdf',`lesson_upload_${draft.id}`,syntheticPdf,runtime);
+  assert.equal(uploaded.status,'available');
+  const associated=await resourceMutation(draft,'associate',{evidenceId:uploaded.evidenceId});assert.equal(associated.status,200,JSON.stringify(associated.json));
+  const published=await resourceMutation(associated.json.data,'publish');assert.equal(published.status,200,JSON.stringify(published.json));
+  return {draft,uploaded,associated:associated.json.data,published:published.json.data};
+}
+
+test('lesson resource publication uses explicit authority, approved lesson, scanned file and canonical audience',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const source=await publishResource(fixture.runtime,{usage:'download_allowed'});
+  const listed=await http('/student/lesson-resources',learner);assert.equal(listed.status,200,JSON.stringify(listed.json));assert.equal(listed.json.data.items.length,1);
+  const item=listed.json.data.items[0];assert.equal(item.id,source.draft.id);assert.equal(item.publishedRevision,3);assert.equal(item.available,false);assert.equal(item.availability,'provider_unavailable');assert.equal(item.downloadEligible,false);assert.equal(item.offlineEligible,false);
+  const available=await listStudentLessonResources(verifyAccessToken(learner.token),learner.token,{},fixture.runtime);assert.equal(available.items[0].available,true);assert.equal(available.items[0].downloadEligible,true);
+  assert.equal(JSON.stringify(item).match(/storageObjectKey|evidenceDigest|uploaderId|password/),null);
+  const read=await readLessonResource(verifyAccessToken(learner.token),learner.token,item.id,3,'view',fixture.runtime);assert.deepEqual(read.content,syntheticPdf);
+  assert.deepEqual((await readLessonResource(verifyAccessToken(learner.token),learner.token,item.id,3,'download',fixture.runtime)).content,syntheticPdf);
+  const policy=JSON.parse(process.env.ACADEMIC_RESOURCE_PUBLISHING!);policy.licenses[0].downloadAllowed=false;process.env.ACADEMIC_RESOURCE_PUBLISHING=JSON.stringify(policy);
+  await assert.rejects(readLessonResource(verifyAccessToken(learner.token),learner.token,item.id,3,'download',fixture.runtime),{status:403});
+  assert.deepEqual((await readLessonResource(verifyAccessToken(learner.token),learner.token,item.id,3,'view',fixture.runtime)).content,syntheticPdf);
+  const foreignPupil=await actor('student',foreign);await assert.rejects(readLessonResource(verifyAccessToken(foreignPupil.token),foreignPupil.token,item.id,3,'view',fixture.runtime),{status:404});
+  await assert.rejects(readLessonResource(verifyAccessToken(learner.token),learner.token,item.id,2,'view',fixture.runtime),{status:404});
+ });
+});
+test('lesson resource management rejects absent configuration, wrong roles and licensing escalation',async()=>{
+ await resourceFixture(false);delete process.env.ACADEMIC_RESOURCE_PUBLISHING;
+ assert.equal((await prepareResource()).status,403);await resourceFixture(false);
+ assert.equal((await prepareResource({},learner)).status,403);
+ assert.equal((await prepareResource({},other)).status,404);
+ assert.equal((await prepareResource({usage:'download_allowed'})).status,403);
+ assert.equal((await prepareResource({licenseRef:'invented-license'})).status,403);
+ assert.equal((await prepareResource({offlineAllowed:true})).status,400);
+ assert.equal(await LessonLearningResource.countDocuments(),0);
+ await LessonPlan.updateOne({_id:plan._id},{$set:{state:'draft'}});
+ assert.equal((await prepareResource()).status,409);
+});
+test('lesson resource draft replay is payload bound and unavailable storage never produces publication',async()=>{
+ await resourceFixture();const created=await prepareResource();assert.equal(created.status,200);assert.equal((await prepareResource()).json.data.id,created.json.data.id);
+ assert.equal((await prepareResource({title:'Conflicting title'})).status,409);
+ const reply=await fetch(`${base}/teacher/lesson-resources/${created.json.data.id}/evidence`,{method:'POST',headers:{Authorization:`Bearer ${teacher.token}`,'Content-Type':'application/pdf','Idempotency-Key':'unavailable_upload_operation'},body:syntheticPdf});assert.equal(reply.status,503);
+ assert.equal((await resourceMutation(created.json.data,'publish')).status,409);assert.equal(await AcademicWorkAudience.countDocuments({workType:'lesson_resource'}),0);
+});
+test('lesson resource publication retry and concurrency create one immutable audience snapshot',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const created=await prepareResource(),row=created.json.data;
+  const uploaded=await uploadLessonResource(verifyAccessToken(teacher.token),teacher.token,row.id,'application/pdf','lesson_file_concurrent_001',syntheticPdf,fixture.runtime);
+  const associated=await resourceMutation(row,'associate',{evidenceId:uploaded.evidenceId});assert.equal(associated.status,200);
+  const [left,right]=await Promise.all([resourceMutation(associated.json.data,'publish'),resourceMutation(associated.json.data,'publish')]);assert.deepEqual([left.status,right.status],[200,200]);
+  assert.equal((await http(`/teacher/lesson-resources/${row.id}`,teacher,{operationId:'resource_publish_operation_001',expectedRevision:associated.json.data.revision,action:'publish'})).status,200);
+  assert.equal(await AcademicWorkAudience.countDocuments({workType:'lesson_resource',workId:row.id}),2);
+  const persisted=await LessonLearningResource.findById(row.id);assert.equal(persisted!.operations.filter(value=>value.action==='publish').length,1);
+  assert.equal((await resourceMutation(associated.json.data,'publish',{expectedRevision:99})).status,409);
+  await assert.rejects(LessonLearningResource.updateOne({_id:row.id},{$set:{evidenceId:'forged'}}),/revisioned document save/);
+  const snapshot=await LessonLearningResource.findById(row.id);snapshot!.evidenceId='forged';await assert.rejects(snapshot!.save(),/Published resource content is immutable/);
+  assert.equal((await LessonLearningResource.findById(row.id))!.evidenceId,uploaded.evidenceId);
+ });
+});
+test('lesson resource rejects mismatched, unclean and stale evidence before publication',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const created=(await prepareResource()).json.data;
+  assert.equal((await resourceMutation(created,'associate',{evidenceId:'a'.repeat(32)})).status,409);
+  const uploaded=await uploadLessonResource(verifyAccessToken(teacher.token),teacher.token,created.id,'application/pdf','lesson_invalid_fixture_01',syntheticPdf,fixture.runtime);
+  await ProtectedEvidence.updateOne({evidenceId:uploaded.evidenceId},{$set:{scanStatus:'unsafe'}});
+  assert.equal((await resourceMutation(created,'associate',{evidenceId:uploaded.evidenceId})).status,409);
+  await ProtectedEvidence.updateOne({evidenceId:uploaded.evidenceId},{$set:{scanStatus:'clean'}});
+  const associated=await resourceMutation(created,'associate',{evidenceId:uploaded.evidenceId});assert.equal(associated.status,200);
+  await ProtectedEvidence.updateOne({evidenceId:uploaded.evidenceId},{$inc:{revision:1}});
+  assert.equal((await resourceMutation(associated.json.data,'publish')).status,409);
+  assert.equal((await LessonLearningResource.findById(created.id))!.status,'draft');
+ });
+});
+test('lesson resource upload rechecks revoked Teacher assignment after scanning',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const draft=(await prepareResource()).json.data;
+  fixture.onScan(async()=>{await TeacherAssignment.updateOne({_id:assignment._id},{$set:{isActive:false}});});
+  await assert.rejects(uploadLessonResource(verifyAccessToken(teacher.token),teacher.token,draft.id,'application/pdf','revoked_teacher_upload_001',syntheticPdf,fixture.runtime),{code:'unauthorized'});
+  assert.equal(await ProtectedEvidence.countDocuments({domain:'lesson_resource',status:'available'}),0);
+ });
+});
+test('lesson resource withdrawal during protected read denies bytes and conceals bookmarks',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const source=await publishResource(fixture.runtime);const path=`/student/lesson-resources/${source.published.id}/3/bookmark`;
+  assert.equal((await http(path,learner,{},'POST')).status,200);assert.equal((await http(path,learner,{},'POST')).status,200);assert.equal(await StudentLearningBookmark.countDocuments({lessonResourceId:source.published.id}),1);
+  fixture.onRead(async()=>{const withdrawn=await resourceMutation(source.published,'withdraw');assert.equal(withdrawn.status,200);});
+  await assert.rejects(readLessonResource(verifyAccessToken(learner.token),learner.token,source.published.id,3,'view',fixture.runtime),{code:'unauthorized'});
+  assert.equal((await http('/student/lesson-resources?bookmarked=true',learner)).json.data.items.length,0);
+  assert.equal((await http(path,learner,{},'POST')).status,404);
+ });
+});
+test('lesson resource download eligibility is independent of historical online audience',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const source=await publishResource(fixture.runtime,{usage:'download_allowed'});
+  await StudentEnrollment.collection.updateOne({studentId:student._id,status:'active'},{$set:{status:'withdrawn',effectiveTo:new Date()}});
+  assert.deepEqual((await readLessonResource(verifyAccessToken(learner.token),learner.token,source.published.id,3,'view',fixture.runtime)).content,syntheticPdf);
+  await assert.rejects(readLessonResource(verifyAccessToken(learner.token),learner.token,source.published.id,3,'download',fixture.runtime),{status:403});
+  await Session.updateOne({token:learner.token},{$set:{isRevoked:true}});
+  await assert.rejects(readLessonResource(verifyAccessToken(learner.token),learner.token,source.published.id,3,'view',fixture.runtime),{status:401});
+ });
+});
+test('lesson resources remain offline-ineligible and filtered pages retain continuation',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const first=await publishResource(fixture.runtime);await publishResource(fixture.runtime,{operationId:'lesson_resource_prepare_002'});
+  const page=await http('/student/lesson-resources?limit=1&q=not-present',learner);assert.equal(page.json.data.items.length,0);assert.equal(typeof page.json.data.nextCursor,'string');
+  const next=await http(`/student/lesson-resources?limit=1&q=not-present&cursor=${page.json.data.nextCursor}`,learner);assert.equal(next.json.data.nextCursor,null);
+  assert.equal((await http('/student/lesson-resources?limit=51',learner)).status,400);
+  assert.equal((await http('/student/lesson-resources?contentType=image%2Fpng',learner)).json.data.items.length,0);
+  assert.equal(first.published.offlineEligible,false);
+  const denied=await fetch(base+`/student/lesson-resources/${first.published.id}/3/offline-renew`,{method:'POST',headers:{Authorization:`Bearer ${learner.token}`,'Content-Type':'application/json'},body:'{}'});assert.equal(denied.status,404);
+ });
+});
+test('lesson resource publication rolls back resource and audience on transaction failure',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const created=(await prepareResource()).json.data;
+  const uploaded=await uploadLessonResource(verifyAccessToken(teacher.token),teacher.token,created.id,'application/pdf','lesson_rollback_upload_001',syntheticPdf,fixture.runtime);
+  const associated=await resourceMutation(created,'associate',{evidenceId:uploaded.evidenceId});
+  const interceptor=mock.method(AcademicWorkAudience,'insertMany',async()=>{throw new Error('isolated rollback injection');});
+  try{assert.equal((await resourceMutation(associated.json.data,'publish')).status,500);}finally{interceptor.mock.restore();}
+  assert.equal((await LessonLearningResource.findById(created.id))!.status,'draft');assert.equal(await AcademicWorkAudience.countDocuments({workType:'lesson_resource'}),0);
+ });
+});
+
+test('lesson resource Teacher history remains cursor-bounded and traversable',async()=>{
+ await resourceFixture();const created=await prepareResource();assert.equal(created.status,200);
+ const seed=await LessonLearningResource.findById(created.json.data.id);assert.ok(seed);
+ await LessonLearningResource.create(Array.from({length:51},(_,index)=>({...seed.toObject(),_id:oid(),createOperationId:`pagination_resource_${index}`})));
+ const first=await http(`/teacher/lesson-resources/lessons/${plan._id}`,teacher);assert.equal(first.status,200);assert.equal(first.json.data.items.length,50);assert.equal(typeof first.json.data.nextCursor,'string');
+ const next=await http(`/teacher/lesson-resources/lessons/${plan._id}?cursor=${first.json.data.nextCursor}`,teacher);assert.equal(next.status,200);assert.equal(next.json.data.items.length,2);assert.equal(next.json.data.nextCursor,null);
+ assert.equal(new Set([...first.json.data.items,...next.json.data.items].map((value:any)=>value.id)).size,52);
+});
+
+test('lesson resource reserves history capacity for authorized withdrawal and preserves replay at the cap',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const created=(await prepareResource()).json.data;
+  const uploaded=await uploadLessonResource(verifyAccessToken(teacher.token),teacher.token,created.id,'application/pdf','capacity_upload_operation_01',syntheticPdf,fixture.runtime);
+  const associated=await resourceMutation(created,'associate',{evidenceId:uploaded.evidenceId});assert.equal(associated.status,200);
+  const history=(count:number)=>Array.from({length:count},(_,index)=>({id:`seed_operation_${index}`,fingerprint:`fingerprint_${index}`,action:'associate',revision:index+2,actorId:teacher.id,at:new Date()}));
+  await LessonLearningResource.collection.updateOne({_id:new mongoose.Types.ObjectId(created.id)},{$set:{operations:history(254),revision:255}});
+  const published=await http(`/teacher/lesson-resources/${created.id}`,teacher,{action:'publish',expectedRevision:255,operationId:'capacity_publish_operation_01'});
+  assert.equal(published.status,200,JSON.stringify(published.json));assert.equal(published.json.data.revision,256);
+  const withdrawn=await http(`/teacher/lesson-resources/${created.id}`,teacher,{action:'withdraw',expectedRevision:256,operationId:'capacity_withdraw_operation_01'});
+  assert.equal(withdrawn.status,200,JSON.stringify(withdrawn.json));
+  const saved=await LessonLearningResource.findById(created.id);assert.equal(saved!.operations.length,256);assert.equal(saved!.status,'withdrawn');
+   const entitledBeforeReplay=await AcademicWorkAudience.find({workType:'lesson_resource',workId:created.id}).select('studentId recipientUserId publishedRevision').lean();
+   assert.deepEqual(entitledBeforeReplay.map(value=>`${value.studentId}:${value.recipientUserId}`).sort(),[`${student._id}:${learner.id}`,`${(await Student.findOne({userId:outsider.id}))!._id}:${outsider.id}`].sort());
+  const replay=await http(`/teacher/lesson-resources/${created.id}`,teacher,{action:'withdraw',expectedRevision:256,operationId:'capacity_withdraw_operation_01'});assert.equal(replay.status,200);
+   assert.deepEqual(await AcademicWorkAudience.find({workType:'lesson_resource',workId:created.id}).select('studentId recipientUserId publishedRevision').lean(),entitledBeforeReplay);
+  const conflictReplay=await http(`/teacher/lesson-resources/${created.id}`,teacher,{action:'withdraw',expectedRevision:255,operationId:'capacity_withdraw_operation_01'});assert.equal(conflictReplay.status,409);
+  assert.equal((await http('/student/lesson-resources',learner)).json.data.items.length,0);
+  await assert.rejects(readLessonResource(verifyAccessToken(learner.token),learner.token,created.id,256,'view',fixture.runtime),{status:404});
+  const priorResource=await LessonLearningResource.findById(created.id).lean();
+  const denied=await http(`/teacher/lesson-resources/${created.id}`,other,{action:'withdraw',expectedRevision:256,operationId:'unauthorized_withdrawal_01'});assert.notEqual(denied.status,200);
+  assert.deepEqual(await LessonLearningResource.findById(created.id).lean(),priorResource);
+   assert.equal(await AcademicWorkAudience.countDocuments({workType:'lesson_resource',workId:created.id}),2);
+ });
+});
+
+test('lesson resource publication cannot consume the reserved withdrawal slot',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const created=(await prepareResource()).json.data;
+  const uploaded=await uploadLessonResource(verifyAccessToken(teacher.token),teacher.token,created.id,'application/pdf','capacity_reject_upload_01',syntheticPdf,fixture.runtime);
+  const associated=await resourceMutation(created,'associate',{evidenceId:uploaded.evidenceId});assert.equal(associated.status,200);
+  const history=Array.from({length:255},(_,index)=>({id:`reserved_operation_${index}`,fingerprint:`reserved_fingerprint_${index}`,action:'associate',revision:index+2,actorId:teacher.id,at:new Date()}));
+  await LessonLearningResource.collection.updateOne({_id:new mongoose.Types.ObjectId(created.id)},{$set:{operations:history,revision:256}});
+  const priorResource=await LessonLearningResource.findById(created.id).select('+evidenceDigest').lean();
+  assert.equal((await http(`/teacher/lesson-resources/${created.id}`,teacher,{action:'publish',expectedRevision:256,operationId:'capacity_forbidden_publish_01'})).status,409);
+  const currentResource=await LessonLearningResource.findById(created.id).select('+evidenceDigest').lean();assert.deepEqual(currentResource,priorResource);
+  assert.equal(await AcademicWorkAudience.countDocuments({workType:'lesson_resource',workId:created.id}),0);
+ });
+});
+
+test('lesson resource publication accepts exactly 500 eligible recipients',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const extras=Array.from({length:498},(_,index)=>({fullName:`Synthetic Student ${index}`,email:`capacity-${index}-${oid()}@test.invalid`,password:'private',role:'student',branchId:branch}));
+  const users=await User.insertMany(extras);const students=await Student.insertMany(users.map((user,index)=>({userId:user._id,branchId:branch,classId:schoolClass._id,sectionId:section._id,admissionNumber:`CAP-${index}`})));
+  await StudentEnrollment.insertMany(students.map(value=>({studentId:value._id,branchId:branch,academicPeriodId:academicPeriod._id,classId:schoolClass._id,sectionId:section._id,status:'active',effectiveFrom:new Date(Date.now()-86400000),reason:'Synthetic capacity fixture',createdBy:teacher.id,updatedBy:teacher.id})));
+  const created=(await prepareResource()).json.data;const file=await uploadLessonResource(verifyAccessToken(teacher.token),teacher.token,created.id,'application/pdf','audience_500_upload_01',syntheticPdf,fixture.runtime);
+  const associated=await resourceMutation(created,'associate',{evidenceId:file.evidenceId});assert.equal(associated.status,200);
+  const published=await resourceMutation(associated.json.data,'publish');assert.equal(published.status,200,JSON.stringify(published.json));
+  assert.equal(await AcademicWorkAudience.countDocuments({workType:'lesson_resource',workId:created.id}),500);
+ });
+});
+
+test('lesson resource publication rejects 501 recipients atomically',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const extras=Array.from({length:499},(_,index)=>({fullName:`Synthetic Student ${index}`,email:`over-capacity-${index}-${oid()}@test.invalid`,password:'private',role:'student',branchId:branch}));
+  const users=await User.insertMany(extras);const students=await Student.insertMany(users.map((user,index)=>({userId:user._id,branchId:branch,classId:schoolClass._id,sectionId:section._id,admissionNumber:`OVER-${index}`})));
+  await StudentEnrollment.insertMany(students.map(value=>({studentId:value._id,branchId:branch,academicPeriodId:academicPeriod._id,classId:schoolClass._id,sectionId:section._id,status:'active',effectiveFrom:new Date(Date.now()-86400000),reason:'Synthetic capacity fixture',createdBy:teacher.id,updatedBy:teacher.id})));
+  const created=(await prepareResource()).json.data;const file=await uploadLessonResource(verifyAccessToken(teacher.token),teacher.token,created.id,'application/pdf','audience_501_upload_01',syntheticPdf,fixture.runtime);
+  const associated=await resourceMutation(created,'associate',{evidenceId:file.evidenceId});assert.equal(associated.status,200);
+  const priorResource=await LessonLearningResource.findById(created.id).select('+evidenceDigest').lean();
+  const rejected=await resourceMutation(associated.json.data,'publish');assert.equal(rejected.status,409);
+  const currentResource=await LessonLearningResource.findById(created.id).select('+evidenceDigest').lean();assert.deepEqual(currentResource,priorResource);
+  assert.equal(await AcademicWorkAudience.countDocuments({workType:'lesson_resource',workId:created.id}),0);
+ });
+});
+
+test('concurrent publish and withdrawal at the reserved boundary preserve a valid final withdrawal',async()=>{
+ await resourceFixture();await withAttachmentRuntime(async fixture=>{
+  const created=(await prepareResource()).json.data;const file=await uploadLessonResource(verifyAccessToken(teacher.token),teacher.token,created.id,'application/pdf','concurrent_capacity_upload_01',syntheticPdf,fixture.runtime);
+  const associated=await resourceMutation(created,'associate',{evidenceId:file.evidenceId});assert.equal(associated.status,200);
+  const history=Array.from({length:254},(_,index)=>({id:`race_operation_${index}`,fingerprint:`race_fingerprint_${index}`,action:'associate',revision:index+2,actorId:teacher.id,at:new Date()}));
+  await LessonLearningResource.collection.updateOne({_id:new mongoose.Types.ObjectId(created.id)},{$set:{operations:history,revision:255}});
+  const [publication,withdrawal]=await Promise.all([
+   http(`/teacher/lesson-resources/${created.id}`,teacher,{action:'publish',expectedRevision:255,operationId:'race_publish_boundary_01'}),
+   http(`/teacher/lesson-resources/${created.id}`,teacher,{action:'withdraw',expectedRevision:255,operationId:'race_withdraw_boundary_01'}),
+  ]);
+  assert.ok([publication.status,withdrawal.status].filter(status=>status===200).length>=1);
+  let persisted=await LessonLearningResource.findById(created.id);assert.ok(persisted!.operations.length<=256);
+  if(persisted!.status==='published'){
+   const final=await http(`/teacher/lesson-resources/${created.id}`,teacher,{action:'withdraw',expectedRevision:persisted!.revision,operationId:'race_final_withdrawal_01'});assert.equal(final.status,200,JSON.stringify(final.json));
+   persisted=await LessonLearningResource.findById(created.id);
+  }
+  assert.equal(persisted!.status,'withdrawn');assert.equal(persisted!.operations.length,withdrawal.status===200?255:256);
+  assert.equal((await http('/student/lesson-resources',learner)).json.data.items.length,0);
+ });
 });

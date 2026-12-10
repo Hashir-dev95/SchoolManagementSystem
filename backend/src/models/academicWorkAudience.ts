@@ -12,7 +12,7 @@ const schema = new Schema(
     branchId: ref('Branch'),
     workType: {
       type: String,
-      enum: ['homework', 'quiz'],
+      enum: ['homework', 'quiz', 'lesson_resource'],
       required: true,
       immutable: true,
     },
@@ -38,5 +38,6 @@ schema.index(
   { unique: true, name: 'unique_academic_work_entitlement' },
 );
 schema.index({ branchId: 1, recipientUserId: 1, state: 1, entitledAt: -1 });
+schema.index({branchId: 1, recipientUserId: 1, studentId: 1, workType: 1, state: 1, _id: -1}, {name: 'academic_resource_audience_cursor'});
 
 export const AcademicWorkAudience = model('AcademicWorkAudience', schema);

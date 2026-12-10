@@ -1,8 +1,8 @@
 import { Schema, model } from 'mongoose';
 
-export const EVIDENCE_DOMAINS = ['custody', 'parent_leave', 'homework', 'school_document', 'helpdesk'] as const;
+export const EVIDENCE_DOMAINS = ['custody', 'parent_leave', 'homework', 'lesson_resource', 'school_document', 'helpdesk'] as const;
 export type EvidenceDomain = (typeof EVIDENCE_DOMAINS)[number];
-export const EVIDENCE_PURPOSES = ['verification', 'medical_attachment', 'homework_attachment', 'school_document', 'helpdesk_attachment'] as const;
+export const EVIDENCE_PURPOSES = ['verification', 'medical_attachment', 'homework_attachment', 'lesson_material', 'school_document', 'helpdesk_attachment'] as const;
 export const EVIDENCE_STATES = ['intent', 'quarantined', 'available', 'failed', 'deletion_pending', 'deleted'] as const;
 export type EvidenceState = (typeof EVIDENCE_STATES)[number];
 export type EvidencePurpose = (typeof EVIDENCE_PURPOSES)[number];
@@ -57,7 +57,7 @@ schema.index({ status: 1, updatedAt: 1 }, { name: 'protected_evidence_recovery_l
 
 schema.pre('validate', function () {
   const purposeByDomain: Record<string, string[]> = {
-    custody: ['verification'], parent_leave: ['medical_attachment'], homework: ['homework_attachment'],
+    custody: ['verification'], parent_leave: ['medical_attachment'], homework: ['homework_attachment'], lesson_resource: ['lesson_material'],
     school_document: ['school_document'], helpdesk: ['helpdesk_attachment'],
   };
   if (!purposeByDomain[this.domain]?.includes(this.purpose)) this.invalidate('purpose', 'Purpose is incompatible with evidence domain');
