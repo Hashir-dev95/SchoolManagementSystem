@@ -11,6 +11,7 @@ import {LessonDelivery} from './models/lessonDelivery';
 import {ensureAcademicWorkIndexes} from './services/academic-work.service';
 import {ensureAcademicEvidenceIndexes} from './services/academic-evidence.service';
 import {ensureCatchUpIndexes} from './services/catch-up.service';
+import {ensureLessonResourceIndexes} from './services/lesson-learning-resource.service';
 import {ensureAcademicResultIndexes} from './services/academic-result.service';
 import {ensureTeacherNotificationIndexes} from './services/teacher-notification.service';
 import mongoose from 'mongoose';
@@ -112,6 +113,7 @@ const startServer = async (): Promise<void> => {
   await initializeRequiredIndexes('academicWork.ensureIndexes', ensureAcademicWorkIndexes);
   await initializeRequiredIndexes('academicEvidence.ensureIndexes', ensureAcademicEvidenceIndexes);
   await initializeRequiredIndexes('catchUp.ensureIndexes', ensureCatchUpIndexes);
+  await initializeRequiredIndexes('lessonResources.ensureIndexes', ensureLessonResourceIndexes);
   await initializeRequiredIndexes('academicResult.ensureIndexes', ensureAcademicResultIndexes);
   await initializeRequiredIndexes('teacherNotification.ensureIndexes', ensureTeacherNotificationIndexes);
   await initializeRequiredIndexes('chat.ensureIndexes', ensureChatIndexes);
