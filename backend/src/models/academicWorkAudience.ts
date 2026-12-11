@@ -12,7 +12,7 @@ const schema = new Schema(
     branchId: ref('Branch'),
     workType: {
       type: String,
-      enum: ['homework', 'quiz', 'lesson_resource'],
+      enum: ['homework', 'quiz', 'lesson_resource', 'study_material'],
       required: true,
       immutable: true,
     },

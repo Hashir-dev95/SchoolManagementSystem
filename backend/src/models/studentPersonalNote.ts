@@ -1,0 +1,5 @@
+import {Schema,model} from 'mongoose';
+const schema=new Schema({branchId:{type:Schema.Types.ObjectId,ref:'Branch',required:true,immutable:true},studentId:{type:Schema.Types.ObjectId,ref:'Student',required:true,immutable:true},userId:{type:Schema.Types.ObjectId,ref:'User',required:true,immutable:true},title:{type:String,required:true,trim:true,maxlength:120},body:{type:String,required:true,trim:true,maxlength:6000},sourceMaterialId:{type:Schema.Types.ObjectId,ref:'LessonStudyMaterial',immutable:true},sourceMaterialRevision:{type:Number,immutable:true},subjectId:{type:Schema.Types.ObjectId,ref:'Subject',immutable:true},revision:{type:Number,required:true,default:1,min:1}},{timestamps:true,optimisticConcurrency:true,strict:'throw'});
+schema.index({userId:1,updatedAt:-1});schema.index({branchId:1,studentId:1,updatedAt:-1});
+schema.pre(['updateOne','updateMany','findOneAndUpdate','replaceOne','findOneAndReplace','deleteOne','deleteMany','findOneAndDelete'],function(){throw new Error('Personal note changes require the owner service');});
+export const StudentPersonalNote=model('StudentPersonalNote',schema);

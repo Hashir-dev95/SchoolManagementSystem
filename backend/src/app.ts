@@ -43,6 +43,7 @@ import {studentAcademicWorkRouter, teacherAcademicWorkRouter} from './routes/aca
 import {studentEvidenceRouter, teacherReviewRouter} from './routes/academic-evidence.routes';
 import {studentCatchUpRouter, teacherCatchUpRouter} from './routes/catch-up.routes';
 import {studentLessonResourceRouter,teacherLessonResourceRouter} from './routes/lesson-learning-resource.routes';
+import {studentStudyToolsRouter,teacherStudyMaterialsRouter,principalStudyMaterialReviewsRouter} from './routes/study-tools.routes';
 import helpdeskRoutes from './routes/helpdesk.routes';
 import {principalResultRouter, studentResultRouter, teacherResultRouter} from './routes/academic-result.routes';
 import teacherNotificationRoutes from './routes/teacher-notification.routes';
@@ -140,6 +141,9 @@ app.use('/api/teacher/catch-ups', teacherCatchUpRouter);
 app.use('/api/student/catch-ups', studentCatchUpRouter);
 app.use('/api/teacher/lesson-resources',teacherLessonResourceRouter);
 app.use('/api/student/lesson-resources',studentLessonResourceRouter);
+app.use('/api/student/study-tools',studentStudyToolsRouter);
+app.use('/api/teacher/study-materials',teacherStudyMaterialsRouter);
+app.use('/api/principal/study-material-reviews',principalStudyMaterialReviewsRouter);
 app.use('/api/teacher/results', teacherResultRouter);
 app.use('/api/teacher', teacherNotificationRoutes);
 app.use('/api/principal/results', principalResultRouter);

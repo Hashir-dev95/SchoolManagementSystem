@@ -170,6 +170,7 @@ function Workspace({ token }: { token: string }) {
       <DashboardStateCard loading={loading} error={error} onRetry={retry} />
       <Button title="Catch-up activities" variant="secondary" onPress={() => navigation.navigate('StudentCatchUps')} />
       <Button title="Learning resources" variant="secondary" onPress={() => navigation.navigate('StudentLearningResources')} />
+      <Button title="Study tools" variant="secondary" onPress={() => navigation.navigate('StudentStudyTools')} />
       <Button title="Helpdesk & Lost and Found" variant="secondary" onPress={() => navigation.navigate('StudentHelpdesk')} />
       {!loading && !error && data ? <ReadContent data={data} onOpenQuiz={quiz => navigation.navigate('StudentQuizAttempt', {quiz})} onOpenHomework={homework => navigation.navigate('StudentHomework', {homework})} /> : null}
     </DashboardShell>

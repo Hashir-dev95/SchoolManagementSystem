@@ -14,6 +14,8 @@ import { RequestContractError } from '../utils/request-validation';
 import { teacherAcademicContext } from './syllabus.service';
 import { AcademicResult } from '../models/academicResult';
 import { StaffLeave } from '../models/staffSelfService';
+import {LessonStudyMaterial} from '../models/lessonStudyMaterial';
+import {LESSON_STUDY_MATERIAL_APPROVAL_ENTITY} from '../models/approvalRequest';
 
 export const validateApprovalId = (value: string, field: string): void => {
   if (typeof value !== 'string' || !Types.ObjectId.isValid(value)) {
@@ -94,6 +96,9 @@ export const assertApprovalReferences = async (
         throw e;
       }
     }
+  } else if (request.entityType === LESSON_STUDY_MATERIAL_APPROVAL_ENTITY && request.approvalType === 'study_material') {
+    const material=request.entityId?await LessonStudyMaterial.findById(request.entityId).where({branchId,teacherId:request.requesterId,approvalRequestId:(request as unknown as {_id:unknown})._id}).read('primary').lean():null;
+    scoped=!!material&&material.status==='pending_review'&&material.submissions.some(value=>value.revision===request.studyMaterialRevision)&&material.submittedRevision===request.studyMaterialRevision;
   } else if (
     request.entityType === 'academic_result' &&
     request.approvalType === 'result'

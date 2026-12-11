@@ -31,6 +31,7 @@ import NotificationInboxScreen from '../screens/notifications/NotificationInboxS
 import PrincipalAppointmentsScreen from '../screens/principal/PrincipalAppointmentsScreen';
 import CounselorAppointmentAssignmentsScreen from '../screens/principal/CounselorAppointmentAssignmentsScreen';
 import HelpdeskStaffScreen from '../screens/helpdesk/HelpdeskStaffScreen';
+import PrincipalStudyMaterialReviewsScreen from '../screens/principal/PrincipalStudyMaterialReviewsScreen';
 
 export type PrincipalStackParamList = {
   Rooms: undefined;
@@ -63,6 +64,7 @@ export type PrincipalStackParamList = {
   Results: undefined;
   ResultModeration: {approvalId: string};
   Helpdesk: undefined;
+  PrincipalStudyMaterialReviews: undefined;
 };
 
 const Stack = createNativeStackNavigator<PrincipalStackParamList>();
@@ -87,6 +89,7 @@ export default function PrincipalNavigator() {
         options={{headerShown:true,title:'Attendance Review'}}
       />
       <Stack.Screen name="ApprovalDetail" component={ApprovalDetailScreen} />
+      <Stack.Screen name="PrincipalStudyMaterialReviews" component={PrincipalStudyMaterialReviewsScreen} options={{headerShown:true,title:'Study-material review'}} />
       <Stack.Screen name="ParentLeaveReview" component={PrincipalParentLeaveReviewScreen} options={{headerShown: true, title: 'Parent leave review'}} />
       <Stack.Screen name="PickupAuthorizationReviews" component={PrincipalPickupAuthorizationReviewScreen} options={{headerShown: true, title: 'Pickup Authorization Reviews'}} />
       <Stack.Screen name="CustodyRecords" component={PrincipalCustodyRecordsScreen} options={{headerShown:true,title:'Custody and Collector Records'}} />

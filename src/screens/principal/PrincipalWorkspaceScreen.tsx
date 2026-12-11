@@ -153,7 +153,8 @@ export default function PrincipalWorkspaceScreen() {
           />
         ) : activeTab === 'approvals' ? (
           <PrincipalApprovalsScreen onReview={openApproval} onOpenResults={() => navigation.navigate('Results')}
-            onOpenParentLeave={approvalId => navigation.navigate('ParentLeaveReview', { approvalId })} />
+            onOpenParentLeave={approvalId => navigation.navigate('ParentLeaveReview', { approvalId })}
+            onOpenStudyMaterials={() => navigation.navigate('PrincipalStudyMaterialReviews')} />
         ) : (
           <PrincipalInboxScreen onOpenNotice={openNotice} />
         )}

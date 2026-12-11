@@ -36,7 +36,7 @@ export default function TeacherLessonScreen(props: LessonScreenProps) {
     <LessonEditor key={`${classId}:${sectionId}:${subjectId}`} {...props} />
   );
 }
-function LessonEditor({ route }: LessonScreenProps) {
+function LessonEditor({ route,navigation }: LessonScreenProps) {
   const { accessToken } = useAuth();
   const { classId, sectionId, subjectId } = route.params;
   const [saved, setSaved] = useState(route.params.lesson);
@@ -293,6 +293,7 @@ function LessonEditor({ route }: LessonScreenProps) {
           setFeedback({kind: 'error', title: 'Unable to update lesson', message: e instanceof Error ? e.message : 'Please retry. Your input is retained.'});
         } finally { lock.current = false; setBusy(false); }
       }} /> : null}
+      {saved?.state === 'approved' ? <Button title="Study materials" variant="secondary" onPress={() => navigation.navigate('TeacherStudyMaterials',{lessonPlanId:saved.lessonPlanId})}/> : null}
       <SectionCard title="2. Syllabus Mapping">
         <Text style={formStyles.label}>
           {syllabus
