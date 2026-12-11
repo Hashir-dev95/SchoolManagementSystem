@@ -1,0 +1,85 @@
+import mongoose, {Types, type ClientSession} from 'mongoose';
+import HelpdeskTicket, {HELPDESK_CATEGORIES, type IHelpdeskTicket} from '../models/helpdeskTicket';
+import Branch from '../models/branch';
+import User from '../models/user';
+import Session from '../models/session';
+import {resolveVerifiedParentChild} from './parent-scope.service';
+import {resolveStudentReadScope} from './student-self-scope.service';
+import {currentAcademicActor, requireActiveAcademicBranch} from './teacher-scope.service';
+import type {JwtPayload} from './jwt.service';
+import {verifyAccessToken} from './jwt.service';
+import {enumField, objectBody, objectIdField, RequestContractError, textField} from '../utils/request-validation';
+import {PERMISSIONS} from '../constants/permissions';
+import {ROLE_PERMISSIONS} from '../constants/rolePermissions';
+const fail=(status:number,message:string)=>new RequestContractError(status,message);
+const hidden=()=>fail(404,'Helpdesk record is unavailable');
+type Scope={actor:JwtPayload;token:string;branchId:string;session?:ClientSession};
+
+async function assertIdentity(identity:JwtPayload|undefined,token:string,session?:ClientSession){
+  let jwt:JwtPayload;try{jwt=verifyAccessToken(token);}catch{throw fail(401,'Session is unavailable');}
+  if(!identity||jwt.userId!==identity.userId||jwt.role!==identity.role)throw fail(401,'Session is unavailable');
+  const login=await Session.findOne({token}).session(session??null).read('primary').lean();
+  if(!login||login.isRevoked||String(login.userId)!==identity.userId||login.role!==identity.role)throw fail(401,'Session is unavailable');
+  const user=await User.findOne({_id:identity.userId,role:identity.role,isActive:true}).session(session??null).read('primary').select('_id branchId').lean();
+  if(!user)throw fail(403,'Helpdesk access is unavailable');
+  return user;
+}
+async function requesterScope(identity:JwtPayload|undefined,token:string,session?:ClientSession):Promise<Scope>{
+  const user=await assertIdentity(identity,token,session);
+  if(identity?.role!=='parent'&&identity?.role!=='student')throw fail(403,'Helpdesk access is unavailable');
+  const branchId=await requireActiveAcademicBranch(user.branchId?.toString(),session);
+  return {actor:identity,token,branchId,session};
+}
+async function staffScope(identity:JwtPayload|undefined,token:string,branchId:string,session?:ClientSession):Promise<Scope>{
+  const user=await assertIdentity(identity,token,session);
+  if((identity?.role!=='principal'&&identity?.role!=='teacher')||String(user.branchId)!==branchId||!ROLE_PERMISSIONS[identity.role].includes(PERMISSIONS.HELPDESK_TICKETS_VIEW))throw fail(403,'Helpdesk access is unavailable');
+  await requireActiveAcademicBranch(branchId,session);
+  return {actor:identity,token,branchId,session};
+}
+async function validateParent(scope:Scope,studentId:unknown,enrollmentId?:unknown){
+  const actor=await currentAcademicActor(scope.actor);
+  const proof=await resolveVerifiedParentChild({actor,branchId:scope.branchId},studentId,scope.session);
+  if(enrollmentId&&String(proof.scope.enrollment._id)!==String(enrollmentId))throw hidden();
+  return proof;
+}
+async function validateStudent(scope:Scope,studentId?:unknown,enrollmentId?:unknown){
+  const current=await resolveStudentReadScope(scope.actor.userId,scope.branchId,scope.session);
+  if((studentId&&String(current.student._id)!==String(studentId))||(enrollmentId&&String(current.enrollment._id)!==String(enrollmentId)))throw hidden();
+  return current;
+}
+async function validateRequester(scope:Scope,row:IHelpdeskTicket){
+  if(String(row.branchId)!==scope.branchId||String(row.requesterId)!==scope.actor.userId)throw hidden();
+  if(scope.actor.role==='parent')await validateParent(scope,row.studentId?String(row.studentId):undefined,row.enrollmentId);
+  else if(scope.actor.role==='student')await validateStudent(scope,row.studentId,row.enrollmentId);
+  else throw hidden();
+}
+async function fence(scope:Scope,staffIds:string[]=[]){
+  const branch=await Branch.collection.updateOne({_id:new Types.ObjectId(scope.branchId),isActive:true},{$inc:{__v:1}},{session:scope.session});
+  if(!branch.matchedCount)throw fail(403,'Branch is unavailable');
+  const actor=await User.collection.updateOne({_id:new Types.ObjectId(scope.actor.userId),branchId:new Types.ObjectId(scope.branchId),role:scope.actor.role,isActive:true},{$inc:{__v:1}},{session:scope.session});
+  if(!actor.matchedCount)throw fail(403,'Actor is unavailable');
+  const login=await Session.findOne({token:scope.token}).session(scope.session??null).lean();
+  if(!login||login.isRevoked)throw fail(401,'Session is unavailable');
+  const sessionWrite=await Session.collection.updateOne({_id:login._id,token:scope.token,userId:new Types.ObjectId(scope.actor.userId),role:scope.actor.role,isRevoked:false},{$inc:{__v:1}},{session:scope.session});
+  if(!sessionWrite.matchedCount)throw fail(401,'Session is unavailable');
+  for(const id of new Set(staffIds)){
+    const assigned=await User.collection.updateOne({_id:new Types.ObjectId(id),branchId:new Types.ObjectId(scope.branchId),role:{$in:['principal','teacher']},isActive:true},{$inc:{__v:1}},{session:scope.session});
+    if(!assigned.matchedCount)throw fail(403,'Assigned staff authority is unavailable');
+  }
+}
+function dto(row:IHelpdeskTicket){return {_id:String(row._id),category:row.category,reportKind:row.reportKind,subject:row.subject,description:row.description,status:row.status,revision:row.revision,createdAt:row.createdAt,updatedAt:row.updatedAt,messages:row.messages.map(m=>({role:m.actorRole,body:m.body,createdAt:m.createdAt})),history:row.history.map(h=>({action:h.action,role:h.actorRole,message:h.message,createdAt:h.createdAt}))};}
+async function withTransaction<T>(fn:(session:ClientSession)=>Promise<T>):Promise<T>{const session=await mongoose.startSession();try{return await session.withTransaction(()=>fn(session),{readPreference:'primary',readConcern:{level:'snapshot'},writeConcern:{w:'majority'}});}catch(error){if(error instanceof mongoose.Error.VersionError)throw fail(409,'Ticket changed; refresh before retrying');const e=error as {code?:number};if(e.code===20)throw fail(503,'Helpdesk writes require a MongoDB replica set');throw error;}finally{await session.endSession();}}
+
+export async function createHelpdeskTicket(input:{identity:JwtPayload|undefined;token:string;studentId?:unknown;body:unknown}){
+ const scope=await requesterScope(input.identity,input.token);const body=objectBody(input.body,['category','reportKind','subject','description']);const category=enumField(body.category,'category',HELPDESK_CATEGORIES);if(category!=='lost_found'&&body.reportKind!==undefined)throw fail(400,'Report kind is only valid for Lost and Found');const reportKind=category==='lost_found'?enumField(body.reportKind,'report kind',['lost','found'] as const):undefined;const subject=textField(body.subject,'subject',120,3);const description=textField(body.description,'description',3000,1);
+ let studentId:string,enrollmentId:string;if(scope.actor.role==='parent'){if(!input.studentId)throw fail(400,'Student scope is required');const proof=await validateParent(scope,input.studentId);studentId=String(proof.scope.student._id);enrollmentId=String(proof.scope.enrollment._id);}else{const current=await validateStudent(scope);studentId=String(current.student._id);enrollmentId=String(current.enrollment._id);}
+ return withTransaction(async session=>{const current=await requesterScope(input.identity,input.token,session);if(current.branchId!==scope.branchId)throw fail(409,'School scope changed');if(current.actor.role==='parent')await validateParent(current,studentId,enrollmentId);else await validateStudent(current,studentId,enrollmentId);const now=new Date();const row=new HelpdeskTicket({_id:new Types.ObjectId(),branchId:new Types.ObjectId(scope.branchId),requesterId:new Types.ObjectId(scope.actor.userId),requesterRole:scope.actor.role,studentId:new Types.ObjectId(studentId),enrollmentId:new Types.ObjectId(enrollmentId),category,...(reportKind?{reportKind}:{}),subject,description,status:'open',revision:1,history:[{action:'created',actorId:new Types.ObjectId(scope.actor.userId),actorRole:scope.actor.role,createdAt:now}],messages:[]});await row.save({session});await fence(current);return dto(row);});
+}
+export async function listOwnHelpdeskTickets(identity:JwtPayload|undefined,token:string,childId?:unknown){const scope=await requesterScope(identity,token);let studentId:string;if(scope.actor.role==='parent'){const proof=await validateParent(scope,childId);studentId=String(proof.scope.student._id);}else{const current=await validateStudent(scope);studentId=String(current.student._id);}const rows=await HelpdeskTicket.find({branchId:scope.branchId,requesterId:scope.actor.userId,studentId}).sort({updatedAt:-1}).limit(100).read('primary');const items=[];for(const row of rows){try{await validateRequester(scope,row);items.push(dto(row));}catch(error){if(!(error instanceof RequestContractError&&error.status===404))throw error;}}return {items};}
+export async function readOwnHelpdeskTicket(identity:JwtPayload|undefined,token:string,id:unknown,childId?:unknown){const scope=await requesterScope(identity,token);if(scope.actor.role==='parent')await validateParent(scope,childId);const row=await HelpdeskTicket.findOne({_id:objectIdField(id,'ticket ID'),branchId:scope.branchId,requesterId:scope.actor.userId,...(scope.actor.role==='parent'?{studentId:objectIdField(childId,'student ID')}:{})}).read('primary');if(!row)throw hidden();await validateRequester(scope,row);return dto(row);}
+export async function postOwnHelpdeskReply(identity:JwtPayload|undefined,token:string,id:unknown,bodyValue:unknown,childId?:unknown){const body=objectBody(bodyValue,['message','expectedRevision']);const message=textField(body.message,'message',2000,1);if(!Number.isSafeInteger(body.expectedRevision)||Number(body.expectedRevision)<1)throw fail(400,'Invalid expected revision');return withTransaction(async session=>{const current=await requesterScope(identity,token,session);if(current.actor.role==='parent')await validateParent(current,childId);const row=await HelpdeskTicket.findOne({_id:objectIdField(id,'ticket ID'),branchId:current.branchId,requesterId:current.actor.userId,...(current.actor.role==='parent'?{studentId:objectIdField(childId,'student ID')}:{})}).session(session).read('primary');if(!row)throw hidden();await validateRequester(current,row);if(row.revision!==body.expectedRevision)throw fail(409,'Ticket changed; refresh before retrying');if(['resolved','closed'].includes(row.status))throw fail(409,'Ticket is closed; ask school staff to reopen it');const now=new Date();row.messages.push({actorId:new Types.ObjectId(current.actor.userId),actorRole:current.actor.role,body:message,createdAt:now} as never);row.history.push({action:'replied',actorId:new Types.ObjectId(current.actor.userId),actorRole:current.actor.role,createdAt:now} as never);row.revision+=1;await row.save({session});await fence(current);return dto(row);});}
+export async function listOpenFoundReports(identity:JwtPayload|undefined,token:string,childId?:unknown){const scope=await requesterScope(identity,token);if(scope.actor.role==='parent')await validateParent(scope,childId);else await validateStudent(scope);const rows=await HelpdeskTicket.find({branchId:scope.branchId,category:'lost_found',reportKind:'found',status:'open'}).sort({createdAt:-1}).limit(100).read('primary');return {items:rows.map(row=>({...dto(row),messages:[],history:[]}))};}
+export async function listStaffHelpdeskTickets(identity:JwtPayload|undefined,token:string,branch:string){const branchId=objectIdField(branch,'branch ID');await staffScope(identity,token,branchId);const filter:Record<string,unknown>={branchId};if(identity?.role==='teacher')filter.assignedTo=identity.userId;const rows=await HelpdeskTicket.find(filter).sort({updatedAt:-1}).limit(100).read('primary');return {items:rows.map(dto)};}
+export async function readStaffHelpdeskTicket(identity:JwtPayload|undefined,token:string,branch:string,id:unknown){const branchId=objectIdField(branch,'branch ID');await staffScope(identity,token,branchId);const filter:Record<string,unknown>={_id:objectIdField(id,'ticket ID'),branchId};if(identity?.role==='teacher')filter.assignedTo=identity.userId;const row=await HelpdeskTicket.findOne(filter).read('primary');if(!row)throw hidden();return dto(row);}
+export async function manageHelpdeskTicket(input:{identity:JwtPayload|undefined;token:string;branch:string;id:unknown;body:unknown}){const branchId=objectIdField(input.branch,'branch ID');const body=objectBody(input.body,['action','expectedRevision','message','assignedTo']);const action=enumField(body.action,'action',['assign','reply','resolve','reopen','review_claim','return_item','reject_claim'] as const);if(action!=='assign'&&body.assignedTo!==undefined)throw fail(400,'Assignee is only valid for assignment');if(!Number.isSafeInteger(body.expectedRevision)||Number(body.expectedRevision)<1)throw fail(400,'Invalid expected revision');const message=body.message===undefined?undefined:textField(body.message,'message',2000,1);const id=objectIdField(input.id,'ticket ID');return withTransaction(async session=>{const scope=await staffScope(input.identity,input.token,branchId,session);const filter:Record<string,unknown>={_id:id,branchId,...(input.identity?.role==='teacher'?{assignedTo:input.identity.userId}:{})};const row=await HelpdeskTicket.findOne(filter).session(session).read('primary');if(!row)throw hidden();if(row.revision!==body.expectedRevision)throw fail(409,'Ticket changed; refresh before retrying');const manager=input.identity?.role==='principal'&&ROLE_PERMISSIONS.principal.includes(PERMISSIONS.HELPDESK_TICKETS_MANAGE);const assignedResponder=input.identity?.role==='teacher'&&ROLE_PERMISSIONS.teacher.includes(PERMISSIONS.HELPDESK_TICKETS_RESPOND_ASSIGNED)&&String(row.assignedTo)===input.identity?.userId;if(!manager&&!assignedResponder)throw fail(403,'Ticket action is unavailable');const now=new Date();if(action==='assign'){if(!manager)throw fail(403,'Assignment is unavailable');const assignee=objectIdField(body.assignedTo,'assigned staff ID');const target=await User.findById(assignee).session(session).read('primary').select('branchId role isActive');if(!target||String(target.branchId)!==branchId||!['principal','teacher'].includes(target.role)||!target.isActive)throw fail(403,'Assignee is unavailable');row.assignedTo=new Types.ObjectId(assignee) as never;row.status='in_progress';}else if(action==='reply'){if(!message)throw fail(400,'Message is required');row.messages.push({actorId:new Types.ObjectId(input.identity!.userId),actorRole:input.identity!.role,body:message,createdAt:now} as never);}else if(action==='resolve'){if(['resolved','closed'].includes(row.status))throw fail(409,'Ticket is already resolved');row.status='resolved';}else if(action==='reopen'){if(!manager||row.status!=='resolved')throw fail(403,'Reopen is unavailable');row.status='reopened';}else{if(row.category!=='lost_found'||row.reportKind!=='found'||row.status!=='claim_review')throw fail(409,'Claim review is unavailable');if(action==='return_item'){if(!manager)throw fail(403,'Return confirmation is unavailable');row.status='closed';}else if(action==='reject_claim'){if(!manager)throw fail(403,'Claim decision is unavailable');row.status='open';row.claimedBy=undefined;}else if(action==='review_claim')row.status='claim_review';}row.history.push({action,actorId:new Types.ObjectId(input.identity!.userId),actorRole:input.identity!.role,...(message?{message}:{}),createdAt:now} as never);row.revision+=1;await row.save({session});await fence(scope,row.assignedTo?[String(row.assignedTo)]:[]);return dto(row);});}
+export async function claimFoundItem(identity:JwtPayload|undefined,token:string,id:unknown,bodyValue:unknown,childId?:unknown){const body=objectBody(bodyValue,['message']);const message=textField(body.message,'claim details',500,3);const before=await requesterScope(identity,token);if(before.actor.role==='parent')await validateParent(before,childId);else await validateStudent(before);return withTransaction(async session=>{const scope=await requesterScope(identity,token,session);if(scope.actor.role==='parent')await validateParent(scope,childId);else await validateStudent(scope);const row=await HelpdeskTicket.findOne({_id:objectIdField(id,'ticket ID'),branchId:scope.branchId,category:'lost_found',reportKind:'found',status:'open'}).session(session).read('primary');if(!row)throw hidden();if(String(row.requesterId)===scope.actor.userId)throw fail(403,'Reporters cannot claim their own report');const now=new Date();row.status='claim_review';row.claimedBy=new Types.ObjectId(scope.actor.userId);row.messages.push({actorId:new Types.ObjectId(scope.actor.userId),actorRole:scope.actor.role,body:message,createdAt:now} as never);row.history.push({action:'claim_submitted',actorId:new Types.ObjectId(scope.actor.userId),actorRole:scope.actor.role,createdAt:now} as never);row.revision+=1;await row.save({session});await fence(scope);return dto(row);});}

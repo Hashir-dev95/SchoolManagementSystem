@@ -267,6 +267,7 @@ function Workspace({ token,gateLink }: { token: string;gateLink?:GateLink }) {
             <Text style={styles.childContext}>
               {child.enrollment.schoolClass.name} · Section {child.enrollment.section.name} · {child.enrollment.academicPeriod.name}
             </Text>
+            <ParentActionRow title="Helpdesk & Lost and Found" description="Contact the school about this verified child" icon="?" onPress={() => navigation.navigate('ParentHelpdesk', {studentId: child.studentId, enrollmentId: child.enrollment.enrollmentId})} />
           </SectionCard>
           <SectionCard title="School overview">
             <Text style={styles.selectorHint}>
