@@ -30,6 +30,7 @@ import PrincipalCustodyRecordsScreen from '../screens/principal/PrincipalCustody
 import NotificationInboxScreen from '../screens/notifications/NotificationInboxScreen';
 import PrincipalAppointmentsScreen from '../screens/principal/PrincipalAppointmentsScreen';
 import CounselorAppointmentAssignmentsScreen from '../screens/principal/CounselorAppointmentAssignmentsScreen';
+import HelpdeskStaffScreen from '../screens/helpdesk/HelpdeskStaffScreen';
 
 export type PrincipalStackParamList = {
   Rooms: undefined;
@@ -61,6 +62,7 @@ export type PrincipalStackParamList = {
   SafetyDetail: { alertId: string };
   Results: undefined;
   ResultModeration: {approvalId: string};
+  Helpdesk: undefined;
 };
 
 const Stack = createNativeStackNavigator<PrincipalStackParamList>();
@@ -94,6 +96,7 @@ export default function PrincipalNavigator() {
       <Stack.Screen name="PickupAuthorizationReview" component={PrincipalPickupAuthorizationReviewScreen} options={{headerShown: true, title: 'Pickup authorization review'}} />
       <Stack.Screen name="NoticeDetail" component={NoticeDetailScreen} />
       <Stack.Screen name="Tasks" component={PrincipalTasksScreen} />
+      <Stack.Screen name="Helpdesk" component={HelpdeskStaffScreen} options={{headerShown:true,title:'School Helpdesk'}} />
       <Stack.Screen name="TaskDetail" component={PrincipalTaskDetailScreen} />
       <Stack.Screen name="AssignTask" component={AssignPrincipalTaskScreen} />
       <Stack.Screen

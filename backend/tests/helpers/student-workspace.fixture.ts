@@ -31,15 +31,15 @@ export async function put(
 export async function http(path: string, token = state.token, body?: unknown) {
   return apiHttp('/student/me' + path, token, body);
 }
-export async function apiHttp(path: string, token: string, body?: unknown) {
+export async function apiHttp(path: string, token: string, body?: unknown, method?: 'GET'|'POST'|'PATCH') {
   const response = await fetch(base + '/api' + path, {
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
-    ...(body === undefined
+    ...((body === undefined && method === undefined)
       ? {}
-      : { method: 'POST', body: JSON.stringify(body) }),
+      : { method: method ?? 'POST', ...(body === undefined ? {} : {body: JSON.stringify(body)}) }),
   });
   return { status: response.status, json: (await response.json()) as any };
 }

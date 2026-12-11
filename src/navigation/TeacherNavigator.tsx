@@ -28,6 +28,7 @@ import TeacherCatchUpScreen from '../screens/teacher/TeacherCatchUpScreen';
 import TeacherMarksScreen from '../screens/teacher/TeacherMarksScreen';
 import TeacherNotificationsScreen from '../screens/teacher/TeacherNotificationsScreen';
 import ChatWorkspaceScreen from '../screens/chat/ChatWorkspaceScreen';
+import HelpdeskStaffScreen from '../screens/helpdesk/HelpdeskStaffScreen';
 
 export type TeacherStackParamList = {
   TeacherLessonResources: {lessonPlanId:string};
@@ -58,6 +59,7 @@ export type TeacherStackParamList = {
   TeacherPeriod: { periodId: string; date: string };
   TeacherAttendanceQueue: undefined;
   TeacherAttendance: { periodId: string; date: string };
+  TeacherHelpdesk: undefined;
 };
 const Stack = createNativeStackNavigator<TeacherStackParamList>();
 
@@ -65,6 +67,7 @@ export default function TeacherNavigator() {
   return (
     <Stack.Navigator id="TeacherNavigator" initialRouteName="TeacherWorkspace">
       <Stack.Screen name="TeacherLessonResources" component={TeacherLessonResourcesScreen} options={{title:'Lesson resources'}}/>
+      <Stack.Screen name="TeacherHelpdesk" component={HelpdeskStaffScreen} options={{title:'Assigned Helpdesk'}} />
       <Stack.Screen
         name="TeacherLiveLesson"
         component={TeacherLiveLessonScreen}
