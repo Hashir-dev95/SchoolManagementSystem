@@ -38,10 +38,14 @@ export default function NotificationInboxScreen() {
   const { user } = useAuth();
   type Navigate = {
     (route:'ParentLeaveApplications',params:{applicationId:string;studentId:string;enrollmentId:string}):void;
+    (route:'ParentAppointments',params:{studentId?:string;appointmentId?:string}):void;
+    (route:'PrincipalAppointments',params?:undefined):void;
     (route:'ParentWorkspace',params:{gateStudentId:string;gateEnrollmentId:string;gateEventId:string}):void;
     (route: 'StudentChat' | 'ParentChat', params: {conversationId:string}): void;
     (route: 'ParentCustodyRecords', params: {recordId:string;scopeId:string;enrollmentId:string}): void;
     (route: 'ParentCollectorRecords', params: {recordId:string;scopeId:string;enrollmentId:string}): void;
+    (route: 'TeacherSelfService', params: {appointmentId:string}): void;
+    (route: 'CounselorAppointments', params: {appointmentId:string}): void;
     (route: 'CustodyRecords', params: {kind:'student'|'collector';scopeId:string;enrollmentId:string;recordId:string}): void;
   };
   const navigation = useNavigation<{navigate: Navigate}>();
@@ -67,6 +71,27 @@ export default function NotificationInboxScreen() {
     if(item.deepLink?.type==='gate_event'){
       const link=item.deepLink;if(user?.role!=='parent'||![link.targetId,link.scopeId,link.enrollmentId].every(value=>typeof value==='string'&&/^[a-fA-F0-9]{24}$/.test(value)))return false;
       navigation.navigate('ParentWorkspace',{gateStudentId:link.scopeId!,gateEnrollmentId:link.enrollmentId!,gateEventId:link.targetId});return true;
+    }
+    if (item.deepLink?.type === 'staff_appointment') {
+      const link = item.deepLink;
+      if (![link.targetId, link.scopeId, link.enrollmentId].every(value => typeof value === 'string' && /^[a-fA-F0-9]{24}$/.test(value))) return false;
+      if (user?.role === 'parent') {
+        navigation.navigate('ParentAppointments', { studentId: link.scopeId, appointmentId: link.targetId });
+        return true;
+      }
+      if (user?.role === 'teacher') {
+        navigation.navigate('TeacherSelfService', { appointmentId: link.targetId });
+        return true;
+      }
+      if (user?.role === 'principal') {
+        navigation.navigate('PrincipalAppointments');
+        return true;
+      }
+      if (user?.role === 'counselor') {
+        navigation.navigate('CounselorAppointments', { appointmentId: link.targetId });
+        return true;
+      }
+      return false;
     }
     if (item.deepLink?.type === 'student_custody_record' || item.deepLink?.type === 'collector_verification_record') {
       const link = item.deepLink;

@@ -6,6 +6,8 @@ import gateEventRoutes from './routes/gate-event.routes';
 import {gateAdministrationRouter, gateFoundationRouter, gateFoundationParseError} from './routes/gate-foundation.routes';
 import studentSelfRoutes from './routes/student-self.routes';
 import parentSelfRoutes from './routes/parent-self.routes';
+import parentAppointmentRoutes from './routes/parent-appointment.routes';
+import counselorAppointmentRoutes from './routes/counselor-appointment.routes';
 import financeRoutes, {createProviderCallbackRouter} from './routes/finance.routes';
 import notificationRoutes from './routes/notification.routes';
 import chatRoutes from './routes/chat.routes';
@@ -81,6 +83,8 @@ app.use('/api/student/me', studentSelfRoutes);
 // Specific Parent custody routes must precede parentSelfRoutes' terminal deny.
 app.use('/api/parent/me/children/:studentId/custody-records', parentCustodyRecordsRouter);
 app.use('/api/parent/me/pickup-authorizations/:authorizationId/collector-verification-records', parentCollectorRecordsRouter);
+app.use('/api/parent/me/children/:studentId/appointments', parentAppointmentRoutes);
+app.use('/api/counselor/appointments', counselorAppointmentRoutes);
 app.use('/api', leaveMedicalRoutes);
 app.use('/api/parent/me', parentSelfRoutes);
 app.use('/api/principal/custody-records', principalCustodyRecordsRouter);
@@ -172,6 +176,7 @@ const teacherAccountParseError: ErrorRequestHandler = (error, _req, res, next) =
   next(error);
 };
 app.use('/api/admin/teachers', teacherAccountParseError);
+app.use('/api/admin/counselors', teacherAccountParseError);
 
 // Scope parser failures to Principal APIs; leave bootstrap and other API error
 // behavior unchanged. Never echo submitted JSON or the parser's stack/message.

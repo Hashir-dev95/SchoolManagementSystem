@@ -681,6 +681,13 @@ const SuperAdminDashboardScreen = () => {
               onCreate={() => navigation.navigate('CreateTeacher')}
               onAssign={() => navigation.navigate('AssignTeacher')}
             />
+            {hasPermission(user?.role, PERMISSIONS.COUNSELORS_CREATE) ? <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Counselor administration</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Create Counselor" style={styles.toolCard} onPress={() => navigation.navigate('CreateCounselor')}>
+                <Text style={styles.toolCardTitle}>Create Counselor</Text>
+                <Text style={styles.toolCardText}>Provision a scoped Counselor account for an active branch.</Text>
+              </TouchableOpacity>
+            </View> : null}
             {hasPermission(user?.role, PERMISSIONS.PRINCIPALS_MANAGE) && (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>

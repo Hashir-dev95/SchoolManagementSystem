@@ -134,6 +134,8 @@ export default function PrincipalWorkspaceScreen() {
       <View style={styles.page}>
         {user?.role === 'principal' ? (
           <>
+            {hasPermission(user.role, PERMISSIONS.PRINCIPAL_APPOINTMENTS_VIEW) ? <Button title="School appointments" variant="secondary" onPress={() => navigation.navigate('PrincipalAppointments')} /> : null}
+            {hasPermission(user.role, PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE) ? <Button title="Counselor appointment scope" variant="secondary" onPress={() => navigation.navigate('CounselorAppointmentAssignments')} /> : null}
             <Button title="Pickup Authorization Reviews" variant="secondary" onPress={() => navigation.navigate('PickupAuthorizationReviews')} />
             <Button title="Early Exit Reviews" variant="secondary" onPress={() => navigation.navigate('EarlyExitReviews')} />
             <Button title="Notifications" variant="secondary" onPress={() => navigation.navigate('PrincipalNotifications')} />

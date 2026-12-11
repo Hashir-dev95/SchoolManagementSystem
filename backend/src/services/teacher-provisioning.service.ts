@@ -131,3 +131,50 @@ export const provisionTeacher = async (
     await session.endSession();
   }
 };
+
+export const provisionCounselor = async (
+  actorId: string,
+  token: string,
+  input: unknown,
+) => {
+  const body = teacherAccountBody(input);
+  if (!ROLE_PERMISSIONS.super_admin.includes(PERMISSIONS.COUNSELORS_CREATE))
+    throw new RequestContractError(403, 'Counselor account creation is not permitted');
+  const decoded = verifyAccessToken(token);
+  if (decoded.userId !== actorId || decoded.role !== 'super_admin')
+    throw new RequestContractError(403, 'Super Admin authority is required');
+  const session = await mongoose.startSession();
+  try {
+    return await session.withTransaction(async () => {
+      if (!ROLE_PERMISSIONS.super_admin.includes(PERMISSIONS.COUNSELORS_CREATE))
+        throw new RequestContractError(403, 'Counselor account creation is not permitted');
+      const login = await Session.collection.updateOne(
+        { token, userId: new mongoose.Types.ObjectId(actorId), role: 'super_admin', isRevoked: false },
+        { $inc: { __v: 1 } }, { session },
+      );
+      if (!login.matchedCount) throw new RequestContractError(401, 'Session is unavailable');
+      const actor = await User.collection.updateOne(
+        { _id: new mongoose.Types.ObjectId(actorId), role: 'super_admin', isActive: true, branchId: null },
+        { $inc: { __v: 1 } }, { session },
+      );
+      if (!actor.matchedCount) throw new RequestContractError(403, 'Super Admin authority is unavailable');
+      const branch = await Branch.collection.updateOne(
+        { _id: new mongoose.Types.ObjectId(body.branchId), isActive: true },
+        { $inc: { __v: 1 } }, { session },
+      );
+      if (!branch.matchedCount) throw new RequestContractError(404, 'Active branch is unavailable');
+      const user = await createUser({ ...body, role: 'counselor' }, { session });
+      if (!ROLE_PERMISSIONS.super_admin.includes(PERMISSIONS.COUNSELORS_CREATE))
+        throw new RequestContractError(403, 'Counselor account creation is not permitted');
+      return {
+        id: String(user._id), fullName: user.fullName, email: user.email,
+        role: 'counselor' as const, branchId: String(user.branchId),
+        isActive: user.isActive, createdAt: user.createdAt,
+      };
+    }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } });
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000 || (error instanceof Error && error.message === 'User with this email already exists'))
+      throw new RequestContractError(409, 'A user with this email already exists');
+    throw error;
+  } finally { await session.endSession(); }
+};

@@ -11,6 +11,7 @@ import TeacherNavigator from './TeacherNavigator';
 import StudentNavigator from './StudentNavigator';
 import ParentNavigator from './ParentNavigator';
 import FinanceNavigator from './FinanceNavigator';
+import CounselorNavigator from './CounselorNavigator';
 import GateFoundationScreen from '../screens/gate/GateFoundationScreen';
 import DeveloperPreview from '../devPreview/DeveloperPreview';
 const RoleNavigator = () => {
@@ -27,6 +28,8 @@ const RoleNavigator = () => {
       return <PrincipalNavigator />;
     case USER_ROLES.TEACHER:
       return <TeacherNavigator />;
+    case USER_ROLES.COUNSELOR:
+      return <CounselorNavigator />;
     case USER_ROLES.STUDENT:
       return <StudentNavigator />;
     case USER_ROLES.PARENT:

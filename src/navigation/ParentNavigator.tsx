@@ -8,10 +8,12 @@ import NotificationInboxScreen from '../screens/notifications/NotificationInboxS
 import ChatWorkspaceScreen from '../screens/chat/ChatWorkspaceScreen';
 import ParentCustodyRecordsScreen from '../screens/parent/ParentCustodyRecordsScreen';
 import ParentCollectorRecordsScreen from '../screens/parent/ParentCollectorRecordsScreen';
+import ParentAppointmentsScreen from '../screens/parent/ParentAppointmentsScreen';
 import { colors, typography } from '../theme/hiraDashboard';
 export type ParentStackParamList = {
   ParentWorkspace: {gateStudentId:string;gateEnrollmentId:string;gateEventId:string}|undefined;
   ParentLeaveApplications: {applicationId:string;studentId:string;enrollmentId:string}|undefined;
+  ParentAppointments: { studentId?: string; appointmentId?: string } | undefined;
   ParentPickupPersons: undefined;
   ParentEarlyExitRequests: undefined;
   ParentCustodyRecords: {recordId?: string; scopeId?: string; enrollmentId?: string} | undefined;
@@ -23,6 +25,7 @@ const Stack = createNativeStackNavigator<ParentStackParamList>();
 export default function ParentNavigator() {
   return (
     <Stack.Navigator
+      id="ParentNavigator"
       initialRouteName="ParentWorkspace"
       screenOptions={{
         headerStyle: { backgroundColor: colors.background },
@@ -39,6 +42,7 @@ export default function ParentNavigator() {
       <Stack.Screen name="ParentPickupPersons" component={ParentPickupPersonsScreen} options={{ title: 'Pickup Persons' }} />
       <Stack.Screen name="ParentCustodyRecords" component={ParentCustodyRecordsScreen} options={{title: 'Custody records'}} />
       <Stack.Screen name="ParentCollectorRecords" component={ParentCollectorRecordsScreen} options={{title: 'Collector records'}} />
+      <Stack.Screen name="ParentAppointments" component={ParentAppointmentsScreen} options={{title: 'PTM appointments'}} />
       <Stack.Screen
         name="ParentLeaveApplications"
         component={ParentLeaveApplicationsScreen}

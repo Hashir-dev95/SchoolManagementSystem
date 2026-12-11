@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import {principalPickupRouter} from './pickup-authorization.routes';
 import {principalEarlyExitRouter} from './early-exit.routes';
+import principalAppointmentRoutes from './principal-appointment.routes';
+import principalCounselorAppointmentAssignmentRoutes from './principal-counselor-appointment-assignment.routes';
 
 import { authenticateToken } from '../middleware/auth.middleware';
 import { requireBranchScope } from '../middleware/branch.middleware';
@@ -23,6 +25,8 @@ import {
   getTaskAssigneesController,
 } from '../controllers/principal-task.controller';
 const router = Router();
+router.use('/appointments', principalAppointmentRoutes);
+router.use('/counselor-appointment-assignments', principalCounselorAppointmentAssignmentRoutes);
 router.use('/pickup-authorizations', principalPickupRouter);
 router.use('/early-exit-requests', principalEarlyExitRouter);
 

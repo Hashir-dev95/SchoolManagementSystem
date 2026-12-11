@@ -32,7 +32,7 @@ import ChatWorkspaceScreen from '../screens/chat/ChatWorkspaceScreen';
 export type TeacherStackParamList = {
   TeacherLessonResources: {lessonPlanId:string};
   TeacherLiveLesson: { periodId: string; date: string };
-  TeacherSelfService: undefined;
+  TeacherSelfService: { appointmentId?: string } | undefined;
   TeacherAcademic: TeacherTupleIds;
   TeacherDelivery: { lessonPlanId: string };
   TeacherOccurrenceLessons: { periodId: string; date: string };
@@ -63,7 +63,7 @@ const Stack = createNativeStackNavigator<TeacherStackParamList>();
 
 export default function TeacherNavigator() {
   return (
-    <Stack.Navigator initialRouteName="TeacherWorkspace">
+    <Stack.Navigator id="TeacherNavigator" initialRouteName="TeacherWorkspace">
       <Stack.Screen name="TeacherLessonResources" component={TeacherLessonResourcesScreen} options={{title:'Lesson resources'}}/>
       <Stack.Screen
         name="TeacherLiveLesson"

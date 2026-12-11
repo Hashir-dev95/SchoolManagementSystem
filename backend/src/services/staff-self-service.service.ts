@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { notifyAppointmentParty } from './parent-appointment.service';
+import { syncAppointmentReminders } from './appointment-reminders.service';
 import { Types, type ClientSession } from 'mongoose';
 import ApprovalRequest from '../models/approvalRequest';
 import Student from '../models/student';
@@ -9,6 +11,8 @@ import {
   StaffDocument,
   StaffAppointment,
   StaffSelfServiceReceipt,
+  hasStaffAppointmentHistoryCapacity,
+  type StaffAppointmentHistoryEventInput,
 } from '../models/staffSelfService';
 import { PERMISSIONS, type Permission } from '../constants/permissions';
 import {
@@ -353,19 +357,20 @@ async function studentContext(
   },
 ) {
   if (!row.studentId) return undefined;
-  const tuple = scope.tuples.find(
+  const tuples = scope.tuples.filter(
     t =>
       t.classId === String(row.classId) &&
       t.sectionId === String(row.sectionId) &&
-      t.subjectId === String(row.subjectId),
+      (!row.subjectId || t.subjectId === String(row.subjectId)),
   );
-  if (!tuple) throw missing();
-  const roster = await getTeacherRoster(identity, tuple);
-  const student = roster.students.find(
-    s => s.studentId === String(row.studentId),
-  );
-  if (!student) throw missing();
-  return { tuple, student };
+  for (const tuple of tuples) {
+    const roster = await getTeacherRoster(identity, tuple);
+    const student = roster.students.find(
+      s => s.studentId === String(row.studentId),
+    );
+    if (student) return { tuple, student };
+  }
+  throw missing();
 }
 export async function appointmentStudents(identity: Identity) {
   const scope = await staffScope(
@@ -384,7 +389,7 @@ export async function appointmentStudents(identity: Identity) {
         context: `${tuple.className} / ${tuple.sectionName} / ${tuple.subjectName}`,
       });
   }
-  return { items, parentBookingSupported: false };
+  return { items, parentBookingSupported: true };
 }
 type Appointment = NonNullable<
   Awaited<ReturnType<typeof StaffAppointment.findOne>>
@@ -395,6 +400,9 @@ async function appointmentDTO(
   row: Appointment,
 ) {
   const context = await studentContext(identity, scope, row);
+  const parent = row.parentUserId
+    ? await User.findOne().where('_id').equals(String(row.parentUserId)).where('role').equals('parent').where('branchId').equals(scope.branchId).where('isActive').equals(true).select('fullName').read('primary').lean()
+    : null;
   return {
     appointmentId: String(row._id),
     title: row.title,
@@ -404,6 +412,9 @@ async function appointmentDTO(
     status: row.status,
     revision: row.revision,
     studentName: context?.student.fullName ?? null,
+    parentName: parent?.fullName ?? null,
+    parentReason: row.parentReason ?? null,
+    privateFollowUp: row.privateFollowUp ?? null,
     context: context
       ? `${context.tuple.className} / ${context.tuple.sectionName} / ${context.tuple.subjectName}`
       : null,
@@ -420,8 +431,9 @@ export async function listStaffAppointments(identity: Identity, id?: unknown) {
   const scope = await staffScope(identity, PERMISSIONS.STAFF_APPOINTMENTS_VIEW);
   const rows = await StaffAppointment.find({
     ...owner(scope),
+    staffRole: 'teacher',
     ...(id === undefined ? {} : { _id: objectIdField(id, 'appointment ID') }),
-  })
+  }).select('+parentReason +privateFollowUp')
     .read('primary')
     .sort({ date: 1, startTime: 1 });
   const items = [];
@@ -445,7 +457,7 @@ export async function listStaffAppointments(identity: Identity, id?: unknown) {
     timezone: schoolTimezone(),
     today: schoolToday(),
     time: schoolDateTime().time,
-    parentBookingSupported: false,
+    parentBookingSupported: true,
   };
 }
 function timeRange(body: Record<string, unknown>) {
@@ -478,6 +490,7 @@ async function noOverlap(
   if (
     await StaffAppointment.exists({
       ...owner(scope),
+      staffRole: 'teacher',
       ...(except ? { _id: { $ne: except } } : {}),
       status: { $in: ['available', 'confirmed'] },
       date: range.date,
@@ -513,6 +526,7 @@ export async function offerStaffSlot(
       if (prev) {
         const row = await StaffAppointment.findOne({
           ...owner(scope),
+          staffRole: 'teacher',
           _id: prev.resultId,
         }).session(session);
         if (!row) throw missing();
@@ -520,15 +534,19 @@ export async function offerStaffSlot(
       }
       future(range);
       await noOverlap(scope, session, range);
+      const offeredEvent = { action: 'offered' as const, ...range, createdAt: new Date(), actorUserId: new Types.ObjectId(scope.actorId) };
+      if (!hasStaffAppointmentHistoryCapacity(0, offeredEvent, 'ordinary'))
+        throw conflict('Appointment history event is invalid');
       const [row] = await StaffAppointment.create(
         [
           {
             ...owner(scope),
+            staffRole: 'teacher',
             title,
             ...range,
             status: 'available',
             revision: 1,
-            history: [{ action: 'offered', ...range, createdAt: new Date() }],
+            history: [offeredEvent],
           },
         ],
         { session },
@@ -542,7 +560,7 @@ export async function changeStaffAppointment(
   identity: Identity,
   token: string,
   id: unknown,
-  action: 'confirm' | 'reschedule' | 'cancel' | 'complete',
+  action: 'confirm' | 'reschedule' | 'cancel' | 'complete' | 'private-follow-up' | 'no-show' | 'correct-no-show',
   raw: unknown,
 ) {
   const allowed =
@@ -550,6 +568,10 @@ export async function changeStaffAppointment(
       ? ['studentId', 'classId', 'sectionId', 'subjectId']
       : action === 'reschedule'
       ? ['date', 'startTime', 'endTime']
+      : action === 'private-follow-up'
+      ? ['privateFollowUp']
+      : action === 'no-show' || action === 'correct-no-show'
+      ? ['reason']
       : [];
   const body = objectBody(raw, [...allowed, 'revision', 'clientOperationId']);
   const expected = revision(body.revision),
@@ -561,6 +583,7 @@ export async function changeStaffAppointment(
   );
   const initialRow = await StaffAppointment.findOne({
     ...owner(initial),
+    staffRole: 'teacher',
     _id: appointmentId,
   }).read('primary');
   if (!initialRow) throw missing();
@@ -588,7 +611,8 @@ export async function changeStaffAppointment(
     requested ?? initialRow,
   );
   const range = action === 'reschedule' ? timeRange(body) : undefined;
-  const fp = fingerprint(action, { appointmentId, expected, requested, range });
+  const noShowReason = action === 'no-show' || action === 'correct-no-show' ? textField(body.reason, action === 'no-show' ? 'no-show reason' : 'correction reason', 500, 3) : undefined;
+  const fp = fingerprint(action, { appointmentId, expected, requested, range, noShowReason });
   return withTeacherCommunication(
     identity,
     token,
@@ -597,8 +621,9 @@ export async function changeStaffAppointment(
     async (session, scope) => {
       const row = await StaffAppointment.findOne({
         ...owner(scope),
+        staffRole: 'teacher',
         _id: appointmentId,
-      }).session(session);
+      }).select('+parentReason +privateFollowUp').session(session);
       if (!row) throw missing();
       if (context) {
         await communicationFence(
@@ -621,7 +646,7 @@ export async function changeStaffAppointment(
       if (prev) return appointmentDTO(identity, scope, row);
       if (row.revision !== expected)
         throw conflict('Meeting changed. Reload before trying again');
-      if (!['available', 'confirmed'].includes(row.status))
+      if (action === 'correct-no-show' ? row.status !== 'no_show' : !['available', 'confirmed'].includes(row.status))
         throw conflict('This meeting is no longer editable');
       if (action === 'confirm') {
         if (row.status !== 'available')
@@ -637,7 +662,7 @@ export async function changeStaffAppointment(
       } else if (action === 'cancel') {
         future(row);
         row.status = 'cancelled';
-      } else {
+      } else if (action === 'complete') {
         const now = schoolDateTime();
         if (
           row.status !== 'confirmed' ||
@@ -646,22 +671,62 @@ export async function changeStaffAppointment(
         )
           throw conflict('Only a finished confirmed meeting can be completed');
         row.status = 'completed';
+      } else if (action === 'no-show') {
+        const now = schoolDateTime();
+        if (
+          row.status !== 'confirmed' ||
+          row.date > now.date ||
+          (row.date === now.date && row.endTime > now.time)
+        )
+          throw conflict('Only a finished confirmed meeting can be recorded as no-show');
+        row.status = 'no_show';
+      } else if (action === 'correct-no-show') {
+        row.status = 'no_show_corrected';
+      } else {
+        if (row.status !== 'confirmed' || !row.parentUserId)
+          throw conflict('Private follow-up is available only for a confirmed Parent meeting');
+        row.privateFollowUp = textField(body.privateFollowUp, 'private follow-up', 2000, 0);
       }
-      row.revision++;
-      row.history.push({
-        action:
-          action === 'confirm'
-            ? 'confirmed'
-            : action === 'reschedule'
+      const historyAction: StaffAppointmentHistoryEventInput['action'] =
+        action === 'confirm'
+          ? 'confirmed'
+          : action === 'reschedule'
             ? 'rescheduled'
-            : row.status,
+            : action === 'cancel'
+              ? 'cancelled'
+              : action === 'complete'
+                ? 'completed'
+                : action === 'no-show'
+                  ? 'no_show'
+                  : action === 'correct-no-show'
+                    ? 'no_show_corrected'
+                    : 'private_followup_updated';
+      const historyEvent: StaffAppointmentHistoryEventInput = {
+        action: historyAction,
         date: row.date,
         startTime: row.startTime,
         endTime: row.endTime,
         createdAt: new Date(),
-      });
+        actorUserId: new Types.ObjectId(scope.actorId),
+        ...(noShowReason ? { reason: noShowReason } : {}),
+      };
+      const historyTransition = action === 'no-show' ? 'no-show' : ['cancel', 'complete', 'correct-no-show'].includes(action) ? 'terminal' : 'ordinary';
+      if (!hasStaffAppointmentHistoryCapacity(row.history.length, historyEvent, historyTransition))
+        throw conflict('Appointment history capacity requires a terminal action or supported archive');
+      row.revision++;
+      row.history.push(historyEvent);
       await row.save({ session });
+      if (action !== 'private-follow-up') await syncAppointmentReminders(session, row);
       await saveReceipt(scope, session, op, fp, row._id);
+      if (row.parentUserId && row.enrollmentId && ['cancel', 'reschedule'].includes(action)) {
+        const event = action === 'reschedule' ? 'appointment_rescheduled' : 'appointment_cancelled';
+        try {
+          await notifyAppointmentParty(session, row, row.parentUserId, 'parent', event);
+        } catch (error) {
+          if (!(error instanceof RequestContractError && [403, 404].includes(error.status))) throw error;
+        }
+        await notifyAppointmentParty(session, row, row.teacherId, 'teacher', event);
+      }
       return appointmentDTO(identity, scope, row);
     },
   );

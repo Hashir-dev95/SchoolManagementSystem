@@ -27,6 +27,8 @@ import {
 import { useTeacherResource } from './useTeacherResource';
 import { useTimetableAction } from './useTimetableAction';
 import { LoadState, styles } from './teacherUi';
+import type { TeacherStackParamList } from '../../navigation/TeacherNavigator';
+import type { RouteProp } from '@react-navigation/native';
 
 const tabs = ['Leave', 'Payslips', 'Documents', 'PTM / Appointments'] as const;
 const localStyles = StyleSheet.create({ tabs: { gap: 8 } });
@@ -51,7 +53,7 @@ function Badge({ status }: { status: string }) {
   );
 }
 
-export default function TeacherSelfServiceScreen() {
+export default function TeacherSelfServiceScreen({ route }: { route?: RouteProp<TeacherStackParamList, 'TeacherSelfService'> } = {}) {
   const { user, accessToken } = useAuth();
   const canView = hasPermission(
     user?.role,
@@ -73,15 +75,21 @@ export default function TeacherSelfServiceScreen() {
     load,
     'This staff record is unavailable or you no longer have access.',
   );
+  useEffect(() => {
+    const id = route?.params?.appointmentId;
+    const item = id ? resource.data?.appointments.items.find(value => value.appointmentId === id) : undefined;
+    if (item) setDetail(item);
+  }, [resource.data, route?.params?.appointmentId]);
   const action = useTimetableAction(`staff:${accessToken}`, resource.refresh);
   const [tab, setTab] = useState<(typeof tabs)[number]>('Leave');
   const [dialog, setDialog] = useState<
-    'leave' | 'slot' | 'reschedule' | 'confirm' | 'cancel' | 'complete' | null
+    'leave' | 'slot' | 'reschedule' | 'confirm' | 'cancel' | 'complete' | 'private-follow-up' | 'no-show' | 'correct-no-show' | null
   >(null);
   const [selected, setSelected] = useState<Appointment | null>(null);
   const [detail, setDetail] = useState<Appointment | null>(null);
   const [leaveType, setLeaveType] = useState('personal'),
     [reason, setReason] = useState('');
+  const [privateFollowUp, setPrivateFollowUp] = useState('');
   const [startDate, setStartDate] = useState(''),
     [endDate, setEndDate] = useState('');
   const [title, setTitle] = useState(''),
@@ -129,6 +137,7 @@ export default function TeacherSelfServiceScreen() {
     setSelected(null);
     setStudents([]);
     setReason('');
+    setPrivateFollowUp('');
     setValidation(null);
     retryOperation.current = null;
     studentGeneration.current++;
@@ -166,6 +175,7 @@ export default function TeacherSelfServiceScreen() {
     setEndTime(item?.endTime ?? '');
     setTitle('');
     setReason('');
+    setPrivateFollowUp(item?.privateFollowUp ?? '');
     setStartDate('');
     setEndDate('');
     setStudent('');
@@ -208,6 +218,15 @@ export default function TeacherSelfServiceScreen() {
           ? { title: title.trim() }
           : { revision: selected!.revision }),
       };
+    } else if (dialog === 'private-follow-up') {
+      if (privateFollowUp.length > 2000) {
+        setValidation('Private follow-up must be 2,000 characters or fewer.');
+        return;
+      }
+      body = { revision: selected!.revision, privateFollowUp };
+    } else if (dialog === 'no-show' || dialog === 'correct-no-show') {
+      if (reason.trim().length < 3) { setValidation('Enter a reason of at least 3 characters.'); return; }
+      body = { revision: selected!.revision, reason: reason.trim() };
     } else {
       body = { revision: selected!.revision };
       if (dialog === 'confirm' && student) {
@@ -275,8 +294,14 @@ export default function TeacherSelfServiceScreen() {
       ? 'Reschedule meeting'
       : dialog === 'confirm'
       ? 'Confirm meeting'
+      : dialog === 'private-follow-up'
+      ? 'Private staff follow-up'
       : dialog === 'complete'
       ? 'Complete meeting'
+      : dialog === 'no-show'
+      ? 'Record no-show'
+      : dialog === 'correct-no-show'
+      ? 'Correct no-show record'
       : 'Cancel meeting';
   return (
     <DashboardShell
@@ -484,8 +509,7 @@ export default function TeacherSelfServiceScreen() {
             <SectionCard title="Slots & meetings">
               <Text style={styles.muted}>
                 School time: {data.appointments.timezone}. PTM meetings use your
-                currently assigned students. Parent self-booking is not
-                available.
+                currently assigned students. Parent bookings are bound to a verified child and active class assignment.
               </Text>
               {canManage ? (
                 <Button
@@ -510,6 +534,8 @@ export default function TeacherSelfServiceScreen() {
                         {item.studentName} · {item.context}
                       </Text>
                     ) : null}
+                    {item.parentName ? <Text style={styles.body}>Parent: {item.parentName}</Text> : null}
+                    {item.parentReason ? <Text style={styles.body}>Meeting reason: {item.parentReason}</Text> : null}
                     <Button
                       title={`Meeting history: ${item.title}`}
                       variant="secondary"
@@ -538,15 +564,20 @@ export default function TeacherSelfServiceScreen() {
                           onPress={() => open('cancel', item)}
                         />
                         {item.status === 'confirmed' ? (
-                          <Button
-                            title={`Complete: ${item.title}`}
-                            disabled={action.pending}
-                            variant="secondary"
-                            onPress={() => open('complete', item)}
-                          />
+                          <>
+                            {item.parentName ? <Button title="Private staff follow-up" disabled={action.pending} variant="secondary" onPress={() => open('private-follow-up', item)} /> : null}
+                            <Button
+                              title={`Complete: ${item.title}`}
+                              disabled={action.pending}
+                              variant="secondary"
+                              onPress={() => open('complete', item)}
+                            />
+                            <Button title={`Record no-show: ${item.title}`} disabled={action.pending} variant="secondary" onPress={() => open('no-show', item)} />
+                          </>
                         ) : null}
                       </>
                     ) : null}
+                    {canManage && item.status === 'no_show' ? <Button title={`Correct no-show: ${item.title}`} disabled={action.pending} variant="secondary" onPress={() => open('correct-no-show', item)} /> : null}
                   </SectionCard>
                 ))
               )}
@@ -711,6 +742,14 @@ export default function TeacherSelfServiceScreen() {
             {selected?.endTime}
           </Text>
         ) : null}
+        {dialog === 'private-follow-up' ? <>
+          <Text style={styles.body}>Only the assigned Teacher can read this note. It is not included in Parent appointment details or notification previews.</Text>
+          <TextInput accessibilityLabel="Private staff follow-up" multiline maxLength={2000} value={privateFollowUp} onChangeText={setPrivateFollowUp} editable={!action.pending} style={formStyles.input} />
+        </> : null}
+        {dialog === 'no-show' || dialog === 'correct-no-show' ? <>
+          <Text style={styles.body}>{dialog === 'no-show' ? 'Record that this confirmed meeting was missed after its scheduled end. Student attendance is not changed.' : 'Record a reasoned correction; the original no-show event remains in history.'}</Text>
+          <TextInput accessibilityLabel={dialog === 'no-show' ? 'No-show reason' : 'No-show correction reason'} multiline maxLength={500} value={reason} onChangeText={setReason} editable={!action.pending} style={formStyles.input} />
+        </> : null}
       </AdminDialog>
       <AdminDialog
         visible={!!detail && !!data}
@@ -722,6 +761,7 @@ export default function TeacherSelfServiceScreen() {
             {label(h.action)} · {h.date} {h.startTime}–{h.endTime}
           </Text>
         ))}
+        {detail?.privateFollowUp ? <SectionCard title="Private staff follow-up"><Text style={styles.body}>{detail.privateFollowUp}</Text></SectionCard> : null}
       </AdminDialog>
     </DashboardShell>
   );

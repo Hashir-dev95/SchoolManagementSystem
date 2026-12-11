@@ -15,13 +15,21 @@ import Section from '../src/models/section';
 import Subject from '../src/models/subject';
 import TeacherAssignment from '../src/models/teacherAssignment';
 import { StudentEnrollment } from '../src/models/studentEnrollment';
+import { AppointmentReminder } from '../src/models/appointmentReminder';
+import { Notification } from '../src/models/notification';
 import ApprovalRequest from '../src/models/approvalRequest';
 import {
   StaffLeave,
   StaffPayslip,
   StaffDocument,
   StaffAppointment,
+  StaffSelfServiceReceipt,
   ensureStaffSelfServiceIndexes,
+  hasStaffAppointmentHistoryCapacity,
+  STAFF_APPOINTMENT_HISTORY_EVENT_MAX_BYTES,
+  STAFF_APPOINTMENT_HISTORY_MAX_EVENTS,
+  STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT,
+  type StaffAppointmentHistoryEventInput,
 } from '../src/models/staffSelfService';
 import { PERMISSIONS } from '../src/constants/permissions';
 import { ROLE_PERMISSIONS } from '../src/constants/rolePermissions';
@@ -119,6 +127,22 @@ const change = (extra = {}) => ({
   clientOperationId: 'change_operation_00001',
   ...extra,
 });
+const historyEvent = (action: StaffAppointmentHistoryEventInput['action'] = 'rescheduled'): StaffAppointmentHistoryEventInput => ({
+  action,
+  date: day(),
+  startTime: '10:00',
+  endTime: '11:00',
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  actorUserId: teacher?.id ?? '000000000000000000000001',
+});
+const historyFixture = (length: number, actorId: string, date = day()) => Array.from({ length }, (_, index) => ({
+  action: index === 0 ? 'offered' as const : 'rescheduled' as const,
+  date,
+  startTime: '10:00',
+  endTime: '11:00',
+  createdAt: new Date(1_700_000_000_000 + index),
+  actorUserId: actorId,
+}));
 const createSlot = async (extra = {}) => {
   const r = await http(root + '/appointments/slots', teacher, slot(extra));
   assert.equal(r.status, 200, r.raw);
@@ -161,8 +185,11 @@ before(async () => {
 });
 beforeEach(async () => {
   ROLE_PERMISSIONS.teacher = [...grants];
-  for (const model of Object.values(mongoose.models))
-    await model.collection.deleteMany({});
+  // Use the isolated test database's native collections for fixture cleanup.
+  // Some protected custody/evidence models deliberately reject direct writes
+  // through their Mongoose collection wrappers, even when no records exist.
+  for (const collection of await mongoose.connection.db!.collections())
+    await collection.deleteMany({});
   branch = String(
     (
       await Branch.create({
@@ -522,6 +549,182 @@ test('slot creation and retry retain one record', async () => {
     409,
   );
 });
+test('appointment history bounds ordinary updates, reserves terminal paths, and bounds event payloads', () => {
+  const event = historyEvent();
+  assert.equal(hasStaffAppointmentHistoryCapacity(STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT - 1, event, 'ordinary'), true);
+  assert.equal(hasStaffAppointmentHistoryCapacity(STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT, event, 'ordinary'), false);
+  assert.equal(hasStaffAppointmentHistoryCapacity(STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT, event, 'terminal'), true);
+  assert.equal(hasStaffAppointmentHistoryCapacity(STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT, { ...event, action: 'no_show' }, 'no-show'), true);
+  assert.equal(hasStaffAppointmentHistoryCapacity(STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT + 1, { ...event, action: 'no_show_corrected' }, 'terminal'), true);
+  assert.equal(hasStaffAppointmentHistoryCapacity(STAFF_APPOINTMENT_HISTORY_MAX_EVENTS, event, 'ordinary'), false);
+  // Existing over-threshold rows may still append a finite, status-authorized terminal transition.
+  assert.equal(hasStaffAppointmentHistoryCapacity(STAFF_APPOINTMENT_HISTORY_MAX_EVENTS, event, 'terminal'), true);
+  assert.equal(hasStaffAppointmentHistoryCapacity(STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT - 1, { ...event, reason: 'x'.repeat(501) }, 'ordinary'), false);
+  assert.equal(hasStaffAppointmentHistoryCapacity(STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT - 1, { ...event, startTime: '25:00' }, 'ordinary'), false);
+  assert.equal(hasStaffAppointmentHistoryCapacity(STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT - 1, { ...event, reason: 'x'.repeat(STAFF_APPOINTMENT_HISTORY_EVENT_MAX_BYTES) }, 'ordinary'), false);
+});
+
+test('Teacher appointment writers deny ordinary mutations at capacity but preserve cancel, complete, and no-show correction', async () => {
+  const pastDate = addScheduleDays(day(), -3);
+  const atCapacity = async (status: 'available' | 'confirmed', date = day()) => {
+    const row = await StaffAppointment.create({
+      branchId: branch,
+      teacherId: teacher.id,
+      title: 'Synthetic bounded-history appointment',
+      date,
+      startTime: '10:00',
+      endTime: '11:00',
+      status,
+      revision: STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT,
+      parentUserId: other.id,
+      history: historyFixture(STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT, teacher.id, date),
+    });
+    return row;
+  };
+
+  const ordinary = await atCapacity('confirmed');
+  const stateBefore = await StaffAppointment.findById(ordinary._id).lean();
+  const sideEffectsBefore = {
+    notifications: await Notification.countDocuments({ sourceId: ordinary._id }),
+    reminders: await AppointmentReminder.countDocuments({ appointmentId: ordinary._id }),
+  };
+  const deniedReschedule = await http(`${root}/appointments/${ordinary._id}/reschedule`, teacher, {
+    revision: ordinary.revision,
+    clientOperationId: 'capacity_teacher_reschedule_denied_01',
+    date: addScheduleDays(day(), 1),
+    startTime: '12:00',
+    endTime: '13:00',
+  });
+  assert.equal(deniedReschedule.status, 409, deniedReschedule.raw);
+  const denied = await http(`${root}/appointments/${ordinary._id}/private-follow-up`, teacher, {
+    revision: ordinary.revision,
+    clientOperationId: 'capacity_teacher_followup_denied_01',
+    privateFollowUp: 'A bounded synthetic private note',
+  });
+  assert.equal(denied.status, 409, denied.raw);
+  const afterDenied = await StaffAppointment.findById(ordinary._id).lean();
+  assert.equal(afterDenied?.revision, stateBefore?.revision);
+  assert.equal(afterDenied?.status, stateBefore?.status);
+  assert.deepEqual(afterDenied?.history, stateBefore?.history);
+  assert.equal(await StaffSelfServiceReceipt.countDocuments({ clientOperationId: 'capacity_teacher_reschedule_denied_01' }), 0);
+  assert.equal(await StaffSelfServiceReceipt.countDocuments({ clientOperationId: 'capacity_teacher_followup_denied_01' }), 0);
+  assert.equal(await Notification.countDocuments({ sourceId: ordinary._id }), sideEffectsBefore.notifications);
+  assert.equal(await AppointmentReminder.countDocuments({ appointmentId: ordinary._id }), sideEffectsBefore.reminders);
+
+  const cancelable = await atCapacity('confirmed');
+  const unauthorized = await http(`${root}/appointments/${cancelable._id}/cancel`, other, {
+    revision: cancelable.revision,
+    clientOperationId: 'capacity_teacher_unauthorized_cancel_01',
+  });
+  assert.equal(unauthorized.status, 404);
+  assert.equal((await StaffAppointment.findById(cancelable._id))?.history.length, STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT);
+  const cancelled = await http(`${root}/appointments/${cancelable._id}/cancel`, teacher, {
+    revision: cancelable.revision,
+    clientOperationId: 'capacity_teacher_cancel_01',
+  });
+  assert.equal(cancelled.status, 200, cancelled.raw);
+  assert.equal(cancelled.data.status, 'cancelled');
+  assert.equal(cancelled.data.history.length, STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT + 1);
+
+  const completable = await atCapacity('confirmed', pastDate);
+  const completed = await http(`${root}/appointments/${completable._id}/complete`, teacher, {
+    revision: completable.revision,
+    clientOperationId: 'capacity_teacher_complete_01',
+  });
+  assert.equal(completed.status, 200, completed.raw);
+  assert.equal(completed.data.status, 'completed');
+  assert.equal(completed.data.history.length, STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT + 1);
+
+  const noShowRow = await atCapacity('confirmed', pastDate);
+  const original = (await StaffAppointment.findById(noShowRow._id).select('+history.reason').lean())?.history;
+  const noShow = await http(`${root}/appointments/${noShowRow._id}/no-show`, teacher, {
+    revision: noShowRow.revision,
+    clientOperationId: 'capacity_teacher_no_show_01',
+    reason: 'Synthetic test reason',
+  });
+  assert.equal(noShow.status, 200, noShow.raw);
+  assert.equal(noShow.data.history.length, STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT + 1);
+  const corrected = await http(`${root}/appointments/${noShowRow._id}/correct-no-show`, teacher, {
+    revision: noShow.data.revision,
+    clientOperationId: 'capacity_teacher_correct_no_show_01',
+    reason: 'Synthetic correction',
+  });
+  assert.equal(corrected.status, 200, corrected.raw);
+  assert.equal(corrected.data.status, 'no_show_corrected');
+  assert.equal(corrected.data.history.length, STAFF_APPOINTMENT_HISTORY_MAX_EVENTS);
+  const persistedAfterCorrection = await StaffAppointment.findById(noShowRow._id).select('+history.reason').lean();
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(persistedAfterCorrection?.history.slice(0, STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT))),
+    JSON.parse(JSON.stringify(original)),
+  );
+  const expectedPublicHistory = original?.map(({ action, date, startTime, endTime, createdAt }) => ({ action, date, startTime, endTime, createdAt }));
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(corrected.data.history.slice(0, STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT))),
+    JSON.parse(JSON.stringify(expectedPublicHistory)),
+  );
+  assert.equal(corrected.data.history.every((item: { actorUserId?: string }) => item.actorUserId === undefined), true);
+  assert.equal(corrected.data.history.every((item: { reason?: string }) => item.reason === undefined), true);
+  assert.equal(persistedAfterCorrection?.history.at(-2)?.action, 'no_show');
+  assert.equal(String(persistedAfterCorrection?.history.at(-2)?.actorUserId), teacher.id);
+  assert.equal(persistedAfterCorrection?.history.at(-1)?.action, 'no_show_corrected');
+  assert.equal(String(persistedAfterCorrection?.history.at(-1)?.actorUserId), teacher.id);
+  const terminalSideEffectsBefore = {
+    notifications: await Notification.countDocuments({ sourceId: noShowRow._id }),
+    reminders: await AppointmentReminder.countDocuments({ appointmentId: noShowRow._id }),
+  };
+  const duplicateCorrection = await http(`${root}/appointments/${noShowRow._id}/correct-no-show`, teacher, {
+    revision: corrected.data.revision,
+    clientOperationId: 'capacity_teacher_correct_no_show_twice_01',
+    reason: 'Must not reopen or correct twice',
+  });
+  assert.equal(duplicateCorrection.status, 409);
+  const unchanged = await StaffAppointment.findById(noShowRow._id).lean();
+  assert.equal(unchanged?.history.length, STAFF_APPOINTMENT_HISTORY_MAX_EVENTS);
+  assert.equal(unchanged?.revision, corrected.data.revision);
+  assert.equal(unchanged?.status, 'no_show_corrected');
+  assert.equal(await StaffSelfServiceReceipt.countDocuments({ clientOperationId: 'capacity_teacher_correct_no_show_twice_01' }), 0);
+  assert.equal(await Notification.countDocuments({ sourceId: noShowRow._id }), terminalSideEffectsBefore.notifications);
+  assert.equal(await AppointmentReminder.countDocuments({ appointmentId: noShowRow._id }), terminalSideEffectsBefore.reminders);
+});
+
+test('concurrent Teacher ordinary actions cannot consume reserved terminal history capacity', async () => {
+  const row = await StaffAppointment.create({
+    branchId: branch,
+    teacherId: teacher.id,
+    title: 'Synthetic concurrent capacity appointment',
+    date: day(),
+    startTime: '10:00',
+    endTime: '11:00',
+    status: 'confirmed',
+    parentUserId: other.id,
+    revision: STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT - 1,
+    history: historyFixture(STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT - 1, teacher.id),
+  });
+  const [note, reschedule] = await Promise.all([
+    http(`${root}/appointments/${row._id}/private-follow-up`, teacher, {
+      revision: row.revision,
+      clientOperationId: 'capacity_concurrent_note_01',
+      privateFollowUp: 'Synthetic bounded note',
+    }),
+    http(`${root}/appointments/${row._id}/reschedule`, teacher, {
+      revision: row.revision,
+      clientOperationId: 'capacity_concurrent_reschedule_01',
+      date: addScheduleDays(day(), 1),
+      startTime: '12:00',
+      endTime: '13:00',
+    }),
+  ]);
+  assert.deepEqual([note.status, reschedule.status].sort(), [200, 409]);
+  const current = await StaffAppointment.findById(row._id).lean();
+  assert.equal(current?.revision, row.revision + 1);
+  assert.equal(current?.history.length, STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT);
+  const terminal = await http(`${root}/appointments/${row._id}/cancel`, teacher, {
+    revision: current!.revision,
+    clientOperationId: 'capacity_concurrent_terminal_cancel_01',
+  });
+  assert.equal(terminal.status, 200, terminal.raw);
+  assert.equal(terminal.data.history.length, STAFF_APPOINTMENT_HISTORY_ORDINARY_LIMIT + 1);
+});
 test('overlap conflicts; adjacent slots are valid', async () => {
   await createSlot();
   for (const [index, [startTime, endTime]] of [
@@ -751,7 +954,7 @@ test('PTM uses assigned roster; unrelated/foreign Student and guardian claims de
   };
   const candidates = await http(root + '/appointment-students');
   assert.equal(candidates.data.items.length, 1);
-  assert.equal(candidates.data.parentBookingSupported, false);
+  assert.equal(candidates.data.parentBookingSupported, true);
   const foreignPupil = await new Student({
     userId: student.id,
     branchId: foreign,

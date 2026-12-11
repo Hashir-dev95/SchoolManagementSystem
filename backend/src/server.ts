@@ -2,8 +2,10 @@ import 'dotenv/config';
 import { ensureParentLeaveMedicalIndexes } from './models/parentLeaveMedicalEvidence';
 import {once} from 'node:events';
 import {ensureStaffSelfServiceIndexes} from './models/staffSelfService';
+import {ensureCounselorAppointmentAssignmentIndexes} from './models/counselorAppointmentAssignment';
 import {ensureLiveLessonIndexes} from './models/liveLessonSession';
 import {liveLessonService} from './services/live-lesson.service';
+import {configuredAppointmentReminderOffsets, startAppointmentReminderWorker} from './services/appointment-reminders.service';
 import {ensureAttendanceAmendmentIndexes} from './models/attendanceAmendment';
 import {Syllabus} from './models/syllabus';
 import {LessonPlan} from './models/lessonPlan';
@@ -73,6 +75,8 @@ const startServer = async (): Promise<void> => {
   if (!process.env.JWT_SECRET) {
     throw new StartupError('Set JWT_SECRET in backend/.env or the process environment.');
   }
+  try { configuredAppointmentReminderOffsets(); }
+  catch { throw new StartupError('APPOINTMENT_REMINDER_OFFSETS_MINUTES must contain up to five whole-minute offsets from 1 to 10080.'); }
 
   startupStep = 'connecting to MongoDB';
   await connectDatabase();
@@ -86,6 +90,7 @@ const startServer = async (): Promise<void> => {
   await initializeRequiredIndexes('finance.ensureIndexes', ensureFinanceIndexes);
   await initializeRequiredIndexes('academicSetup.ensureIndexes', ensureAcademicSetupIndexes);
   await initializeRequiredIndexes('staffSelfService.ensureIndexes', ensureStaffSelfServiceIndexes);
+  await initializeRequiredIndexes('counselorAppointmentAssignments.ensureIndexes', ensureCounselorAppointmentAssignmentIndexes);
   await initializeRequiredIndexes('parentLeave.ensureIndexes', ensureParentLeaveApplicationIndexes);
   await initializeRequiredIndexes('parentLeaveMedical.ensureIndexes', ensureParentLeaveMedicalIndexes);
   await initializeRequiredIndexes('gateFoundation.ensureIndexes', ensureGateFoundationIndexes);
@@ -146,6 +151,7 @@ const startServer = async (): Promise<void> => {
     }).finally(() => { classroomMaintenance = false; });
   }, 10000);
   classroomTimer.unref();
+  startAppointmentReminderWorker();
 };
 
 startServer().catch(async (error: unknown) => {

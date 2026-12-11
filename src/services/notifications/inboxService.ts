@@ -21,7 +21,8 @@ export type NotificationDeepLink = {
     | 'submission_review'
     | 'catch_up_item'
     | 'student_custody_record'
-    | 'collector_verification_record';
+    | 'collector_verification_record'
+    | 'staff_appointment';
   targetId: string;
   scopeId?: string;
   enrollmentId?: string;

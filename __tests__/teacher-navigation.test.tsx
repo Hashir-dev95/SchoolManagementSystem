@@ -12,6 +12,7 @@ jest.mock('../src/context/AuthContext', () => ({
 }));
 jest.mock('@react-navigation/native', () => ({
   NavigationContainer: 'NavigationContainer',
+  useFocusEffect: () => undefined,
 }));
 jest.mock('@react-navigation/native-stack', () => ({
   createNativeStackNavigator: () => ({
@@ -70,6 +71,7 @@ test('authenticated Teacher enters the Teacher stack with no duplicate route own
       .findAll(node => String(node.type) === 'StackScreen')
       .map(node => node.props.name),
   ).toEqual([
+    'TeacherLessonResources',
     'TeacherLiveLesson',
     'TeacherDelivery',
     'TeacherOccurrenceLessons',

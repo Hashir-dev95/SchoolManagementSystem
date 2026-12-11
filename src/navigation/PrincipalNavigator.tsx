@@ -28,6 +28,8 @@ import AcademicSetupScreen from '../screens/admin/AcademicSetupScreen';
 import TimetableAdminScreen from '../screens/admin/TimetableAdminScreen';
 import PrincipalCustodyRecordsScreen from '../screens/principal/PrincipalCustodyRecordsScreen';
 import NotificationInboxScreen from '../screens/notifications/NotificationInboxScreen';
+import PrincipalAppointmentsScreen from '../screens/principal/PrincipalAppointmentsScreen';
+import CounselorAppointmentAssignmentsScreen from '../screens/principal/CounselorAppointmentAssignmentsScreen';
 
 export type PrincipalStackParamList = {
   Rooms: undefined;
@@ -37,6 +39,8 @@ export type PrincipalStackParamList = {
   AcademicSetup: undefined;
   AssignTeacher: {teacherId?: string} | undefined;
   PrincipalWorkspace: undefined;
+  PrincipalAppointments: undefined;
+  CounselorAppointmentAssignments: undefined;
   AttendanceReview: { approvalId: string };
   Attendance: undefined;
   AttendanceSession: {periodId:string;date:string;mode?:AttendanceView};
@@ -73,6 +77,8 @@ export default function PrincipalNavigator() {
         name="PrincipalWorkspace"
         component={PrincipalWorkspaceScreen}
       />
+      <Stack.Screen name="PrincipalAppointments" component={PrincipalAppointmentsScreen} options={{headerShown:true,title:'School appointments'}} />
+      <Stack.Screen name="CounselorAppointmentAssignments" component={CounselorAppointmentAssignmentsScreen} options={{headerShown:true,title:'Counselor appointment scope'}} />
       <Stack.Screen
         name="AttendanceReview"
         component={PrincipalAttendanceReviewScreen}

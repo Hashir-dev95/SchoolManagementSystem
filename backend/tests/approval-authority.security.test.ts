@@ -462,20 +462,29 @@ test('Principal dangerous permissions are removed, supporting reads and Super Ad
   for (const permission of [PERMISSIONS.PRINCIPAL_DASHBOARD_VIEW, PERMISSIONS.PRINCIPAL_APPROVALS_MANAGE, PERMISSIONS.PRINCIPAL_TASKS_MANAGE, PERMISSIONS.STUDENTS_VIEW, PERMISSIONS.FINANCE_VIEW, PERMISSIONS.RESULTS_VIEW]) {
     assert.equal(ROLE_PERMISSIONS.principal.includes(permission), true);
   }
-  // Role-specific safety/class reads must not broaden Super Admin; trusted
-  // Teacher assignment management is an intentional administrative grant.
+  // Role-specific safety/class reads and staff appointment authority must not
+  // broaden Super Admin. Counselor provisioning remains an explicit admin grant.
   assert.deepEqual(ROLE_PERMISSIONS.super_admin, Object.values(PERMISSIONS).filter(permission =>
     (!permission.startsWith('gate.') || [PERMISSIONS.GATE_REGISTRY_MANAGE, PERMISSIONS.GATE_ASSIGNMENTS_MANAGE, PERMISSIONS.GATE_OPERATORS_PROVISION, PERMISSIONS.GATE_CUSTODY_MANAGE].some(grant => grant === permission)) &&
     !permission.startsWith('liveLesson.') &&
+    !permission.startsWith('counselor.appointments.') &&
     !permission.startsWith('staff.') &&
     !permission.startsWith('teacher.academic.') && !permission.startsWith('teacher.lessons.') &&
     !permission.startsWith('teacher.assessments.') &&
     !permission.startsWith('teacher.notices.') && !permission.startsWith('teacher.work.') &&
     permission !== PERMISSIONS.PRINCIPAL_SAFETY_VIEW && permission !== PERMISSIONS.PRINCIPAL_SAFETY_MANAGE &&
     permission !== PERMISSIONS.PRINCIPAL_CUSTODY_RECORDS_REVIEW &&
+    permission !== PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE &&
     permission !== PERMISSIONS.TEACHER_CLASSES_VIEW && permission !== PERMISSIONS.TEACHER_TIMETABLE_VIEW &&
     permission !== PERMISSIONS.TEACHER_ATTENDANCE_VIEW && permission !== PERMISSIONS.TEACHER_ATTENDANCE_MANAGE &&
     permission !== PERMISSIONS.TEACHER_TIMETABLE_ACKNOWLEDGE && permission !== PERMISSIONS.TEACHER_TIMETABLE_ISSUE));
+  assert.equal(ROLE_PERMISSIONS.super_admin.includes(PERMISSIONS.COUNSELORS_CREATE), true);
+  assert.equal(ROLE_PERMISSIONS.super_admin.includes(PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE), false);
+  assert.equal(ROLE_PERMISSIONS.super_admin.includes(PERMISSIONS.COUNSELOR_APPOINTMENTS_VIEW), false);
+  assert.equal(ROLE_PERMISSIONS.super_admin.includes(PERMISSIONS.COUNSELOR_APPOINTMENTS_MANAGE_OWN), false);
+  assert.equal(ROLE_PERMISSIONS.principal.includes(PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE), true);
+  assert.equal(ROLE_PERMISSIONS.counselor.includes(PERMISSIONS.COUNSELOR_APPOINTMENTS_VIEW), true);
+  assert.equal(ROLE_PERMISSIONS.counselor.includes(PERMISSIONS.COUNSELOR_APPOINTMENTS_MANAGE_OWN), true);
   assert.equal(ROLE_PERMISSIONS.principal.includes(PERMISSIONS.PRINCIPAL_CUSTODY_RECORDS_REVIEW), true);
   assert.equal(ROLE_PERMISSIONS.super_admin.includes(PERMISSIONS.PRINCIPAL_CUSTODY_RECORDS_REVIEW), false);
   for (const role of ['parent', 'teacher', 'student', 'finance', 'gate_staff'] as const)

@@ -15,11 +15,13 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
   [USER_ROLES.SUPER_ADMIN]: Object.values(PERMISSIONS).filter(permission =>
     (!permission.startsWith('gate.') || gateAdministrationPermissions.includes(permission)) &&
     !permission.startsWith('liveLesson.') &&
+    !permission.startsWith('counselor.appointments.') &&
     !permission.startsWith('staff.') && !permission.startsWith('teacher.academic.') && !permission.startsWith('teacher.lessons.') &&
     !permission.startsWith('teacher.assessments.') &&
     !permission.startsWith('teacher.notices.') && !permission.startsWith('teacher.work.') &&
     permission !== PERMISSIONS.PRINCIPAL_SAFETY_VIEW && permission !== PERMISSIONS.PRINCIPAL_SAFETY_MANAGE &&
     permission !== PERMISSIONS.PRINCIPAL_CUSTODY_RECORDS_REVIEW &&
+    permission !== PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE &&
     permission !== PERMISSIONS.TEACHER_CLASSES_VIEW && permission !== PERMISSIONS.TEACHER_TIMETABLE_VIEW &&
     permission !== PERMISSIONS.TEACHER_ATTENDANCE_VIEW && permission !== PERMISSIONS.TEACHER_ATTENDANCE_MANAGE &&
     permission !== PERMISSIONS.TEACHER_TIMETABLE_ACKNOWLEDGE && permission !== PERMISSIONS.TEACHER_TIMETABLE_ISSUE),
@@ -50,6 +52,9 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     PERMISSIONS.PRINCIPAL_TASKS_MANAGE,
     PERMISSIONS.PRINCIPAL_SAFETY_VIEW,
     PERMISSIONS.PRINCIPAL_SAFETY_MANAGE,
+    PERMISSIONS.PRINCIPAL_APPOINTMENTS_VIEW,
+    PERMISSIONS.PRINCIPAL_APPOINTMENTS_MANAGE_OWN,
+    PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE,
 
     PERMISSIONS.TEACHERS_VIEW,
     PERMISSIONS.TEACHERS_CREATE,
@@ -99,6 +104,11 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     PERMISSIONS.RESULTS_VIEW,
 
     PERMISSIONS.REPORTS_VIEW,
+  ],
+
+  [USER_ROLES.COUNSELOR]: [
+    PERMISSIONS.COUNSELOR_APPOINTMENTS_VIEW,
+    PERMISSIONS.COUNSELOR_APPOINTMENTS_MANAGE_OWN,
   ],
 
   [USER_ROLES.STUDENT]: [

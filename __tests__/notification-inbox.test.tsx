@@ -732,3 +732,27 @@ test('Parent leave decision notification re-reads owned notification and opens e
     enrollmentId,
   });
 });
+
+test.each([
+  ['parent', 'ParentAppointments', { studentId: 'abcdef0123456789abcdef02', appointmentId: 'abcdef0123456789abcdef01' }],
+  ['teacher', 'TeacherSelfService', { appointmentId: 'abcdef0123456789abcdef01' }],
+  ['counselor', 'CounselorAppointments', { appointmentId: 'abcdef0123456789abcdef01' }],
+] as const)('%s appointment notification re-reads its authenticated detail before navigation', async (role, route, params) => {
+  mockUser = { ...mockUser!, role };
+  const linked = {
+    ...item,
+    deepLink: {
+      type: 'staff_appointment' as const,
+      targetId: 'abcdef0123456789abcdef01',
+      scopeId: 'abcdef0123456789abcdef02',
+      enrollmentId: 'abcdef0123456789abcdef03',
+    },
+  };
+  service.list.mockResolvedValue(page({ items: [linked] }));
+  service.get.mockResolvedValue(linked);
+  const tree = await mount();
+  await press(tree, 'Open School update');
+  expect(service.get).toHaveBeenCalledWith('token1', 'own1');
+  expect(mockNavigate).toHaveBeenCalledWith(route, params);
+  expect(service.markRead).not.toHaveBeenCalled();
+});
