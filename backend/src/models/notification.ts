@@ -16,6 +16,7 @@ export const NOTIFICATION_RECIPIENT_ROLES = [
   'student',
   'parent',
   'principal',
+  'counselor',
   'finance',
 ] as const;
 export const NOTIFICATION_SOURCE_TYPES = [
@@ -35,6 +36,7 @@ export const NOTIFICATION_SOURCE_TYPES = [
   'parent_student_link',
   'student_custody_record',
   'collector_verification_record',
+  'staff_appointment',
   'system',
 ] as const;
 export const NOTIFICATION_DEEP_LINKS = [
@@ -48,6 +50,7 @@ export const NOTIFICATION_DEEP_LINKS = [
   'catch_up_item',
   'student_custody_record',
   'collector_verification_record',
+  'staff_appointment',
   'none',
 ] as const;
 

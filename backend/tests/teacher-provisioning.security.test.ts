@@ -66,8 +66,11 @@ before(async () => {
 });
 beforeEach(async () => {
   ROLE_PERMISSIONS.super_admin = [...grants];
+  // This suite owns an isolated MongoMemoryReplSet. Delete through its raw
+  // database handles so unrelated model-level production mutation guards do
+  // not make cross-suite test cleanup depend on trusted service permits.
   for (const model of Object.values(mongoose.models))
-    await model.collection.deleteMany({});
+    await mongoose.connection.db!.collection(model.collection.name).deleteMany({});
   branchId = String(
     (
       await Branch.create({

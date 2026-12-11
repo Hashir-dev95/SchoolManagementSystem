@@ -295,6 +295,7 @@ function Workspace({ token,gateLink }: { token: string;gateLink?:GateLink }) {
         <ParentSectionLabel title="School services" subtitle="Requests and records for your family" />
         <View style={styles.actionList}>
           <ParentActionRow title="Leave applications" description="Create and track leave requests" icon="◷" onPress={() => navigation.navigate('ParentLeaveApplications')} />
+          <ParentActionRow title="PTM appointments" description="View Teacher availability and manage Parent-Teacher meetings" icon="▣" onPress={() => navigation.navigate('ParentAppointments')} />
           <ParentActionRow title="Student custody records" description="Manage private custody documents and history" icon="▤" onPress={() => navigation.navigate('ParentCustodyRecords')} />
           <ParentActionRow title="Pickup Persons" description="Manage proposed pickup people" icon="♧" onPress={() => navigation.navigate('ParentPickupPersons')} />
           <ParentActionRow title="Early Exit Requests" description="Send and follow up on an early exit request" icon="↗" onPress={() => navigation.navigate('ParentEarlyExitRequests')} />

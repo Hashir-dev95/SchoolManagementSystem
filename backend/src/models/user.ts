@@ -4,6 +4,7 @@ export const USER_ROLES = {
   SUPER_ADMIN: 'super_admin',
   PRINCIPAL: 'principal',
   TEACHER: 'teacher',
+  COUNSELOR: 'counselor',
   STUDENT: 'student',
   PARENT: 'parent',
   FINANCE: 'finance',
@@ -24,7 +25,7 @@ export interface IUser extends Document {
   phone?: string;
   password: string;
   role: UserRole;
-  branchId?: Schema.Types.ObjectId;
+  branchId?: Schema.Types.ObjectId | null;
   isActive: boolean;
   bootstrapKey?: 'super-admin';
   createdAt: Date;

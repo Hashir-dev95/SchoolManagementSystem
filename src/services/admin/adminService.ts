@@ -212,6 +212,17 @@ interface BranchesResponse {
 }
 
 export const adminService = {
+  getCounselorBranches: (accessToken: string) =>
+    apiClient.request<{success: boolean; data: {id: string; name: string; code: string}[]}>(
+      '/admin/counselors/branches', {token: accessToken},
+    ),
+  createCounselor: (accessToken: string, payload: {fullName: string; email: string; password: string; branchId: string}) =>
+    apiClient.request<{success: boolean; message: string; data: {id: string; role: 'counselor'; branchId: string}}>(
+      '/admin/counselors', {method: 'POST', token: accessToken, body: {
+        fullName: payload.fullName, email: payload.email,
+        password: payload.password, branchId: payload.branchId,
+      }},
+    ),
   getTeacherBranches: (accessToken: string) =>
     apiClient.request<{success: boolean; data: {id: string; name: string; code: string}[]}>(
       '/admin/teachers/branches', {token: accessToken},

@@ -148,7 +148,7 @@ router.post(
   requirePermission(PERMISSIONS.STAFF_APPOINTMENTS_MANAGE_OWN),
   handle(req => offerStaffSlot(req.user, token(req), req.body)),
 );
-for (const action of ['confirm', 'reschedule', 'cancel', 'complete'] as const)
+for (const action of ['confirm', 'reschedule', 'cancel', 'complete', 'private-follow-up', 'no-show', 'correct-no-show'] as const)
   router.post(
     `/appointments/:id/${action}`,
     requirePermission(PERMISSIONS.STAFF_APPOINTMENTS_MANAGE_OWN),

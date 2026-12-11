@@ -97,7 +97,7 @@ const initial = (): SelfServiceData => ({
     timezone: 'Asia/Karachi',
     today: '2026-10-19',
     time: '12:00',
-    parentBookingSupported: false,
+    parentBookingSupported: true,
   },
 });
 const trees: Renderer.ReactTestRenderer[] = [];

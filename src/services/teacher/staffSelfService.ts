@@ -36,6 +36,9 @@ export interface Appointment {
   status: string;
   revision: number;
   studentName: string | null;
+  parentName?: string | null;
+  parentReason?: string | null;
+  privateFollowUp?: string | null;
   context: string | null;
   history: {
     action: string;
@@ -103,7 +106,7 @@ export const staffSelfService = {
   change: (
     token: string,
     id: string,
-    action: 'confirm' | 'reschedule' | 'cancel' | 'complete',
+    action: 'confirm' | 'reschedule' | 'cancel' | 'complete' | 'private-follow-up' | 'no-show' | 'correct-no-show',
     body: unknown,
   ) =>
     request<Appointment>(
