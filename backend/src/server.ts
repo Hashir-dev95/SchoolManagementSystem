@@ -49,6 +49,7 @@ import {ensureCollectorIdentityVerificationIndexes} from './models/collectorIden
 import {ensureCustodySafetyNotificationIndexes} from './services/custody-safety-notification.service';
 import {describeIndexStartupFailure, type IndexStartupFailureDiagnostic} from './services/index-startup-diagnostics';
 import {ensureHelpdeskIndexes} from './models/helpdeskTicket';
+import {ensureStudyToolIndexes} from './services/study-tools.service';
 
 class StartupError extends Error {}
 const configuredPort = process.env.PORT || '5000';
@@ -108,6 +109,7 @@ const startServer = async (): Promise<void> => {
   await initializeRequiredIndexes('collectorIdentityVerification.ensureIndexes', ensureCollectorIdentityVerificationIndexes);
   await initializeRequiredIndexes('custodySafetyNotifications.ensureIndexes', ensureCustodySafetyNotificationIndexes);
   await initializeRequiredIndexes('helpdeskTickets.ensureIndexes', ensureHelpdeskIndexes);
+  await initializeRequiredIndexes('studyTools.ensureIndexes', ensureStudyToolIndexes);
   await initializeRequiredIndexes('liveLesson.ensureIndexes', ensureLiveLessonIndexes);
   await initializeRequiredIndexes('teacherAccount.ensureIndex', ensureTeacherAccountIndex);
   await initializeRequiredIndexes('attendanceAmendment.ensureIndexes', ensureAttendanceAmendmentIndexes);

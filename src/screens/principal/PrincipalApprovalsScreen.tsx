@@ -22,6 +22,7 @@ interface PrincipalApprovalsScreenProps {
   onReview: (request: ApprovalRequest) => void;
   onOpenResults?: () => void;
   onOpenParentLeave?: (approvalId: string) => void;
+  onOpenStudyMaterials?: () => void;
 }
 
 const entityLabel = (type: string) =>
@@ -66,6 +67,7 @@ export default function PrincipalApprovalsScreen({
   onReview,
   onOpenResults,
   onOpenParentLeave,
+  onOpenStudyMaterials,
 }: PrincipalApprovalsScreenProps) {
   const { accessToken } = useAuth();
   const [requests, setRequests] = useState<ApprovalRequest[]>([]);
@@ -144,6 +146,7 @@ export default function PrincipalApprovalsScreen({
         title={lessonHistory ? 'Lesson History & Coverage' : 'A thoughtful second look.'}
         subtitle={lessonHistory ? 'Read lesson decisions and actual delivery evidence in your branch.' : 'Review the requests that keep your school moving.'}
       />
+      {onOpenStudyMaterials ? <SectionCard title="Lesson study materials"><Text style={styles.muted}>Review manually authored notes and flashcards before they are made available to students.</Text><Button title="Study-material review" variant="secondary" onPress={onOpenStudyMaterials}/></SectionCard> : null}
       {onOpenResults ? <SectionCard title="Results"><Text style={styles.muted}>Reopen approved results awaiting publication, review pending marks or view published results.</Text><Button title="Results / Awaiting Publication" variant="secondary" onPress={onOpenResults} /></SectionCard> : null}
       {!lessonHistory && onOpenParentLeave ? <PrincipalParentLeaveQueue onOpen={onOpenParentLeave} /> : null}
       <SectionCard title={lessonHistory ? 'Reviewed and submitted lessons' : 'Approval inbox'}>

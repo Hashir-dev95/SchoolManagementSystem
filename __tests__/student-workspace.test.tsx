@@ -169,6 +169,8 @@ test('Student navigator starts at canonical workspace and retains both live less
     'StudentCatchUps',
     'StudentCatchUpDetail',
     'StudentLearningResources',
+    'StudentHelpdesk',
+    'StudentStudyTools',
   ]);
 });
 test('profile and placement display real self-service enrollment data', async () => {

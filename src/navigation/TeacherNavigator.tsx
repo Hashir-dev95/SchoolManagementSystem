@@ -29,9 +29,11 @@ import TeacherMarksScreen from '../screens/teacher/TeacherMarksScreen';
 import TeacherNotificationsScreen from '../screens/teacher/TeacherNotificationsScreen';
 import ChatWorkspaceScreen from '../screens/chat/ChatWorkspaceScreen';
 import HelpdeskStaffScreen from '../screens/helpdesk/HelpdeskStaffScreen';
+import TeacherStudyMaterialsScreen from '../screens/teacher/TeacherStudyMaterialsScreen';
 
 export type TeacherStackParamList = {
   TeacherLessonResources: {lessonPlanId:string};
+  TeacherStudyMaterials: {lessonPlanId:string};
   TeacherLiveLesson: { periodId: string; date: string };
   TeacherSelfService: { appointmentId?: string } | undefined;
   TeacherAcademic: TeacherTupleIds;
@@ -67,6 +69,7 @@ export default function TeacherNavigator() {
   return (
     <Stack.Navigator id="TeacherNavigator" initialRouteName="TeacherWorkspace">
       <Stack.Screen name="TeacherLessonResources" component={TeacherLessonResourcesScreen} options={{title:'Lesson resources'}}/>
+      <Stack.Screen name="TeacherStudyMaterials" component={TeacherStudyMaterialsScreen} options={{title:'Lesson study materials'}}/>
       <Stack.Screen name="TeacherHelpdesk" component={HelpdeskStaffScreen} options={{title:'Assigned Helpdesk'}} />
       <Stack.Screen
         name="TeacherLiveLesson"

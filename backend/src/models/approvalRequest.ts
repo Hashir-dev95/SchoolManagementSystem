@@ -3,12 +3,14 @@ import { Schema, model, Types } from 'mongoose';
 export const PARENT_LEAVE_APPROVAL_ENTITY = 'parent_leave_application';
 export const PICKUP_AUTHORIZATION_APPROVAL_ENTITY = 'pickup_authorization';
 export const EARLY_EXIT_APPROVAL_ENTITY = 'early_exit_request';
+export const LESSON_STUDY_MATERIAL_APPROVAL_ENTITY = 'lesson_study_material';
 
 export const APPROVAL_TYPES = {
   EARLY_EXIT: 'early_exit_request',
   PICKUP_AUTHORIZATION: 'pickup_authorization',
   LEAVE: 'leave',
   LESSON_PLAN: 'lesson_plan',
+  STUDY_MATERIAL: 'study_material',
   ATTENDANCE_CORRECTION: 'attendance_correction',
   REFUND: 'refund',
   DISCOUNT: 'discount',
@@ -56,6 +58,7 @@ export interface IApprovalRequest {
   entityType: string;
   entityId?: Types.ObjectId;
   lessonPlanRevision?: number;
+  studyMaterialRevision?: number;
   resultRevision?: number;
   parentLeaveRevision?: number;
   pickupRevision?: number;
@@ -154,6 +157,7 @@ const approvalRequestSchema = new Schema<IApprovalRequest>(
       type: Schema.Types.ObjectId,
     },
     lessonPlanRevision: { type: Number, min: 1 },
+    studyMaterialRevision: { type: Number, min: 1, validate: Number.isSafeInteger },
     resultRevision: { type: Number, min: 1 },
     parentLeaveRevision: {
       type: Number,
@@ -278,6 +282,11 @@ approvalRequestSchema.index({entityId: 1}, {
 approvalRequestSchema.index({entityId: 1}, {
   unique: true, name: 'one_approval_per_early_exit',
   partialFilterExpression: {entityType: EARLY_EXIT_APPROVAL_ENTITY, entityId: {$type: 'objectId'}},
+});
+
+approvalRequestSchema.index({entityId: 1}, {
+  unique: true, name: 'one_approval_per_study_material',
+  partialFilterExpression: {entityType: LESSON_STUDY_MATERIAL_APPROVAL_ENTITY, entityId: {$type: 'objectId'}},
 });
 
 const ApprovalRequest = model<IApprovalRequest>(

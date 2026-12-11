@@ -72,6 +72,8 @@ test('authenticated Teacher enters the Teacher stack with no duplicate route own
       .map(node => node.props.name),
   ).toEqual([
     'TeacherLessonResources',
+    'TeacherStudyMaterials',
+    'TeacherHelpdesk',
     'TeacherLiveLesson',
     'TeacherDelivery',
     'TeacherOccurrenceLessons',
