@@ -14,6 +14,7 @@ import StudentCatchUpScreen, {StudentCatchUpDetailScreen} from '../screens/stude
 import StudentLearningResourcesScreen from '../screens/student/StudentLearningResourcesScreen';
 import HelpdeskTicketsScreen from '../screens/helpdesk/HelpdeskTicketsScreen';
 import StudentStudyToolsScreen from '../screens/student/StudentStudyToolsScreen';
+import StudentServicesScreen from '../screens/student/StudentServicesScreen';
 import type {AssignedRead} from '../services/student/workspaceService';
 export type StudentStackParamList = {
   StudentWorkspace: undefined;
@@ -28,6 +29,7 @@ export type StudentStackParamList = {
   StudentLearningResources: undefined;
   StudentHelpdesk: undefined;
   StudentStudyTools: undefined;
+  StudentServices: undefined;
 };
 const Stack = createNativeStackNavigator<StudentStackParamList>();
 function StudentLiveRoom({
@@ -79,6 +81,7 @@ export default function StudentNavigator() {
       <Stack.Screen name="StudentLearningResources" component={StudentLearningResourcesScreen} options={{title:'Learning resources'}} />
       <Stack.Screen name="StudentHelpdesk" component={HelpdeskTicketsScreen} options={{title:'Helpdesk & Lost and Found'}} />
       <Stack.Screen name="StudentStudyTools" component={StudentStudyToolsScreen} options={{title:'Study tools'}} />
+      <Stack.Screen name="StudentServices" component={StudentServicesScreen} options={{title:'Library, clubs and services'}} />
     </Stack.Navigator>
   );
 }

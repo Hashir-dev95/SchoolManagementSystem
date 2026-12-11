@@ -172,6 +172,7 @@ function Workspace({ token }: { token: string }) {
       <Button title="Learning resources" variant="secondary" onPress={() => navigation.navigate('StudentLearningResources')} />
       <Button title="Study tools" variant="secondary" onPress={() => navigation.navigate('StudentStudyTools')} />
       <Button title="Helpdesk & Lost and Found" variant="secondary" onPress={() => navigation.navigate('StudentHelpdesk')} />
+      <Button title="Library, clubs and services" variant="secondary" onPress={() => navigation.navigate('StudentServices')} />
       {!loading && !error && data ? <ReadContent data={data} onOpenQuiz={quiz => navigation.navigate('StudentQuizAttempt', {quiz})} onOpenHomework={homework => navigation.navigate('StudentHomework', {homework})} /> : null}
     </DashboardShell>
   );

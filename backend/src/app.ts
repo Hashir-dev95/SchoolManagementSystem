@@ -46,6 +46,7 @@ import {studentLessonResourceRouter,teacherLessonResourceRouter} from './routes/
 import {studentStudyToolsRouter,teacherStudyMaterialsRouter,principalStudyMaterialReviewsRouter} from './routes/study-tools.routes';
 import helpdeskRoutes from './routes/helpdesk.routes';
 import {principalResultRouter, studentResultRouter, teacherResultRouter} from './routes/academic-result.routes';
+import {principalStudentServicesRouter, studentServicesRouter} from './routes/student-services.routes';
 import teacherNotificationRoutes from './routes/teacher-notification.routes';
 import {enrollmentRouter} from './routes/student-enrollment.routes';
 import {academicSetupRouter} from './routes/academic-setup.routes';
@@ -83,6 +84,8 @@ app.use('/api/gate-admin', gateFoundationParseError);
 app.use('/api/gate', gateFoundationParseError);
 app.use('/api/student/me', studentSelfRoutes);
 app.use('/api/helpdesk', helpdeskRoutes);
+app.use('/api/student/services', studentServicesRouter);
+app.use('/api/principal/student-services', principalStudentServicesRouter);
 // Specific Parent custody routes must precede parentSelfRoutes' terminal deny.
 app.use('/api/parent/me/children/:studentId/custody-records', parentCustodyRecordsRouter);
 app.use('/api/parent/me/pickup-authorizations/:authorizationId/collector-verification-records', parentCollectorRecordsRouter);

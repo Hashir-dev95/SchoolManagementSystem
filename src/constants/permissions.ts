@@ -36,6 +36,7 @@ export const PERMISSIONS = {
   HELPDESK_TICKETS_VIEW: 'helpdesk.tickets.view',
   HELPDESK_TICKETS_MANAGE: 'helpdesk.tickets.manage',
   HELPDESK_TICKETS_RESPOND_ASSIGNED: 'helpdesk.tickets.respondAssigned',
+  STUDENT_SERVICES_MANAGE: 'studentServices.manage',
   PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE: 'principal.counselorAppointmentAssignments.manage',
   COUNSELORS_CREATE: 'counselors.create',
   COUNSELOR_APPOINTMENTS_VIEW: 'counselor.appointments.view',
