@@ -168,7 +168,7 @@ test('canonical Parent routing uses one existing root NavigationContainer', asyn
     tree.root
       .findAll(node => String(node.type) === 'StackScreen')
       .map(node => node.props.name),
-  ).toEqual(['ParentEarlyExitRequests', 'ParentPickupPersons', 'ParentCustodyRecords', 'ParentCollectorRecords', 'ParentLeaveApplications', 'ParentChat', 'ParentNotifications', 'ParentWorkspace']);
+  ).toEqual(['ParentEarlyExitRequests', 'ParentPickupPersons', 'ParentCustodyRecords', 'ParentCollectorRecords', 'ParentAppointments', 'ParentHelpdesk', 'ParentLeaveApplications', 'ParentChat', 'ParentNotifications', 'ParentWorkspace', 'AppSettings']);
 });
 test('Parent notifications opens account inbox independently of verified child selection', async () => {
   service.children.mockResolvedValue({ items: [] });
@@ -309,7 +309,7 @@ test('network failure supports retry without sample fallback', async () => {
   expect(text()).toContain('School information could not be loaded');
   const retry = tree.root.findAll(
     node =>
-      node.props.children === 'Tap to try again' &&
+      node.props.accessibilityLabel === 'Try again' &&
       typeof node.props.onPress === 'function',
   )[0];
   await act(async () => retry.props.onPress());

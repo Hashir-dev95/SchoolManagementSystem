@@ -16,8 +16,12 @@ import HelpdeskTicketsScreen from '../screens/helpdesk/HelpdeskTicketsScreen';
 import StudentStudyToolsScreen from '../screens/student/StudentStudyToolsScreen';
 import StudentServicesScreen from '../screens/student/StudentServicesScreen';
 import type {AssignedRead} from '../services/student/workspaceService';
+import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
+import {SettingsHeaderButton} from '../components/settings/SettingsHeaderButton';
+import {useLocalization} from '../context/LocalizationContext';
 export type StudentStackParamList = {
   StudentWorkspace: undefined;
+  AppSettings: undefined;
   StudentNotifications: undefined;
   StudentChat: { conversationId?: string } | undefined;
   StudentLiveLessons: undefined;
@@ -42,22 +46,23 @@ function StudentLiveRoom({
   return <LiveLessonRoomScreen target={target} />;
 }
 export default function StudentNavigator() {
+  const {t} = useLocalization();
   return (
-    <Stack.Navigator initialRouteName="StudentWorkspace">
+    <Stack.Navigator initialRouteName="StudentWorkspace" screenOptions={{headerRight: SettingsHeaderButton}}>
       <Stack.Screen
         name="StudentChat"
         component={ChatWorkspaceScreen}
-        options={{ title: 'Messages' }}
+        options={{ title: t('messages') }}
       />
       <Stack.Screen
         name="StudentNotifications"
         component={NotificationInboxScreen}
-        options={{ title: 'Notifications' }}
+        options={{ title: t('notifications') }}
       />
       <Stack.Screen
         name="StudentWorkspace"
         component={StudentWorkspaceScreen}
-        options={{ title: 'Student workspace' }}
+        options={{ title: t('studentWorkspace') }}
       />
       <Stack.Screen
         name="StudentLiveLessons"
@@ -82,6 +87,7 @@ export default function StudentNavigator() {
       <Stack.Screen name="StudentHelpdesk" component={HelpdeskTicketsScreen} options={{title:'Helpdesk & Lost and Found'}} />
       <Stack.Screen name="StudentStudyTools" component={StudentStudyToolsScreen} options={{title:'Study tools'}} />
       <Stack.Screen name="StudentServices" component={StudentServicesScreen} options={{title:'Library, clubs and services'}} />
+      <Stack.Screen name="AppSettings" component={LanguageSettingsScreen} options={{title:t('settings')}} />
     </Stack.Navigator>
   );
 }

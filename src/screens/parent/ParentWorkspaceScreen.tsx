@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { ParentStackParamList } from '../../navigation/ParentNavigator';
 import { useAuth } from '../../context/AuthContext';
+import {useLocalization} from '../../context/LocalizationContext';
 import { ApiError } from '../../services/api/apiClient';
 import {
   parentService as service,
@@ -186,6 +187,7 @@ export default function ParentWorkspaceScreen({route}:{route?:{params?:GateLink}
   );
 }
 function Workspace({ token,gateLink }: { token: string;gateLink?:GateLink }) {
+  const {t} = useLocalization();
   const navigation =
     useNavigation<NativeStackNavigationProp<ParentStackParamList>>();
   const { logout } = useAuth();
@@ -310,9 +312,10 @@ function Workspace({ token,gateLink }: { token: string;gateLink?:GateLink }) {
         </View>
       </View>
       <View style={styles.footerActions}>
+        <Button title={t('settings')} variant="secondary" onPress={() => navigation.navigate('AppSettings')} />
         <Button title="Refresh children" variant="secondary" disabled={loading} onPress={retry} />
         <Button
-          title="Sign out"
+          title={t('signOut')}
           variant="secondary"
           onPress={() => {
             logout().catch(() => setError('Sign out could not be confirmed.'));

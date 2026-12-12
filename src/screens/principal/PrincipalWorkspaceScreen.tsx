@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useAuth } from '../../context/AuthContext';
+import {useLocalization} from '../../context/LocalizationContext';
 import type { ApprovalRequest } from '../../services/principal/principalService';
 import type { PrincipalStackParamList } from '../../navigation/PrincipalNavigator';
 import { colors, fonts, typography } from '../../theme/hiraDashboard';
@@ -61,6 +62,7 @@ const roleName = (role?: string): string => {
 export default function PrincipalWorkspaceScreen() {
   const navigation = useNavigation<Navigation>();
   const { user, logout } = useAuth();
+  const {t} = useLocalization();
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -134,6 +136,7 @@ export default function PrincipalWorkspaceScreen() {
       <View style={styles.page}>
         {user?.role === 'principal' ? (
           <>
+            <Button title={t('settings')} variant="secondary" onPress={() => navigation.navigate('AppSettings')} />
             {hasPermission(user.role, PERMISSIONS.PRINCIPAL_APPOINTMENTS_VIEW) ? <Button title="School appointments" variant="secondary" onPress={() => navigation.navigate('PrincipalAppointments')} /> : null}
             <Button title="School Helpdesk" variant="secondary" onPress={() => navigation.navigate('Helpdesk')} />
             {hasPermission(user.role, PERMISSIONS.STUDENT_SERVICES_MANAGE) ? <Button title="Library and activities" variant="secondary" onPress={() => navigation.navigate('PrincipalStudentServices')} /> : null}

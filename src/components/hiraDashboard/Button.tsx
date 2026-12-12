@@ -8,6 +8,7 @@ type Props = {
   onPress?: () => void;
   variant?: Variant;
   style?: ViewStyle;
+  accessibilityHint?: string;
   disabled?: boolean;
 };
 
@@ -18,12 +19,15 @@ export function Button({
   variant = 'primary',
   style,
   disabled,
+  accessibilityHint,
 }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: !!disabled }}
+      accessibilityHint={accessibilityHint}
+      hitSlop={4}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
@@ -34,7 +38,7 @@ export function Button({
         style,
       ]}
     >
-      <Text style={[styles.text, { color: textColor[variant] }]}>{title}</Text>
+      <Text allowFontScaling style={[styles.text, { color: textColor[variant] }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -46,7 +50,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
+    minHeight: 48,
   },
   text: { ...typography.button },
 });

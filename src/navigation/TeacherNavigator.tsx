@@ -30,6 +30,9 @@ import TeacherNotificationsScreen from '../screens/teacher/TeacherNotificationsS
 import ChatWorkspaceScreen from '../screens/chat/ChatWorkspaceScreen';
 import HelpdeskStaffScreen from '../screens/helpdesk/HelpdeskStaffScreen';
 import TeacherStudyMaterialsScreen from '../screens/teacher/TeacherStudyMaterialsScreen';
+import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
+import {SettingsHeaderButton} from '../components/settings/SettingsHeaderButton';
+import {useLocalization} from '../context/LocalizationContext';
 
 export type TeacherStackParamList = {
   TeacherLessonResources: {lessonPlanId:string};
@@ -46,6 +49,7 @@ export type TeacherStackParamList = {
     occurrence?: LessonPlan['occurrence'];
   };
   TeacherWorkspace: undefined;
+  AppSettings: undefined;
   TeacherAttendanceReview: { sessionId: string; studentId: string };
   TeacherNotice: { noticeId?: string };
   TeacherWork: { workId: string };
@@ -66,8 +70,9 @@ export type TeacherStackParamList = {
 const Stack = createNativeStackNavigator<TeacherStackParamList>();
 
 export default function TeacherNavigator() {
+  const {t} = useLocalization();
   return (
-    <Stack.Navigator id="TeacherNavigator" initialRouteName="TeacherWorkspace">
+    <Stack.Navigator id="TeacherNavigator" initialRouteName="TeacherWorkspace" screenOptions={{headerRight: SettingsHeaderButton}}>
       <Stack.Screen name="TeacherLessonResources" component={TeacherLessonResourcesScreen} options={{title:'Lesson resources'}}/>
       <Stack.Screen name="TeacherStudyMaterials" component={TeacherStudyMaterialsScreen} options={{title:'Lesson study materials'}}/>
       <Stack.Screen name="TeacherHelpdesk" component={HelpdeskStaffScreen} options={{title:'Assigned Helpdesk'}} />
@@ -180,13 +185,14 @@ export default function TeacherNavigator() {
       <Stack.Screen
         name="TeacherNotifications"
         component={TeacherNotificationsScreen}
-        options={{ title: 'Notifications & preferences' }}
+        options={{ title: t('notifications') }}
       />
       <Stack.Screen
         name="TeacherChat"
         component={ChatWorkspaceScreen}
-        options={{ title: 'Messages' }}
+        options={{ title: t('messages') }}
       />
+      <Stack.Screen name="AppSettings" component={LanguageSettingsScreen} options={{title: t('settings')}} />
       <Stack.Screen
         name="TeacherSelfService"
         component={TeacherSelfServiceScreen}
