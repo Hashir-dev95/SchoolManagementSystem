@@ -11,8 +11,12 @@ import ParentCollectorRecordsScreen from '../screens/parent/ParentCollectorRecor
 import ParentAppointmentsScreen from '../screens/parent/ParentAppointmentsScreen';
 import HelpdeskTicketsScreen from '../screens/helpdesk/HelpdeskTicketsScreen';
 import { colors, typography } from '../theme/hiraDashboard';
+import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
+import {SettingsHeaderButton} from '../components/settings/SettingsHeaderButton';
+import {useLocalization} from '../context/LocalizationContext';
 export type ParentStackParamList = {
   ParentWorkspace: {gateStudentId:string;gateEnrollmentId:string;gateEventId:string}|undefined;
+  AppSettings: undefined;
   ParentLeaveApplications: {applicationId:string;studentId:string;enrollmentId:string}|undefined;
   ParentAppointments: { studentId?: string; appointmentId?: string } | undefined;
   ParentPickupPersons: undefined;
@@ -25,11 +29,13 @@ export type ParentStackParamList = {
 };
 const Stack = createNativeStackNavigator<ParentStackParamList>();
 export default function ParentNavigator() {
+  const {t} = useLocalization();
   return (
     <Stack.Navigator
       id="ParentNavigator"
       initialRouteName="ParentWorkspace"
       screenOptions={{
+        headerRight: SettingsHeaderButton,
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.ink,
         headerTitleStyle: {
@@ -54,18 +60,19 @@ export default function ParentNavigator() {
       <Stack.Screen
         name="ParentChat"
         component={ChatWorkspaceScreen}
-        options={{ title: 'Messages' }}
+        options={{ title: t('messages') }}
       />
       <Stack.Screen
         name="ParentNotifications"
         component={NotificationInboxScreen}
-        options={{ title: 'Notifications' }}
+        options={{ title: t('notifications') }}
       />
       <Stack.Screen
         name="ParentWorkspace"
         component={ParentWorkspaceScreen}
-        options={{ title: 'Parent workspace' }}
+        options={{ title: t('parentWorkspace') }}
       />
+      <Stack.Screen name="AppSettings" component={LanguageSettingsScreen} options={{title: t('settings')}} />
     </Stack.Navigator>
   );
 }

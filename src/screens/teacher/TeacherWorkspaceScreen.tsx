@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TeacherStackParamList } from '../../navigation/TeacherNavigator';
 import { useAuth } from '../../context/AuthContext';
+import {useLocalization} from '../../context/LocalizationContext';
 import { hasPermission, PERMISSIONS } from '../../constants/permissions';
 import { teacherService } from '../../services/teacher/teacherService';
 import TeacherClassesScreen from './TeacherClassesScreen';
@@ -27,6 +28,7 @@ export default function TeacherWorkspaceScreen({
   navigation,
 }: NativeStackScreenProps<TeacherStackParamList, 'TeacherWorkspace'>) {
   const { user, accessToken, logout } = useAuth();
+  const {t} = useLocalization();
   const [destination, setDestination] = useState<Destination>('Home');
   const [visited, setVisited] = useState({ Inbox: false, Tasks: false });
   const [confirmLogout,setConfirmLogout]=useState(false);
@@ -104,11 +106,12 @@ export default function TeacherWorkspaceScreen({
           <Text style={styles.body}>{user?.fullName}</Text>
           <Text style={styles.muted}>Teacher</Text>
           <Text style={styles.body}>{user?.email}</Text>
+          <TeacherButton title={t('settings')} onPress={() => navigation.navigate('AppSettings')} />
           <TeacherButton title="Notifications & Preferences" onPress={()=>navigation.navigate('TeacherNotifications')} />
           <TeacherButton title="Messages" onPress={() => navigation.navigate('TeacherChat')} />
           {hasPermission(user?.role, PERMISSIONS.HELPDESK_TICKETS_VIEW) ? <TeacherButton title="Assigned Helpdesk requests" onPress={() => navigation.navigate('TeacherHelpdesk')} /> : null}
           {hasPermission(user?.role, PERMISSIONS.STAFF_SELF_SERVICE_VIEW) ? <TeacherButton title="Staff Self-Service" onPress={() => navigation.navigate('TeacherSelfService')} /> : null}
-          <TeacherButton title="Log out" onPress={()=>setConfirmLogout(true)} />
+          <TeacherButton title={t('signOut')} onPress={()=>setConfirmLogout(true)} />
           <AdminDialog visible={confirmLogout} title="Log out of this device?" confirmTitle="Log out" danger onClose={()=>setConfirmLogout(false)} onConfirm={()=>{setConfirmLogout(false);logout().catch(()=>undefined);}}><Text style={styles.body}>Protected screens are cleared immediately. Server revocation is requested, but may remain unconfirmed if this device is offline.</Text></AdminDialog>
         </ScrollView>
       ) : null}

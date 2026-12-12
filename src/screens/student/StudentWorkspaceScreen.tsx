@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
+import {useLocalization} from '../../context/LocalizationContext';
 import { ApiError } from '../../services/api/apiClient';
 import {
   studentWorkspaceService as service,
@@ -80,6 +81,7 @@ export default function StudentWorkspaceScreen() {
   return <Workspace key={user.id} token={accessToken} />;
 }
 function Workspace({ token }: { token: string }) {
+  const {t} = useLocalization();
   const { logout } = useAuth();
   const navigation =
     useNavigation<NativeStackNavigationProp<StudentStackParamList>>();
@@ -132,6 +134,7 @@ function Workspace({ token }: { token: string }) {
         subtitle="Your authenticated school records. Academic placement comes from current enrollment."
       />
       <View style={styles.actions}>
+        <Button title={t('settings')} variant="secondary" onPress={() => navigation.navigate('AppSettings')} />
         <Button
           title="Messages"
           variant="secondary"
@@ -147,7 +150,7 @@ function Workspace({ token }: { token: string }) {
           onPress={() => navigation.navigate('StudentLiveLessons')}
         />
         <Button
-          title="Sign out"
+          title={t('signOut')}
           variant="secondary"
           onPress={() => {
             logout().catch(() =>

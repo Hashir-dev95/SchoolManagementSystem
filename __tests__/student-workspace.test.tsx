@@ -171,6 +171,8 @@ test('Student navigator starts at canonical workspace and retains both live less
     'StudentLearningResources',
     'StudentHelpdesk',
     'StudentStudyTools',
+    'StudentServices',
+    'AppSettings',
   ]);
 });
 test('profile and placement display real self-service enrollment data', async () => {
@@ -288,7 +290,7 @@ test('loading, forbidden and retry never use fictional data', async () => {
   expect(text()).not.toContain('Amina');
   const retry = tree.root.findAll(
     node =>
-      node.props.children === 'Tap to try again' &&
+      node.props.accessibilityLabel === 'Try again' &&
       typeof node.props.onPress === 'function',
   )[0];
   await act(async () => retry.props.onPress());

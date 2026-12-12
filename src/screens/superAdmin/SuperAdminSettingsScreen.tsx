@@ -36,6 +36,7 @@ export default function SuperAdminSettingsScreen() {
           </Text>
         </View>
 
+        <Button title="Language and accessibility" variant="secondary" onPress={() => navigation.navigate('AppSettings')} />
         <Button title="Academic Setup" variant="secondary" onPress={() => navigation.navigate('AcademicSetup')} />
         <View style={styles.footer}>
           <Pressable

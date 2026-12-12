@@ -33,6 +33,8 @@ import CounselorAppointmentAssignmentsScreen from '../screens/principal/Counselo
 import HelpdeskStaffScreen from '../screens/helpdesk/HelpdeskStaffScreen';
 import PrincipalStudyMaterialReviewsScreen from '../screens/principal/PrincipalStudyMaterialReviewsScreen';
 import PrincipalStudentServicesScreen from '../screens/principal/PrincipalStudentServicesScreen';
+import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
+import {useLocalization} from '../context/LocalizationContext';
 
 export type PrincipalStackParamList = {
   Rooms: undefined;
@@ -42,6 +44,7 @@ export type PrincipalStackParamList = {
   AcademicSetup: undefined;
   AssignTeacher: {teacherId?: string} | undefined;
   PrincipalWorkspace: undefined;
+  AppSettings: undefined;
   PrincipalAppointments: undefined;
   CounselorAppointmentAssignments: undefined;
   AttendanceReview: { approvalId: string };
@@ -72,6 +75,7 @@ export type PrincipalStackParamList = {
 const Stack = createNativeStackNavigator<PrincipalStackParamList>();
 
 export default function PrincipalNavigator() {
+  const {t} = useLocalization();
   return (
     <Stack.Navigator initialRouteName="PrincipalWorkspace" screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Rooms" component={RoomsScreen} options={{headerShown: true, title: 'Rooms', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
@@ -83,6 +87,7 @@ export default function PrincipalNavigator() {
         name="PrincipalWorkspace"
         component={PrincipalWorkspaceScreen}
       />
+      <Stack.Screen name="AppSettings" component={LanguageSettingsScreen} options={{headerShown:true,title: t('settings')}} />
       <Stack.Screen name="PrincipalAppointments" component={PrincipalAppointmentsScreen} options={{headerShown:true,title:'School appointments'}} />
       <Stack.Screen name="CounselorAppointmentAssignments" component={CounselorAppointmentAssignmentsScreen} options={{headerShown:true,title:'Counselor appointment scope'}} />
       <Stack.Screen

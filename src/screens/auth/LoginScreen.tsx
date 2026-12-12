@@ -14,6 +14,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { authService } from '../../services/auth/authService';
 import { colors, fonts, shadow } from '../../theme/hiraTheme';
+import {useLocalization} from '../../context/LocalizationContext';
 
 const LoginScreen = () => {
   const [email, setEmail] = useState('');
@@ -21,10 +22,11 @@ const LoginScreen = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const { login } = useAuth();
+  const {language, setLanguage, t} = useLocalization();
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
-      setError('Email and password are required');
+      setError(t('emailPasswordRequired'));
       return;
     }
 
@@ -34,7 +36,7 @@ const LoginScreen = () => {
       const response = await authService.login(email.trim(), password);
       login(response.user, response.accessToken);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(err instanceof Error ? err.message : t('loginFailed'));
     } finally {
       setLoading(false);
     }
@@ -48,6 +50,7 @@ const LoginScreen = () => {
         <View style={styles.decorTop} />
         <View style={styles.decorCircle} />
         <View style={styles.content}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('chooseLanguage')} onPress={() => { setLanguage(language === 'en' ? 'ur' : 'en').catch(() => setError(t('preferenceSaveFailed'))); }} style={styles.languageToggle}><Text style={styles.languageToggleText}>{language === 'en' ? t('urdu') : t('english')}</Text></Pressable>
           <View style={styles.brandRow}>
             <View style={styles.logo}><Text style={styles.logoText}>H</Text></View>
             <Text style={styles.brand}>Hira School</Text>
@@ -55,7 +58,7 @@ const LoginScreen = () => {
 
           <View style={styles.welcome}>
             <Text style={styles.eyebrow}>ADMIN PORTAL</Text>
-            <Text style={styles.title}>Welcome back</Text>
+            <Text style={styles.title}>{t('welcomeBack')}</Text>
             <Text style={styles.subtitle}>
               Sign in to keep your school community thriving.
             </Text>
@@ -65,10 +68,11 @@ const LoginScreen = () => {
             <Text style={styles.formTitle}>Let’s get started</Text>
             <Text style={styles.formCaption}>Use your administrator credentials.</Text>
 
-            <Text style={styles.inputLabel}>Email address</Text>
+            <Text style={styles.inputLabel}>{t('email')}</Text>
             <View style={styles.inputWrap}>
               <Text style={styles.inputIcon}>@</Text>
               <TextInput
+                accessibilityLabel={t('email')}
                 style={styles.input}
                 placeholder="you@school.edu"
                 placeholderTextColor={colors.muted}
@@ -80,10 +84,11 @@ const LoginScreen = () => {
               />
             </View>
 
-            <Text style={styles.inputLabel}>Password</Text>
+            <Text style={styles.inputLabel}>{t('password')}</Text>
             <View style={styles.inputWrap}>
               <Text style={styles.inputIcon}>•</Text>
               <TextInput
+                accessibilityLabel={t('password')}
                 style={styles.input}
                 placeholder="Enter your password"
                 placeholderTextColor={colors.muted}
@@ -94,13 +99,13 @@ const LoginScreen = () => {
               />
             </View>
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
 
             <Pressable
               style={({ pressed }) => [styles.button, loading && styles.disabled, pressed && styles.pressed]}
               onPress={handleLogin}
               disabled={loading}>
-              {loading ? <ActivityIndicator color={colors.white} /> : <Text style={styles.buttonText}>Sign in to dashboard</Text>}
+              {loading ? <ActivityIndicator color={colors.white} /> : <Text style={styles.buttonText}>{t('signIn')}</Text>}
             </Pressable>
           </View>
 
@@ -117,6 +122,8 @@ const styles = StyleSheet.create({
   content: { flex: 1, paddingHorizontal: 24, paddingTop: 26, justifyContent: 'center' },
   decorTop: { position: 'absolute', top: -85, right: -70, width: 225, height: 225, borderRadius: 112, backgroundColor: colors.lime },
   decorCircle: { position: 'absolute', top: 73, right: 22, width: 45, height: 45, borderRadius: 23, backgroundColor: colors.softPurple },
+  languageToggle: { alignSelf: 'flex-end', minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  languageToggleText: {fontFamily: fonts.bodySemiBold, color: colors.primary, fontSize: 15},
   brandRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 48 },
   logo: { width: 48, height: 48, borderRadius: 17, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   logoText: { fontFamily: fonts.display, color: colors.lime, fontSize: 25 },

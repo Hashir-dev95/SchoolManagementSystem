@@ -14,6 +14,8 @@ import SuperAdminSettingsScreen from '../screens/superAdmin/SuperAdminSettingsSc
 import VerifierManagementScreen from '../screens/superAdmin/VerifierManagementScreen';
 import CustodyPolicyManagementScreen from '../screens/superAdmin/CustodyPolicyManagementScreen';
 import EarlyExitPolicyManagementScreen from '../screens/superAdmin/EarlyExitPolicyManagementScreen';
+import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
+import {useLocalization} from '../context/LocalizationContext';
 export type SuperAdminStackParamList = {
   Rooms: undefined;
   TimetableAdmin: undefined;
@@ -21,6 +23,7 @@ export type SuperAdminStackParamList = {
   AssignTeacher: {teacherId?: string} | undefined;
   SuperAdminDashboard: undefined;
   SuperAdminSettings: undefined;
+  AppSettings: undefined;
   CreatePrincipal: undefined;
   CreateTeacher: undefined;
   CreateCounselor: undefined;
@@ -33,6 +36,7 @@ export type SuperAdminStackParamList = {
 const Stack = createNativeStackNavigator<SuperAdminStackParamList>();
 
 const SuperAdminNavigator = () => {
+  const {t} = useLocalization();
   return (
     <Stack.Navigator initialRouteName="SuperAdminDashboard">
       <Stack.Screen name="Rooms" component={RoomsScreen} options={{headerShown: true, title: 'Rooms', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
@@ -53,7 +57,7 @@ const SuperAdminNavigator = () => {
         name="SuperAdminSettings"
         component={SuperAdminSettingsScreen}
         options={{
-          title: 'Settings',
+          title: t('settings'),
           headerStyle: { backgroundColor: '#fbf9f4' },
           headerTintColor: '#23595a',
           headerShadowVisible: false,
@@ -66,6 +70,7 @@ const SuperAdminNavigator = () => {
         options={{title: 'School custody policies', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a'}} />
       <Stack.Screen name="EarlyExitPolicyManagement" component={EarlyExitPolicyManagementScreen}
         options={{title: 'Early Exit policy', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
+      <Stack.Screen name="AppSettings" component={LanguageSettingsScreen} options={{title: t('settings')}} />
       <Stack.Screen
         name="SuperAdminBranchDetails"
         component={SuperAdminBranchDetailsScreen}
