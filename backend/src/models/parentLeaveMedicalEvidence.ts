@@ -1,19 +1,11 @@
-import { Schema, model, type Document } from 'mongoose';
+import {Schema, model, type Document} from 'mongoose';
+import {medicalReferenceSchema} from './parentLeaveMedical.schema';
 import {
   installCustodyPolicyMutationGuards,
   installCustodyPolicyCollectionGuards,
 } from './custodyPolicyHistoryIntegrity';
 import { consumeLeaveMedicalPermit } from '../services/parent-leave-medical.service';
-export const medicalReferenceSchema = new Schema(
-  {
-    evidenceId: { type: String, required: true, match: /^[a-f0-9]{32}$/ },
-    revision: { type: Number, required: true, min: 1 },
-    digest: { type: String, required: true, match: /^[a-f0-9]{64}$/ },
-    contentType: { type: String, required: true },
-    byteLength: { type: Number, required: true, min: 1, max: 10000000 },
-  },
-  { _id: false, strict: 'throw' },
-);
+export {medicalReferenceSchema} from './parentLeaveMedical.schema';
 const schema = new Schema(
   {
     applicationId: {
