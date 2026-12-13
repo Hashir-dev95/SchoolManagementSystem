@@ -17,7 +17,7 @@ import StudentStudyToolsScreen from '../screens/student/StudentStudyToolsScreen'
 import StudentServicesScreen from '../screens/student/StudentServicesScreen';
 import type {AssignedRead} from '../services/student/workspaceService';
 import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
-import {SettingsHeaderButton} from '../components/settings/SettingsHeaderButton';
+import {settingsHeaderButton} from '../components/settings/SettingsHeaderButton';
 import {useLocalization} from '../context/LocalizationContext';
 export type StudentStackParamList = {
   StudentWorkspace: undefined;
@@ -48,7 +48,7 @@ function StudentLiveRoom({
 export default function StudentNavigator() {
   const {t} = useLocalization();
   return (
-    <Stack.Navigator initialRouteName="StudentWorkspace" screenOptions={{headerRight: SettingsHeaderButton}}>
+    <Stack.Navigator initialRouteName="StudentWorkspace" screenOptions={({navigation, route}) => ({headerRight: () => route.name === 'AppSettings' ? null : settingsHeaderButton({onPress: () => navigation.navigate('AppSettings'), label: t('settings')})})}>
       <Stack.Screen
         name="StudentChat"
         component={ChatWorkspaceScreen}

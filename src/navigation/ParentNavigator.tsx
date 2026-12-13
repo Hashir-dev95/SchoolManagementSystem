@@ -12,7 +12,7 @@ import ParentAppointmentsScreen from '../screens/parent/ParentAppointmentsScreen
 import HelpdeskTicketsScreen from '../screens/helpdesk/HelpdeskTicketsScreen';
 import { colors, typography } from '../theme/hiraDashboard';
 import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
-import {SettingsHeaderButton} from '../components/settings/SettingsHeaderButton';
+import {settingsHeaderButton} from '../components/settings/SettingsHeaderButton';
 import {useLocalization} from '../context/LocalizationContext';
 export type ParentStackParamList = {
   ParentWorkspace: {gateStudentId:string;gateEnrollmentId:string;gateEventId:string}|undefined;
@@ -34,8 +34,8 @@ export default function ParentNavigator() {
     <Stack.Navigator
       id="ParentNavigator"
       initialRouteName="ParentWorkspace"
-      screenOptions={{
-        headerRight: SettingsHeaderButton,
+      screenOptions={({navigation, route}) => ({
+        headerRight: () => route.name === 'AppSettings' ? null : settingsHeaderButton({onPress: () => navigation.navigate('AppSettings'), label: t('settings')}),
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.ink,
         headerTitleStyle: {
@@ -44,7 +44,7 @@ export default function ParentNavigator() {
         },
         headerShadowVisible: false,
         contentStyle: { backgroundColor: colors.background },
-      }}
+      })}
     >
       <Stack.Screen name="ParentEarlyExitRequests" component={ParentEarlyExitRequestsScreen} options={{ title: 'Early Exit Requests' }} />
       <Stack.Screen name="ParentPickupPersons" component={ParentPickupPersonsScreen} options={{ title: 'Pickup Persons' }} />
