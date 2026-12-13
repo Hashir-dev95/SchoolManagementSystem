@@ -1,4 +1,4 @@
-import { medicalReferenceSchema } from './parentLeaveMedicalEvidence';
+import {medicalReferenceSchema} from './parentLeaveMedical.schema';
 import {
   Schema,
   model,
