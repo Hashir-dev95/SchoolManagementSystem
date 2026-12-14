@@ -492,7 +492,7 @@ test('submitted student review opens correction history without making attendanc
     students: detail.students.map(s => ({ ...s, status: 'absent' as const })),
   });
   const tree = await mount(editor());
-  await press(tree, 'Review attendance for Learner One');
+  await press(tree, 'Review attendance and correction options');
   expect(navigation.navigate).toHaveBeenCalledWith('TeacherAttendanceReview', {
     sessionId: 'session',
     studentId: 's1',
@@ -503,7 +503,7 @@ test('submitted student review opens correction history without making attendanc
 });
 test('open attendance offers leave flow while preserving the pre-mark editor', async () => {
   const tree = await mount(editor());
-  await press(tree, 'Student leave for Learner One');
+  await press(tree, 'Student leave');
   expect(navigation.navigate).toHaveBeenCalledWith('TeacherAttendanceReview', {
     sessionId: 'session',
     studentId: 's1',

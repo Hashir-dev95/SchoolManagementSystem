@@ -31,8 +31,8 @@ import { useTimetableAction } from './useTimetableAction';
 import { LoadState, styles } from './teacherUi';
 import type { TeacherStackParamList } from '../../navigation/TeacherNavigator';
 import type { RouteProp } from '@react-navigation/native';
-import {LocalizedText} from '../../components/localization/LocalizedText';
-import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+import { LocalizedText } from '../../components/localization/LocalizedText';
+import { LocalizedTextInput } from '../../components/localization/LocalizedTextInput';
 import Hfin1OwnerPayslipsPanel from './Hfin1OwnerPayslipsPanel';
 
 
@@ -517,6 +517,16 @@ export default function TeacherSelfServiceScreen({ route }: { route?: RouteProp<
           ) : null}
           {tab === 'PTM / Appointments' ? (
             <SectionCard title="Slots & meetings">
+              {action.notice ? (
+                <View accessibilityRole="alert" accessibilityLiveRegion="polite">
+                  <LocalizedText style={formStyles.heading}>
+                    Appointment updated
+                  </LocalizedText>
+                  <LocalizedText style={formStyles.copy}>
+                    {action.notice}
+                  </LocalizedText>
+                </View>
+              ) : null}
               <Text style={styles.muted}>
                 School time: {data.appointments.timezone}. PTM meetings use your
                 currently assigned students. Parent bookings are bound to a verified child and active class assignment.

@@ -20,6 +20,7 @@ import {
 } from '../../services/teacher/homeService';
 import { useTeacherResource } from './useTeacherResource';
 import { hasPermission, PERMISSIONS } from '../../constants/permissions';
+import {LocalizedText} from '../../components/localization/LocalizedText';
 
 const timeLabel = (clock: string) => {
   const [hour, minute] = clock.split(':').map(Number);
@@ -46,9 +47,15 @@ export const heroContext = (hero: TeacherHome['hero']) => {
 export default function TeacherHomeScreen({
   onAction,
   onOpenLiveLesson,
+  onOpenClasses,
+  onOpenTimetable,
+  onOpenAttendance,
 }: {
   onAction: (action: TeacherHomeAction) => void;
   onOpenLiveLesson?: (occurrence: {periodId: string; date: string}) => void;
+  onOpenClasses?: () => void;
+  onOpenTimetable?: () => void;
+  onOpenAttendance?: () => void;
 }) {
   const { user, accessToken } = useAuth();
   const load = useCallback(() => {
@@ -118,6 +125,13 @@ export default function TeacherHomeScreen({
               />
             </Card>
           ) : null}
+          <Card>
+            <LocalizedText accessibilityRole="header" style={homeStyles.title}>Daily teaching</LocalizedText>
+            <LocalizedText style={homeStyles.copy}>Open your assigned classes, scheduled periods and attendance work.</LocalizedText>
+            {onOpenClasses ? <Button title="Assigned classes and subjects" localizeTitle variant="secondary" style={homeStyles.action} onPress={onOpenClasses} /> : null}
+            {onOpenTimetable ? <Button title="Open timetable" localizeTitle variant="secondary" style={homeStyles.action} onPress={onOpenTimetable} /> : null}
+            {onOpenAttendance ? <Button title="Attendance sessions" localizeTitle variant="secondary" style={homeStyles.action} onPress={onOpenAttendance} /> : null}
+          </Card>
           <Card>
             <StatusBadge
               status={action ? 'pending' : 'paid'}

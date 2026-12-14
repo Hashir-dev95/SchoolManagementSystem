@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import type {
   TeacherAssignment,
   TeacherTupleIds,
 } from '../../services/teacher/teacherService';
-import { assignmentLabel, LoadState, TeacherButton, styles } from './teacherUi';
+import { assignmentLabel, LoadState, styles } from './teacherUi';
+import { Button } from '../../components/hiraDashboard';
+import { LocalizedText } from '../../components/localization/LocalizedText';
 
 interface Props {
   assignments: TeacherAssignment[] | null;
@@ -25,12 +27,10 @@ export default function TeacherClassesScreen({
   onOpenAcademic,
   onOpenTimetable,
 }: Props) {
-  const [selected, setSelected] = useState<string | null>(null);
   return (
     <View style={styles.page}>
       <FlatList
         data={assignments ?? []}
-        extraData={selected}
         keyExtractor={item => item.assignmentId}
         contentContainerStyle={styles.content}
         refreshing={loading}
@@ -39,9 +39,9 @@ export default function TeacherClassesScreen({
         }}
         ListHeaderComponent={
           <View>
-            <Text style={styles.title}>Assigned classes</Text>
+            <LocalizedText style={styles.title}>Assigned classes</LocalizedText>
             {onOpenTimetable ? (
-              <TeacherButton title="Open timetable" onPress={onOpenTimetable} />
+              <Button title="Open timetable" localizeTitle onPress={onOpenTimetable} />
             ) : null}
             <LoadState loading={loading} error={error} retry={refresh} />
           </View>
@@ -51,33 +51,39 @@ export default function TeacherClassesScreen({
             <Text style={styles.body}>No current class assignments.</Text>
           ) : null
         }
-        renderItem={({ item }) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={assignmentLabel(item)}
-            accessibilityState={{ selected: selected === item.assignmentId }}
-            style={[
-              styles.card,
-              selected === item.assignmentId && styles.selected,
-            ]}
-            onPress={() => {
-              setSelected(item.assignmentId);
-              (onOpenAcademic ?? onOpenRoster)({
-                classId: item.classId,
-                sectionId: item.sectionId,
-                subjectId: item.subjectId,
-              });
-            }}
-          >
-            <Text style={styles.body}>
-              {item.className} / {item.sectionName}
-            </Text>
-            <Text style={styles.muted}>{item.subjectName}</Text>
-            {selected === item.assignmentId ? (
-              <Text style={styles.muted}>Selected assignment</Text>
-            ) : null}
-          </Pressable>
-        )}
+        renderItem={({ item }) => {
+          const ids = {
+            classId: item.classId,
+            sectionId: item.sectionId,
+            subjectId: item.subjectId,
+          };
+          return (
+            <View style={styles.card}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Open class academics: ${assignmentLabel(item)}`}
+                onPress={() => (onOpenAcademic ?? onOpenRoster)(ids)}
+              >
+                <Text style={styles.body}>{item.className} / Section {item.sectionName}</Text>
+                <Text style={styles.muted}>{item.subjectName}</Text>
+              </Pressable>
+              <View>
+                {onOpenAcademic ? (
+                  <Button
+                    title="Open class academics"
+                    localizeTitle
+                    onPress={() => onOpenAcademic(ids)}
+                  />
+                ) : null}
+                <Button
+                  title="Open assigned roster"
+                  localizeTitle
+                  onPress={() => onOpenRoster(ids)}
+                />
+              </View>
+            </View>
+          );
+        }}
       />
     </View>
   );

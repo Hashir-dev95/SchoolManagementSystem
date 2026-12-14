@@ -338,6 +338,29 @@ test('composer validates required input and only offers server-authorized tuples
   expect(text(tree)).toContain('2 authorized recipients');
   expect(text(tree)).toContain('Internal school app only');
 });
+test('selected notice audience can be cleared and must be reselected before preview', async () => {
+  const tree = await mount(composer());
+  await press(tree, 'Class Eight / Section A / Math');
+  expect(text(tree)).toContain('Selected audience. Tap this class again to deselect it.');
+  await press(tree, 'Class Eight / Section A / Math');
+  expect(text(tree)).not.toContain('Selected audience. Tap this class again to deselect it.');
+  await press(tree, 'Preview recipients');
+  expect(service.preview).not.toHaveBeenCalled();
+  expect(text(tree)).toContain('Choose a current class');
+  await press(tree, 'Class Eight / Section A / Math');
+  await act(async () => {
+    tree.root
+      .findAllByType(TextInput)
+      .find(n => n.props.accessibilityLabel === 'Notice title')!
+      .props.onChangeText('Class announcement');
+    tree.root
+      .findAllByType(TextInput)
+      .find(n => n.props.accessibilityLabel === 'Notice body')!
+      .props.onChangeText('Bring your books.');
+  });
+  await press(tree, 'Preview recipients');
+  expect(service.preview).toHaveBeenCalledTimes(1);
+});
 test('preview → draft → explicit send confirms server count and truthful internal status', async () => {
   const tree = await mount(composer());
   await fill(tree);

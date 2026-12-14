@@ -94,10 +94,10 @@ const text = (tree: Renderer.ReactTestRenderer) =>
   JSON.stringify(tree.toJSON(), (key, value) =>
     key === 'props' ? undefined : value,
   );
-async function render(onOpenLiveLesson?: (occurrence: {periodId: string; date: string}) => void) {
+async function render(onOpenLiveLesson?: (occurrence: {periodId: string; date: string}) => void, daily: {onOpenClasses?: () => void; onOpenTimetable?: () => void; onOpenAttendance?: () => void} = {}) {
   let tree!: Renderer.ReactTestRenderer;
   await act(async () => {
-    tree = Renderer.create(<TeacherHomeScreen onAction={onAction} onOpenLiveLesson={onOpenLiveLesson} />);
+    tree = Renderer.create(<TeacherHomeScreen onAction={onAction} onOpenLiveLesson={onOpenLiveLesson} {...daily} />);
   });
   trees.push(tree);
   return tree;
@@ -171,7 +171,7 @@ test('one Attendance action displays exact queue count and delegates deep-link',
   expect(text(tree)).toContain('2 periods');
   await act(async () => button(tree, 'Mark Attendance').props.onPress());
   expect(onAction).toHaveBeenCalledWith(fixture.primaryAction);
-  expect(tree.root.findAllByType(Card)).toHaveLength(1);
+  expect(tree.root.findAllByType(Card)).toHaveLength(2);
   expect(tree.root.findAllByType(Button)).toHaveLength(1);
 });
 test.each([
@@ -186,11 +186,11 @@ test.each([
   api.getHome.mockResolvedValue({ ...fixture, primaryAction: action });
   const tree = await render();
   expect(text(tree)).not.toContain('Attendance Pending');
-  expect(tree.root.findAllByType(Card)).toHaveLength(1);
+  expect(tree.root.findAllByType(Card)).toHaveLength(2);
   await act(async () => tree.root.findByType(Button).props.onPress());
   expect(onAction).toHaveBeenCalledWith(action);
 });
-test('Home has no module grid, duplicated queues or invented domains', async () => {
+test('Home keeps a concise daily teaching section without duplicating academic screens', async () => {
   const tree = await render();
   for (const name of [
     'View assigned classes',
@@ -203,7 +203,18 @@ test('Home has no module grid, duplicated queues or invented domains', async () 
     'Open timetable',
   ])
     expect(text(tree)).not.toContain(name);
-  expect(tree.root.findAllByType(Card)).toHaveLength(1);
+  expect(text(tree)).toContain('Daily teaching');
+  expect(tree.root.findAllByType(Card)).toHaveLength(2);
+});
+test('daily teaching shortcuts open existing classes, timetable and attendance routes', async () => {
+  const openClasses = jest.fn(), openTimetable = jest.fn(), openAttendance = jest.fn();
+  const tree = await render(undefined, {onOpenClasses: openClasses, onOpenTimetable: openTimetable, onOpenAttendance: openAttendance});
+  await act(async () => button(tree, 'Assigned classes and subjects').props.onPress());
+  await act(async () => button(tree, 'Open timetable').props.onPress());
+  await act(async () => button(tree, 'Attendance sessions').props.onPress());
+  expect(openClasses).toHaveBeenCalledTimes(1);
+  expect(openTimetable).toHaveBeenCalledTimes(1);
+  expect(openAttendance).toHaveBeenCalledTimes(1);
 });
 test('initial loading hides summaries and caught-up claims', async () => {
   api.getHome.mockReturnValue(pending<TeacherHome>().promise);
