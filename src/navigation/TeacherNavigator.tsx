@@ -30,6 +30,7 @@ import TeacherNotificationsScreen from '../screens/teacher/TeacherNotificationsS
 import ChatWorkspaceScreen from '../screens/chat/ChatWorkspaceScreen';
 import HelpdeskStaffScreen from '../screens/helpdesk/HelpdeskStaffScreen';
 import TeacherStudyMaterialsScreen from '../screens/teacher/TeacherStudyMaterialsScreen';
+import TeacherSupportTasksScreen from '../screens/teacher/TeacherSupportTasksScreen';
 import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
 import {settingsHeaderButton} from '../components/settings/SettingsHeaderButton';
 import {useLocalization} from '../context/LocalizationContext';
@@ -67,6 +68,7 @@ export type TeacherStackParamList = {
   TeacherAttendanceQueue: undefined;
   TeacherAttendance: { periodId: string; date: string };
   TeacherHelpdesk: undefined;
+  TeacherSupportTasks: undefined;
 };
 const Stack = createNativeStackNavigator<TeacherStackParamList>();
 
@@ -77,6 +79,7 @@ export default function TeacherNavigator() {
       <Stack.Screen name="TeacherLessonResources" component={TeacherLessonResourcesScreen} options={{title:translateLabel(language, "Lesson resources")}}/>
       <Stack.Screen name="TeacherStudyMaterials" component={TeacherStudyMaterialsScreen} options={{title:translateLabel(language, "Lesson study materials")}}/>
       <Stack.Screen name="TeacherHelpdesk" component={HelpdeskStaffScreen} options={{title:translateLabel(language, "Assigned Helpdesk")}} />
+      <Stack.Screen name="TeacherSupportTasks" component={TeacherSupportTasksScreen} options={{title:translateLabel(language, "Assigned school tasks")}} />
       <Stack.Screen
         name="TeacherLiveLesson"
         component={TeacherLiveLessonScreen}

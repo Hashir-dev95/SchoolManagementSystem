@@ -25,11 +25,13 @@ export default function TeacherTasksScreen({
   onOpen,
   onOpenReviews,
   onOpenCatchUps,
+  onOpenSupportTasks,
 }: {
   active: boolean;
   onOpen: (workId: string) => void;
   onOpenReviews?: () => void;
   onOpenCatchUps?: () => void;
+  onOpenSupportTasks?: () => void;
 }) {
   const { accessToken } = useAuth();
   const [selected, setSelected] = useState<string | null>(null);
@@ -54,6 +56,7 @@ export default function TeacherTasksScreen({
         title="Assigned work"
         subtitle="Operational work assigned to you"
       />
+      {onOpenSupportTasks ? <Button title="Assigned school support tasks" variant="secondary" onPress={onOpenSupportTasks} /> : null}
       {onOpenReviews ? <Button title="Open Submissions & Review" onPress={onOpenReviews} /> : null}
       {onOpenCatchUps ? <Button title="Open Catch-up" onPress={onOpenCatchUps} /> : null}
       <LoadState

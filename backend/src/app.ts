@@ -35,6 +35,7 @@ import privilegedRequestRoutes from './routes/privileged-request.routes';
 import automationRoutes from './routes/automation.routes';
 import sessionRoutes from './routes/session.routes';
 import teacherRoutes from './routes/teacher.routes';
+import teacherAssignedSupportTaskRoutes from './routes/teacher-assigned-support-task.routes';
 import teacherHomeRoutes from './routes/teacher-home.routes';
 import {teacherCommunicationRouter, assignedWorkManagementRouter} from './routes/teacher-communication.routes';
 import teacherAttendanceRoutes from './routes/teacher-attendance.routes';
@@ -168,6 +169,7 @@ app.use('/api/teacher/attendance', teacherAttendanceRoutes);
 app.use('/api/timetables', timetableAdminRouter);
 app.use('/api/teacher', teacherCommunicationRouter);
 app.use('/api/assigned-work', assignedWorkManagementRouter);
+app.use('/api/teacher/assigned-support-tasks', teacherAssignedSupportTaskRoutes);
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/teacher-assignments', teacherAssignmentRoutes);
 

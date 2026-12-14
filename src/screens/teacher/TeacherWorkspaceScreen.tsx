@@ -85,6 +85,7 @@ export default function TeacherWorkspaceScreen({
             onOpen={workId => navigation.navigate('TeacherWork', { workId })}
             onOpenReviews={() => navigation.navigate('TeacherReviewQueue')}
             onOpenCatchUps={() => navigation.navigate('TeacherCatchUpQueue')}
+            onOpenSupportTasks={() => navigation.navigate('TeacherSupportTasks')}
           />
         </View>
       ) : null}
