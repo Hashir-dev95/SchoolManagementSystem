@@ -205,6 +205,21 @@ export interface CreatePrincipalResponse {
   };
 }
 
+export interface PrincipalDirectoryItem {
+  id: string;
+  fullName: string;
+  email: string;
+  phone?: string;
+  branchId: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface PrincipalDirectoryPage {
+  principals: PrincipalDirectoryItem[];
+  nextBeforeId: string | null;
+}
+
 interface BranchesResponse {
   success: boolean;
   message: string;
@@ -282,6 +297,18 @@ export const adminService = {
       token: accessToken,
       body: payload,
     });
+  },
+  getPrincipals: async (
+    accessToken: string,
+    input: {branchId: string; search?: string; status?: 'all' | 'active' | 'inactive'; beforeId?: string},
+  ): Promise<{success: boolean; data: PrincipalDirectoryPage}> => {
+    const query = new URLSearchParams({branchId: input.branchId});
+    if (input.search) query.set('search', input.search);
+    if (input.status) query.set('status', input.status);
+    if (input.beforeId) query.set('beforeId', input.beforeId);
+    return apiClient.request<{success: boolean; data: PrincipalDirectoryPage}>(
+      `/admin/principals?${query.toString()}`, {token: accessToken},
+    );
   },
   getBranchById: async (
     accessToken: string,

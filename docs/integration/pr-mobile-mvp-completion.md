@@ -6,7 +6,7 @@
 
 - Synchronized B7 integration baseline: `fda848cc703d856b07ac11b2df9c5d151752a0ef` (B7 PR #36 is in the local `integration/team-merge` ancestry; the branch was fast-forward synchronized with 0/0 divergence before feature work).
 - Active branch: `feature/mobile-mvp-completion`.
-- Logical checkpoint commits: `6c617a64` (`feat(finance): resume scoped employment payroll and payslips`) and `2c8a79cc` (`fix(finance): reuse staff self-service for payroll statements`). The final build-evidence report update is the only remaining unstaged change pending its documentation checkpoint. Track A, Faraz Reference, configured Atlas data, isolated database records, detached worktrees, and checkpoint stashes were preserved.
+- Logical checkpoint commits: `6c617a64` (`feat(finance): resume scoped employment payroll and payslips`), `2c8a79cc` (`fix(finance): reuse staff self-service for payroll statements`), `7f5f984a` and `d5136a73` (documentation/build and device-acceptance evidence). At the start of this continuation, HEAD was `d5136a7304b1eb7478eb89e67f97148be2f0ceda`, tracking origin, with a clean worktree. The earlier claim that the final build report was unstaged was stale; it is committed. Track A, Faraz Reference, configured Atlas data, isolated database records, detached worktrees, and checkpoint stashes were preserved.
 
 ## Completed in this checkpoint: H-FIN-1 employment, compensation, payroll liability, and own payslip
 
@@ -111,10 +111,24 @@ An additional unchanged Parent pickup-navigation regression suite was included a
 - `docs/integration/deferred-work-register.md`
 - `docs/integration/pr-mobile-mvp-completion.md`
 
-**H-FIN checkpoint `6c617a6`: 22 paths. Follow-up payslip integration correction: 4 net changed paths (Teacher Self-Service host, new panel, focused test, and this report). Current feature-branch source diff is 21 unique paths including the deferred-work register; follow-up changes remain unstaged and uncommitted.**
+**Historical H-FIN inventory:** the initial implementation and follow-up were committed in `6c617a64` and `2c8a79cc`; subsequent documentation checkpoints are `7f5f984a` and `d5136a73`. The prior statement that follow-up/report changes were still unstaged is superseded by the clean branch state verified at `d5136a73`.
 
 ## Checkpoint disposition
 
 H-FIN-1 is implemented in this consolidated feature branch and its focused backend/mobile regressions and applicable backend static checks pass. This does not close Phase H, financial implementation/review approval, full HIRA functional coverage, native Android acceptance, configured Atlas recovery, or production readiness. Continue only with requirements whose canonical contracts and authority are already established; retain the blocked rows in the deferred-work register.
 
 **PARTIAL — CONSOLIDATED MOBILE MVP WORK REMAINS**
+
+## Consolidated continuation checkpoint — Principal and Super Admin usability
+
+**Baseline:** `d5136a7304b1eb7478eb89e67f97148be2f0ceda` on `feature/mobile-mvp-completion`, tracking `origin/feature/mobile-mvp-completion`; index was empty. This slice addresses the confirmed navigation and directory gaps without changing Principal review authority.
+
+- Added authenticated `GET /api/admin/principals?branchId=...&search=...&status=all|active|inactive&beforeId=...`. The route requires the existing Super Admin role and `PRINCIPALS_MANAGE`; the service independently checks the current persisted active global Super Admin, validates the selected Branch, returns only that Branch's Principal accounts, escapes literal search, bounds pages to 50, and projects only safe identity/status fields. No provisioning or other write operation was added.
+- Added a Principal directory under Super Admin → Administration. Branch selection precedes requests; search/status filters and cursor paging call the server API. Home no longer carries the long Branch list. Principal create, Branch permission gates and existing Branch details remain on their canonical flows.
+- Reordered the Principal overview to put active student, class/section, attendance, outstanding fee and approval summaries first. Moved crowded module shortcuts into permission-filtered, searchable navigation; added explicit tab accessibility labels. Existing dashboard and approval APIs remain authoritative.
+- Focused runtime: `admin-principal-directory.security.test.ts` **4/4 passed**; `principal-authorization.security.test.ts` **50/50 passed**, including Branch isolation, permission gating, dashboard/inbox authority and non-disclosure. Focused Jest: **7 suites / 65 tests passed**, covering directory, navigation, dashboard summaries, custody-policy navigation, existing Principal approval context/attendance and Teacher provisioning. No physical-device test was performed for this slice.
+- Static validation: backend source TypeScript **exit 0**; focused TypeScript for the new backend test **exit 0**; strict scoped ESLint **exit 0**; `git diff --check` **exit 0**. Focused TypeScript over the pre-existing `principal-authorization.security.test.ts` reports 15 Mongoose ObjectId/`never` diagnostics in fixture lines 87–109; compiling the unchanged HEAD copy produced the identical diagnostics. The current one-line addition to the expected zero-count approval categories introduces no TypeScript diagnostic. This is inherited test-source debt, not a production-source failure.
+
+Exact source/test paths in this slice: `backend/src/routes/admin.routes.ts`, `backend/src/services/principal.service.ts`, `backend/tests/admin-principal-directory.security.test.ts`, `backend/tests/principal-authorization.security.test.ts`, `src/navigation/SuperAdminNavigator.tsx`, `src/screens/principal/PrincipalDashboardScreen.tsx`, `src/screens/principal/PrincipalWorkspaceScreen.tsx`, `src/screens/superAdmin/PrincipalDirectoryScreen.tsx`, `src/screens/superAdmin/SuperAdminDashboardScreen.tsx`, `src/services/admin/adminService.ts`, `src/services/principal/principalService.ts`, `__tests__/custody-policy-navigation.test.tsx`, `__tests__/principal-attendance.test.tsx`, `__tests__/principal-dashboard-summary.test.tsx`, `__tests__/principal-directory.test.tsx`, and `__tests__/principal-workspace-navigation.test.tsx`. This logical checkpoint is being recorded before commit; the final report/register are documentation paths.
+
+The underlying Principal APIs already cover the previously unobservable inbox/detail path using isolated valid fixtures; the authenticated Principal security suite and existing `principal-approval-context` mobile suite passed. An empty real inbox is not reported as a defect, and no pending approval data was manufactured. Remaining account provisioning, consent, production providers, Atlas identity recovery, device-wide workflow acceptance and other listed gates remain deferred.

@@ -8,6 +8,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import SuperAdminDashboardScreen from '../screens/superAdmin/SuperAdminDashboardScreen';
 import SuperAdminBranchDetailsScreen from '../screens/superAdmin/SuperAdminBranchDetailsScreen';
 import CreatePrincipalScreen from '../screens/superAdmin/CreatePrincipalScreen';
+import PrincipalDirectoryScreen from '../screens/superAdmin/PrincipalDirectoryScreen';
 import CreateTeacherScreen from '../screens/superAdmin/CreateTeacherScreen';
 import CreateCounselorScreen from '../screens/superAdmin/CreateCounselorScreen';
 import SuperAdminSettingsScreen from '../screens/superAdmin/SuperAdminSettingsScreen';
@@ -27,6 +28,7 @@ export type SuperAdminStackParamList = {
   SuperAdminSettings: undefined;
   AppSettings: undefined;
   CreatePrincipal: undefined;
+  PrincipalDirectory: undefined;
   CreateTeacher: undefined;
   CreateCounselor: undefined;
   SuperAdminBranchDetails: { branchId: string };
@@ -97,6 +99,8 @@ const SuperAdminNavigator = () => {
           headerTitleStyle: { fontFamily: 'Nunito-Bold', fontSize: 18 },
         }}
       />
+      <Stack.Screen name="PrincipalDirectory" component={PrincipalDirectoryScreen}
+        options={{title: translateLabel(language, "Principal directory"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
       <Stack.Screen name="AssignTeacher" component={TeacherAssignmentAdminScreen} options={{headerShown:false}} />
     </Stack.Navigator>
   );

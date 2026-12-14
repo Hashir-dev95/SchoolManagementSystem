@@ -9,7 +9,8 @@ import { PERMISSIONS } from '../constants/permissions';
 import Branch from '../models/branch';
 import User from '../models/user';
 import {provisionTeacher, provisionCounselor} from '../services/teacher-provisioning.service';
-import {RequestContractError} from '../utils/request-validation';
+import {objectBody, RequestContractError} from '../utils/request-validation';
+import {listBranchPrincipals} from '../services/principal.service';
 
 const router = Router();
 
@@ -19,6 +20,28 @@ router.get(
   requireRole('super_admin'),
   requirePermission(PERMISSIONS.BRANCHES_VIEW),
   getSuperAdminDashboardController,
+);
+router.get(
+  '/principals',
+  authenticateToken,
+  requireRole('super_admin'),
+  requirePermission(PERMISSIONS.PRINCIPALS_MANAGE),
+  async (req, res): Promise<void> => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const query = objectBody(req.query, ['branchId', 'search', 'status', 'beforeId']);
+      const data = await listBranchPrincipals(
+        (req as import('../middleware/auth.middleware').AuthenticatedRequest).user,
+        query,
+      );
+      res.json({success: true, data});
+    } catch (error) {
+      res.status(error instanceof RequestContractError ? error.status : 500).json({
+        success: false,
+        message: error instanceof RequestContractError ? error.message : 'Unable to load Principals',
+      });
+    }
+  },
 );
 router.post(
   '/principals',

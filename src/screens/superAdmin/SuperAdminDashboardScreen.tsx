@@ -124,16 +124,6 @@ const SuperAdminDashboardScreen = () => {
     }
     return () => { current = false; };
   }, [activeTab, accessToken, user?.id, user?.role]);
-  const scrollViewRef = useRef<ScrollView>(null);
-  const branchesSectionYRef = useRef(0);
-
-  const scrollToBranches = () => {
-    scrollViewRef.current?.scrollTo({
-      y: Math.max(0, branchesSectionYRef.current - 10),
-      animated: true,
-    });
-  };
-
   const loadDashboard = useCallback(async () => {
     if (!accessToken) {
       setError('Authentication token is missing');
@@ -420,7 +410,6 @@ const SuperAdminDashboardScreen = () => {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView
-        ref={scrollViewRef}
         style={styles.scroll}
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
@@ -468,8 +457,8 @@ const SuperAdminDashboardScreen = () => {
               bigValueCaption="assigned branches"
               title="Your school network"
               subtitle="Review network health and keep every branch moving forward."
-              actionLabel="Explore branches"
-              onActionPress={scrollToBranches}
+              actionLabel="Manage branches"
+              onActionPress={() => setActiveTab('administration')}
             />
 
             <LocalizedText style={styles.overviewTitle}>Network overview</LocalizedText>
@@ -490,77 +479,6 @@ const SuperAdminDashboardScreen = () => {
               />
             </StatGrid>
 
-            <View
-              style={styles.section}
-              onLayout={event => {
-                branchesSectionYRef.current = event.nativeEvent.layout.y;
-              }}
-            >
-              <LocalizedText style={styles.sectionTitle}>Assigned Branches</LocalizedText>
-
-              <LocalizedTextInput
-                style={styles.searchInput}
-                placeholder="Search by name or code..."
-                placeholderTextColor="#888888"
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                autoCapitalize="none"
-               localizeLabels/>
-
-              <View style={styles.filterContainer}>
-                {(['all', 'active', 'inactive'] as const).map(filter => (
-                  <TouchableOpacity
-                    key={filter}
-                    style={[
-                      styles.filterButton,
-                      statusFilter === filter && styles.filterButtonActive,
-                    ]}
-                    onPress={() => setStatusFilter(filter)}
-                  >
-                    <Text
-                      style={[
-                        styles.filterButtonText,
-                        statusFilter === filter &&
-                          styles.filterButtonTextActive,
-                      ]}
-                    >
-                      {filter.charAt(0).toUpperCase() + filter.slice(1)}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              {filteredBranches.length === 0 ? (
-                <LocalizedText style={styles.empty}>No branches found.</LocalizedText>
-              ) : (
-                filteredBranches.map(branch => (
-                  <View key={branch._id} style={styles.branchCard}>
-                    <Text style={styles.branchName}>{branch.name}</Text>
-                    <Text style={styles.branchCode}>{branch.code}</Text>
-                    <Text style={styles.branchInfo}>
-                      {branch.city} • {branch.address}
-                    </Text>
-                    <StatusPill
-                      label={branch.isActive ? 'Active' : 'Inactive'}
-                      tone={branch.isActive ? 'green' : 'orange'}
-                    />
-
-                    {hasPermission(user?.role, PERMISSIONS.BRANCHES_VIEW) && (
-                      <TouchableOpacity
-                        style={styles.viewButton}
-                        onPress={() =>
-                          navigation.navigate('SuperAdminBranchDetails', {
-                            branchId: branch._id,
-                          })
-                        }
-                      >
-                        <LocalizedText style={styles.viewButtonText}>View Branch</LocalizedText>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                ))
-              )}
-            </View>
           </>
         )}
 
@@ -657,6 +575,39 @@ const SuperAdminDashboardScreen = () => {
 
         {activeTab === 'administration' && (
           <>
+            {hasPermission(user?.role, PERMISSIONS.BRANCHES_VIEW) ? (
+              <View style={styles.section}>
+                <LocalizedText style={styles.sectionTitle}>Branch management</LocalizedText>
+                <LocalizedTextInput
+                  accessibilityLabel="Search branches"
+                  style={styles.searchInput}
+                  placeholder="Search by name or code..."
+                  placeholderTextColor="#888888"
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  autoCapitalize="none"
+                  localizeLabels
+                />
+                <View style={styles.filterContainer}>
+                  {(['all', 'active', 'inactive'] as const).map(filter => (
+                    <TouchableOpacity key={filter} style={[styles.filterButton, statusFilter === filter && styles.filterButtonActive]} onPress={() => setStatusFilter(filter)}>
+                      <Text style={[styles.filterButtonText, statusFilter === filter && styles.filterButtonTextActive]}>{filter.charAt(0).toUpperCase() + filter.slice(1)}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {filteredBranches.length === 0 ? <LocalizedText style={styles.empty}>No branches found.</LocalizedText> : filteredBranches.map(branch => (
+                  <View key={branch._id} style={styles.branchCard}>
+                    <Text style={styles.branchName}>{branch.name}</Text>
+                    <Text style={styles.branchCode}>{branch.code}</Text>
+                    <Text style={styles.branchInfo}>{branch.city} • {branch.address}</Text>
+                    <StatusPill label={branch.isActive ? 'Active' : 'Inactive'} tone={branch.isActive ? 'green' : 'orange'} />
+                    <TouchableOpacity style={styles.viewButton} onPress={() => navigation.navigate('SuperAdminBranchDetails', {branchId: branch._id})}>
+                      <LocalizedText style={styles.viewButtonText}>View Branch</LocalizedText>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+            ) : null}
             {hasPermission(user?.role, PERMISSIONS.TIMETABLE_MANAGE) ? (
               <View style={styles.section}>
                 <LocalizedText style={styles.sectionTitle}>Academic Management</LocalizedText>
@@ -698,6 +649,10 @@ const SuperAdminDashboardScreen = () => {
                   <Text style={styles.toolCardText}>
                     Create a principal account and assign a school branch.
                   </Text>
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Principal directory" style={styles.toolCard} onPress={() => navigation.navigate('PrincipalDirectory')}>
+                  <LocalizedText style={styles.toolCardTitle}>Principal directory</LocalizedText>
+                  <Text style={styles.toolCardText}>Search Principal accounts by branch and current account status.</Text>
                 </TouchableOpacity>
               </View>
             )}
