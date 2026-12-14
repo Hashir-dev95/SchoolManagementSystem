@@ -68,22 +68,22 @@ export default function TeacherAcademicScreen({
               title="Timetable"
               variant="secondary"
               onPress={() => navigation.navigate('TeacherTimetable')}
-            />
+             localizeTitle/>
             <Button
               title="Syllabus"
               variant="secondary"
               onPress={() => setTab('syllabus')}
-            />
+             localizeTitle/>
             <Button
               title="Lessons"
               variant="secondary"
               onPress={() => setTab('lessons')}
-            />
+             localizeTitle/>
             <Button
               title="Assessments / Marks"
               variant="secondary"
               onPress={() => navigation.navigate('TeacherMarks', route.params)}
-            />
+             localizeTitle/>
           </SectionCard>
           {tab === 'context' ? (
             <SectionCard title="Academic planning">
@@ -173,9 +173,9 @@ export default function TeacherAcademicScreen({
                   />
                   <Text style={formStyles.copy}>{lesson.objectives}</Text>
                   <Button title="Lesson files" variant="secondary" onPress={() => navigation.navigate('TeacherLessonResources', {lessonPlanId: lesson.lessonPlanId})} />
-                  <Button title="Create Homework" variant="secondary" onPress={() => navigation.navigate('TeacherHomework', {lessonPlanId: lesson.lessonPlanId})} />
-                  <Button title="Create Quiz" variant="secondary" onPress={() => navigation.navigate('TeacherQuiz', {lessonPlanId: lesson.lessonPlanId})} />
-                  {lesson.state === 'approved' ? <Button title="Record Delivery" onPress={() => navigation.navigate('TeacherDelivery', {lessonPlanId: lesson.lessonPlanId})} /> : null}
+                  <Button title="Create Homework" variant="secondary" onPress={() => navigation.navigate('TeacherHomework', {lessonPlanId: lesson.lessonPlanId})}  localizeTitle/>
+                  <Button title="Create Quiz" variant="secondary" onPress={() => navigation.navigate('TeacherQuiz', {lessonPlanId: lesson.lessonPlanId})}  localizeTitle/>
+                  {lesson.state === 'approved' ? <Button title="Record Delivery" onPress={() => navigation.navigate('TeacherDelivery', {lessonPlanId: lesson.lessonPlanId})}  localizeTitle/> : null}
                   <Button
                     title={
                       lesson.state === 'draft'

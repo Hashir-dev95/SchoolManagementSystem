@@ -1,5 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Text, TextInput } from 'react-native';
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TeacherStackParamList } from '../../navigation/TeacherNavigator';
 import { useAuth } from '../../context/AuthContext';
@@ -9,6 +11,10 @@ import { useTeacherResource } from './useTeacherResource';
 import { LoadState } from './teacherUi';
 import { academicWorkOperationId, academicWorkService, type AudiencePreview, type QuizQuestion, type QuizRecord } from '../../services/teacher/academicWorkService';
 import { ApiError } from '../../services/api/apiClient';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
 
 const localId = (prefix: string) => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
 export default function TeacherQuizScreen({ route }: NativeStackScreenProps<TeacherStackParamList, 'TeacherQuiz'>) {
@@ -96,8 +102,8 @@ export default function TeacherQuizScreen({ route }: NativeStackScreenProps<Teac
     {lesson ? <>
       <SectionCard title="1. Academic Context"><Text style={formStyles.copy}>{lesson.teacherName} • {lesson.className} • Section {lesson.sectionName}{'\n'}Approved lesson required for publication{lesson.occurrence?.isSubstitute ? ' • Exact substitute occurrence' : ''}</Text></SectionCard>
       <SectionCard title="2. Quiz Details">
-        <Text style={formStyles.label}>Title</Text><TextInput accessibilityLabel="Quiz title" style={formStyles.input} value={title} onChangeText={setTitle} editable={!disabled} maxLength={200} />
-        <Text style={formStyles.label}>Instructions</Text><TextInput accessibilityLabel="Quiz instructions" style={formStyles.input} value={instructions} onChangeText={setInstructions} editable={!disabled} multiline maxLength={8000} />
+        <LocalizedText style={formStyles.label}>Title</LocalizedText><TextInput accessibilityLabel="Quiz title" style={formStyles.input} value={title} onChangeText={setTitle} editable={!disabled} maxLength={200} />
+        <LocalizedText style={formStyles.label}>Instructions</LocalizedText><TextInput accessibilityLabel="Quiz instructions" style={formStyles.input} value={instructions} onChangeText={setInstructions} editable={!disabled} multiline maxLength={8000} />
       </SectionCard>
       <SectionCard title="3. Topic Mapping">{availableTopics.map(topic => <Button key={topic.topicId} title={`${topics.includes(topic.topicId) ? 'Selected: ' : ''}${topic.title}`} variant="secondary" disabled={disabled} onPress={() => setTopics(current => current.includes(topic.topicId) ? current.filter(id => id !== topic.topicId) : [...current, topic.topicId])} />)}</SectionCard>
       <SectionCard title={`4. Questions • ${questions.length}`}>
@@ -118,7 +124,7 @@ export default function TeacherQuizScreen({ route }: NativeStackScreenProps<Teac
       <SectionCard title="5. Attempt Rules">
         <AdminDateField label="Available from" value={availableFrom} onChange={setAvailableFrom} disabled={disabled} helper="School-local release date. Students cannot see the quiz earlier." />
         <AdminDateField label="Available until" value={availableUntil} onChange={setAvailableUntil} disabled={disabled} helper="School-local final availability date." />
-        <Text style={formStyles.label}>Attempt limit</Text><TextInput accessibilityLabel="Attempt limit" style={formStyles.input} value={attemptLimit} onChangeText={setAttemptLimit} editable={!disabled} keyboardType="number-pad" />
+        <LocalizedText style={formStyles.label}>Attempt limit</LocalizedText><LocalizedTextInput accessibilityLabel="Attempt limit" style={formStyles.input} value={attemptLimit} onChangeText={setAttemptLimit} editable={!disabled} keyboardType="number-pad"  localizeLabels/>
         <Text style={formStyles.label}>Time limit in minutes (optional)</Text><TextInput accessibilityLabel="Time limit" style={formStyles.input} value={timeLimit} onChangeText={setTimeLimit} editable={!disabled} keyboardType="number-pad" />
         <Button title={`Shuffle questions: ${shuffle ? 'Yes' : 'No'}`} variant="secondary" disabled={disabled} onPress={() => setShuffle(value => !value)} />
       </SectionCard>

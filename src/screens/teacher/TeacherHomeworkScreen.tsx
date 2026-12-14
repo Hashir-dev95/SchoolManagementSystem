@@ -1,5 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Text, TextInput } from 'react-native';
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TeacherStackParamList } from '../../navigation/TeacherNavigator';
 import { useAuth } from '../../context/AuthContext';
@@ -9,6 +11,8 @@ import { useTeacherResource } from './useTeacherResource';
 import { LoadState } from './teacherUi';
 import { academicWorkOperationId, academicWorkService, type HomeworkRecord, type AudiencePreview } from '../../services/teacher/academicWorkService';
 import { ApiError } from '../../services/api/apiClient';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+
 
 export default function TeacherHomeworkScreen({ route }: NativeStackScreenProps<TeacherStackParamList, 'TeacherHomework'>) {
   const { accessToken } = useAuth();
@@ -76,8 +80,8 @@ export default function TeacherHomeworkScreen({ route }: NativeStackScreenProps<
     {lesson ? <>
       <SectionCard title="1. Academic Context"><Text style={formStyles.copy}>{lesson.teacherName} • Academic Year {lesson.academicYear}{'\n'}Lesson revision {lesson.lessonPlanRevision} • {lesson.lessonState}{lesson.occurrence?.isSubstitute ? ' • Exact substitute occurrence' : ''}</Text></SectionCard>
       <SectionCard title="2. Homework Details">
-        <Text style={formStyles.label}>Title</Text><TextInput accessibilityLabel="Homework title" style={formStyles.input} value={title} onChangeText={setTitle} editable={!disabled} maxLength={200} />
-        <Text style={formStyles.label}>Instructions</Text><TextInput accessibilityLabel="Homework instructions" style={formStyles.input} value={instructions} onChangeText={setInstructions} editable={!disabled} multiline maxLength={8000} />
+        <LocalizedText style={formStyles.label}>Title</LocalizedText><TextInput accessibilityLabel="Homework title" style={formStyles.input} value={title} onChangeText={setTitle} editable={!disabled} maxLength={200} />
+        <LocalizedText style={formStyles.label}>Instructions</LocalizedText><TextInput accessibilityLabel="Homework instructions" style={formStyles.input} value={instructions} onChangeText={setInstructions} editable={!disabled} multiline maxLength={8000} />
       </SectionCard>
       <SectionCard title="3. Syllabus Topics">{availableTopics.map(topic => <Button key={topic.topicId} title={`${topics.includes(topic.topicId) ? 'Selected: ' : ''}${topic.title}`} variant="secondary" disabled={disabled} onPress={() => setTopics(current => current.includes(topic.topicId) ? current.filter(id => id !== topic.topicId) : [...current, topic.topicId])} />)}</SectionCard>
       <SectionCard title="4. Audience"><Text style={formStyles.copy}>{lesson.className} • Section {lesson.sectionName}{'\n'}{audience?.recipientCount ?? context.audience.recipientCount} eligible students</Text><Text style={formStyles.helper}>Preview is informational. The server re-resolves and snapshots the roster during publication.</Text></SectionCard>

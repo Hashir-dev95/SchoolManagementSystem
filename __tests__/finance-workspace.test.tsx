@@ -482,7 +482,8 @@ test.each([
     await press('Reconciliation');
     expect(text()).toContain(label);
     expect(text()).not.toContain('No reconciliation items.');
-    await press('Tap to try again');
+    expect(text()).toContain('Tap to try again');
+    await press('Try again');
     expect(text()).toContain('No reconciliation items.');
   },
 );
@@ -496,7 +497,8 @@ test('reconciliation uncertainty offers retry without stale queue rows', async (
   await act(async () => pending.reject(new Error('Review offline')));
   expect(text()).toContain('Review offline');
   expect(text()).not.toContain('No reconciliation items.');
-  await press('Tap to try again');
+  expect(text()).toContain('Tap to try again');
+    await press('Try again');
   expect(text()).toContain('No reconciliation items.');
 });
 
@@ -693,7 +695,8 @@ test('filtered obligation loading and error offer retry without stale rows', asy
   expect(text()).not.toContain('CH-001');
   await act(async () => pending.reject(new Error('Fees unavailable')));
   expect(text()).toContain('Fees unavailable');
-  await press('Tap to try again');
+  expect(text()).toContain('Tap to try again');
+    await press('Try again');
   expect(text()).toContain('CH-001');
 });
 
@@ -857,7 +860,8 @@ test('report loading and network failure hide prior totals and allow retry', asy
   await act(async () => pending.reject(new Error('Report offline')));
   expect(text()).toContain('Report offline');
   expect(text()).not.toContain('SERVER SETTLED');
-  await press('Tap to try again');
+  expect(text()).toContain('Tap to try again');
+    await press('Try again');
   expect(text()).toContain('SERVER CHARGES');
 });
 
@@ -875,7 +879,8 @@ test.each([
     expect(text()).toContain(label);
     expect(text()).not.toContain('SERVER CHARGES');
     expect(text()).not.toContain('No obligations match');
-    await press('Tap to try again');
+    expect(text()).toContain('Tap to try again');
+    await press('Try again');
     expect(text()).toContain('SERVER CHARGES');
   },
 );

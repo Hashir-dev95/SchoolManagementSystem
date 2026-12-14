@@ -1,5 +1,7 @@
 ﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Text, TextInput } from 'react-native';
+import { Text } from "react-native";
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TeacherStackParamList } from '../../navigation/TeacherNavigator';
 import { useAuth } from '../../context/AuthContext';
@@ -26,6 +28,10 @@ import { ApiError } from '../../services/api/apiClient';
 import { useTeacherResource } from './useTeacherResource';
 import { PeriodSummary } from './timetableUi';
 import { AmendmentHistoryCard } from './AttendanceAmendmentUi';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
 export const amendmentError = (e: unknown) =>
   e instanceof ApiError
     ? e.status === 403
@@ -294,8 +300,8 @@ export default function TeacherAttendanceReviewScreen({
                   />
                 </>
               )}
-              <Text style={formStyles.label}>Reason</Text>
-              <TextInput
+              <LocalizedText style={formStyles.label}>Reason</LocalizedText>
+              <LocalizedTextInput
                 accessibilityLabel="Reason"
                 value={reason}
                 onChangeText={setReason}
@@ -305,7 +311,7 @@ export default function TeacherAttendanceReviewScreen({
                 maxLength={500}
                 editable={!busy}
                 style={formStyles.input}
-              />
+               localizeLabels/>
               <Text style={formStyles.helper}>
                 10–500 characters. Explain the facts without private medical or
                 guardian details.

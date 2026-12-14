@@ -380,7 +380,7 @@ export default function TeacherAttendanceScreen({
                 onPress={() => {
                   save('draft');
                 }}
-              />
+               localizeTitle/>
               <Button
                 title="Submit attendance"
                 disabled={!editable}

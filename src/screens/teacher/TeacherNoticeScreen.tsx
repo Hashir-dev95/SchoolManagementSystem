@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
+
+
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TeacherStackParamList } from '../../navigation/TeacherNavigator';
@@ -26,6 +28,8 @@ import {
 import { ApiError } from '../../services/api/apiClient';
 import { useTeacherResource } from './useTeacherResource';
 import { assignmentLabel, LoadState, styles } from './teacherUi';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
 
 const fingerprint = (content: NoticeContent) => JSON.stringify(content);
 export default function TeacherNoticeScreen({
@@ -327,7 +331,7 @@ export default function TeacherNoticeScreen({
               Use class-wide information only. Leave out private student notes
               and personal contact details.
             </Text>
-            <TextInput
+            <LocalizedTextInput
               accessibilityLabel="Notice title"
               value={title}
               maxLength={150}
@@ -338,7 +342,7 @@ export default function TeacherNoticeScreen({
                 invalidate();
               }}
               placeholder="Title"
-            />
+             localizeLabels/>
             <TextInput
               accessibilityLabel="Notice body"
               value={body}

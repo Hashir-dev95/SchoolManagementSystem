@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api/apiClient';
 import {
@@ -29,6 +29,8 @@ import {
   styles,
 } from '../../components/earlyExit/EarlyExitPresentation';
 import ParentEarlyExitRequests from '../../components/earlyExit/ParentEarlyExitRequests';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+
 
 type Dependencies = {
   transport?: EarlyExitTransport;
@@ -142,12 +144,12 @@ function Workspace({
           variant="secondary"
           disabled={operationLocked}
           onPress={refresh}
-        />
+         localizeTitle/>
         <DashboardStateCard loading={loading} error={error} onRetry={refresh} />
         {!loading && !error && !children.length ? (
-          <Text style={styles.body}>
+          <LocalizedText style={styles.body}>
             No verified children available. Contact your school.
-          </Text>
+          </LocalizedText>
         ) : null}
         {child ? (
           <>

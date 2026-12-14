@@ -101,7 +101,7 @@ export default function PrincipalInboxScreen({
         ) : error ? (
           <View style={styles.state}>
             <Text style={styles.body}>{error}</Text>
-            <Button title="Retry" variant="secondary" onPress={() => load()} />
+            <Button title="Retry" variant="secondary" onPress={() => load()}  localizeTitle/>
           </View>
         ) : notices.length === 0 ? (
           <View style={styles.state}>

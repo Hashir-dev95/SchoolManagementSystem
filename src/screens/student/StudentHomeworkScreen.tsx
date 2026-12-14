@@ -2,6 +2,8 @@ import AcademicAttachmentViewer from '../../components/AcademicAttachmentViewer'
 import HomeworkAttachmentPanel from './HomeworkAttachmentPanel';
 import React,{useEffect,useRef,useState}from'react';
 import{StyleSheet,Text,TextInput}from'react-native';
+
+
 import type{NativeStackScreenProps}from'@react-navigation/native-stack';
 import{useAuth}from'../../context/AuthContext';
 import{ApiError}from'../../services/api/apiClient';

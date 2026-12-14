@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput } from 'react-native';
+
+
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api/apiClient';
 import { parentService, type VerifiedChild } from '../../services/parent/parentService';
@@ -194,7 +196,7 @@ function AppointmentsWorkspace({ token, requestedStudentId, requestedAppointment
               <Button title="Book appointment" disabled={busy} onPress={() => book(item)} />
             </> : null}
             {item.parentReason ? <Text style={{ ...typography.body, color: colors.muted, marginTop: spacing.sm }}>Your meeting reason: {item.parentReason}</Text> : null}
-            {item.canCancel ? <Button title="Cancel appointment" variant="secondary" disabled={busy} onPress={() => cancel(item)} /> : null}
+            {item.canCancel ? <Button title="Cancel appointment" variant="secondary" disabled={busy} onPress={() => cancel(item)}  localizeTitle/> : null}
             {item.canReschedule ? <Button title={rescheduleFor === item.appointmentId ? 'Close new-time choices' : 'Choose a new time'} variant="secondary" disabled={busy} onPress={() => setRescheduleFor(value => value === item.appointmentId ? null : item.appointmentId)} /> : null}
           </SectionCard>)}
           {rescheduleFor ? <SectionCard title="Select an available replacement time">
@@ -209,7 +211,7 @@ function AppointmentsWorkspace({ token, requestedStudentId, requestedAppointment
             {!page.items.some(item => item.status === 'available') ? <Text style={{ ...typography.body, color: colors.muted }}>No replacement time is currently available. Your existing booking remains unchanged.</Text> : null}
           </SectionCard> : null}
         </> : null}
-        <Button title="Refresh appointments" variant="secondary" disabled={busy || loading} onPress={() => setAttempt(value => value + 1)} />
+        <Button title="Refresh appointments" variant="secondary" disabled={busy || loading} onPress={() => setAttempt(value => value + 1)}  localizeTitle/>
       </DashboardShell>
     </KeyboardAvoidingView>
   );

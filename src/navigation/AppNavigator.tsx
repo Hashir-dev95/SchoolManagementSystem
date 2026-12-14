@@ -12,7 +12,7 @@ import StudentNavigator from './StudentNavigator';
 import ParentNavigator from './ParentNavigator';
 import FinanceNavigator from './FinanceNavigator';
 import CounselorNavigator from './CounselorNavigator';
-import GateFoundationScreen from '../screens/gate/GateFoundationScreen';
+import GateStaffNavigator from './GateStaffNavigator';
 import DeveloperPreview from '../devPreview/DeveloperPreview';
 const RoleNavigator = () => {
   const { user } = useAuth();
@@ -37,7 +37,7 @@ const RoleNavigator = () => {
     case USER_ROLES.FINANCE:
       return <FinanceNavigator />;
     case USER_ROLES.GATE_STAFF:
-      return <GateFoundationScreen />;
+      return <GateStaffNavigator />;
 
     default:
       return <AuthNavigator />;

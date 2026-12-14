@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+
+
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { hasPermission, PERMISSIONS } from '../../constants/permissions';
@@ -29,6 +31,10 @@ import { useTimetableAction } from './useTimetableAction';
 import { LoadState, styles } from './teacherUi';
 import type { TeacherStackParamList } from '../../navigation/TeacherNavigator';
 import type { RouteProp } from '@react-navigation/native';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
 
 const tabs = ['Leave', 'Payslips', 'Documents', 'PTM / Appointments'] as const;
 const localStyles = StyleSheet.create({ tabs: { gap: 8 } });
@@ -565,7 +571,7 @@ export default function TeacherSelfServiceScreen({ route }: { route?: RouteProp<
                         />
                         {item.status === 'confirmed' ? (
                           <>
-                            {item.parentName ? <Button title="Private staff follow-up" disabled={action.pending} variant="secondary" onPress={() => open('private-follow-up', item)} /> : null}
+                            {item.parentName ? <Button title="Private staff follow-up" disabled={action.pending} variant="secondary" onPress={() => open('private-follow-up', item)}  localizeTitle/> : null}
                             <Button
                               title={`Complete: ${item.title}`}
                               disabled={action.pending}
@@ -636,7 +642,7 @@ export default function TeacherSelfServiceScreen({ route }: { route?: RouteProp<
               helper="Last calendar day of leave"
               disabled={action.pending}
             />
-            <Text style={formStyles.label}>Reason</Text>
+            <LocalizedText style={formStyles.label}>Reason</LocalizedText>
             <TextInput
               accessibilityLabel="Leave reason"
               value={reason}
@@ -652,15 +658,15 @@ export default function TeacherSelfServiceScreen({ route }: { route?: RouteProp<
           <>
             {dialog === 'slot' ? (
               <>
-                <Text style={formStyles.label}>Meeting title</Text>
-                <TextInput
+                <LocalizedText style={formStyles.label}>Meeting title</LocalizedText>
+                <LocalizedTextInput
                   accessibilityLabel="Meeting title"
                   value={title}
                   onChangeText={setTitle}
                   maxLength={120}
                   editable={!action.pending}
                   style={formStyles.input}
-                />
+                 localizeLabels/>
               </>
             ) : (
               <Text style={styles.body}>
@@ -676,23 +682,23 @@ export default function TeacherSelfServiceScreen({ route }: { route?: RouteProp<
               disabled={action.pending}
             />
             <Text style={formStyles.label}>Start time (HH:mm)</Text>
-            <TextInput
+            <LocalizedTextInput
               accessibilityLabel="Meeting start time"
               placeholder="HH:mm"
               value={startTime}
               onChangeText={setStartTime}
               editable={!action.pending}
               style={formStyles.input}
-            />
+             localizeLabels/>
             <Text style={formStyles.label}>End time (HH:mm)</Text>
-            <TextInput
+            <LocalizedTextInput
               accessibilityLabel="Meeting end time"
               placeholder="HH:mm"
               value={endTime}
               onChangeText={setEndTime}
               editable={!action.pending}
               style={formStyles.input}
-            />
+             localizeLabels/>
           </>
         ) : null}
         {dialog === 'confirm' ? (
@@ -744,7 +750,7 @@ export default function TeacherSelfServiceScreen({ route }: { route?: RouteProp<
         ) : null}
         {dialog === 'private-follow-up' ? <>
           <Text style={styles.body}>Only the assigned Teacher can read this note. It is not included in Parent appointment details or notification previews.</Text>
-          <TextInput accessibilityLabel="Private staff follow-up" multiline maxLength={2000} value={privateFollowUp} onChangeText={setPrivateFollowUp} editable={!action.pending} style={formStyles.input} />
+          <LocalizedTextInput accessibilityLabel="Private staff follow-up" multiline maxLength={2000} value={privateFollowUp} onChangeText={setPrivateFollowUp} editable={!action.pending} style={formStyles.input}  localizeLabels/>
         </> : null}
         {dialog === 'no-show' || dialog === 'correct-no-show' ? <>
           <Text style={styles.body}>{dialog === 'no-show' ? 'Record that this confirmed meeting was missed after its scheduled end. Student attendance is not changed.' : 'Record a reasoned correction; the original no-show event remains in history.'}</Text>
@@ -761,7 +767,7 @@ export default function TeacherSelfServiceScreen({ route }: { route?: RouteProp<
             {label(h.action)} · {h.date} {h.startTime}–{h.endTime}
           </Text>
         ))}
-        {detail?.privateFollowUp ? <SectionCard title="Private staff follow-up"><Text style={styles.body}>{detail.privateFollowUp}</Text></SectionCard> : null}
+        {detail?.privateFollowUp ? <SectionCard title="Private staff follow-up" localizeTitle><Text style={styles.body}>{detail.privateFollowUp}</Text></SectionCard> : null}
       </AdminDialog>
     </DashboardShell>
   );

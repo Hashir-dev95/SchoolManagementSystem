@@ -22,7 +22,7 @@ export function TeacherProvisioningCard({
       <Text style={styles.copy}>
         Create Teacher accounts and continue to academic assignment.
       </Text>
-      <Button title="Create Teacher" onPress={onCreate} />
+      <Button title="Create Teacher" onPress={onCreate}  localizeTitle/>
       {onAssign &&
       hasPermission(user.role, PERMISSIONS.TEACHER_ASSIGNMENTS_MANAGE) ? (
         <Button
@@ -30,7 +30,7 @@ export function TeacherProvisioningCard({
           variant="secondary"
           onPress={onAssign}
           style={styles.action}
-        />
+         localizeTitle/>
       ) : null}
     </SectionCard>
   );

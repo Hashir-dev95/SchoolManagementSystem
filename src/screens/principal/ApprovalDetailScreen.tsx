@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import {
@@ -158,7 +160,7 @@ function GenericApprovalDetail({ route, navigation }: Props) {
         variant="secondary"
         onPress={() => navigation.goBack()}
         style={styles.backButton}
-      />
+       localizeTitle/>
       <ScreenHeading title="Approval request" subtitle={request.entityType} />
       <Button
         title="Refresh approval details"
@@ -326,7 +328,7 @@ function GenericApprovalDetail({ route, navigation }: Props) {
               onPress={() => submit('approved')}
               disabled={submitting || delegationBusy || delegating}
               style={styles.actionButton}
-            />
+             localizeTitle/>
             <Button
               title="Reject"
               variant="danger"
@@ -335,7 +337,7 @@ function GenericApprovalDetail({ route, navigation }: Props) {
                 submitting || delegationBusy || delegating || !reason.trim()
               }
               style={styles.actionButton}
-            />
+             localizeTitle/>
             <Button
               title="Request changes"
               variant="secondary"
@@ -344,7 +346,7 @@ function GenericApprovalDetail({ route, navigation }: Props) {
                 submitting || delegationBusy || delegating || !reason.trim()
               }
               style={styles.actionButton}
-            />
+             localizeTitle/>
           </View>
           {submitting ? (
             <Text style={styles.muted}>Rechecking request status…</Text>

@@ -35,6 +35,7 @@ import PrincipalStudyMaterialReviewsScreen from '../screens/principal/PrincipalS
 import PrincipalStudentServicesScreen from '../screens/principal/PrincipalStudentServicesScreen';
 import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
 import {useLocalization} from '../context/LocalizationContext';
+import {translateLabel} from '../localization/catalog';
 
 export type PrincipalStackParamList = {
   Rooms: undefined;
@@ -75,39 +76,39 @@ export type PrincipalStackParamList = {
 const Stack = createNativeStackNavigator<PrincipalStackParamList>();
 
 export default function PrincipalNavigator() {
-  const {t} = useLocalization();
+  const {t, language} = useLocalization();
   return (
     <Stack.Navigator initialRouteName="PrincipalWorkspace" screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="Rooms" component={RoomsScreen} options={{headerShown: true, title: 'Rooms', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
-      <Stack.Screen name="Substitutions" component={PrincipalSubstitutionsScreen} options={{headerShown: true, title: 'Substitutions'}} />
-      <Stack.Screen name="TimetableAdmin" component={TimetableAdminScreen} options={{headerShown: true, title: 'Timetable Scheduling'}} />
-      <Stack.Screen name="StudentsEnrollment" component={StudentEnrollmentScreen} options={{headerShown: true, title: 'Students & Enrollment', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
-      <Stack.Screen name="AcademicSetup" component={AcademicSetupScreen} options={{headerShown: true, title: 'Academic Setup', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
+      <Stack.Screen name="Rooms" component={RoomsScreen} options={{headerShown: true, title: translateLabel(language, "Rooms"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
+      <Stack.Screen name="Substitutions" component={PrincipalSubstitutionsScreen} options={{headerShown: true, title: translateLabel(language, "Substitutions")}} />
+      <Stack.Screen name="TimetableAdmin" component={TimetableAdminScreen} options={{headerShown: true, title: translateLabel(language, "Timetable Scheduling")}} />
+      <Stack.Screen name="StudentsEnrollment" component={StudentEnrollmentScreen} options={{headerShown: true, title: translateLabel(language, "Students & Enrollment"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
+      <Stack.Screen name="AcademicSetup" component={AcademicSetupScreen} options={{headerShown: true, title: translateLabel(language, "Academic Setup"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
       <Stack.Screen
         name="PrincipalWorkspace"
         component={PrincipalWorkspaceScreen}
       />
       <Stack.Screen name="AppSettings" component={LanguageSettingsScreen} options={{headerShown:true,title: t('settings')}} />
-      <Stack.Screen name="PrincipalAppointments" component={PrincipalAppointmentsScreen} options={{headerShown:true,title:'School appointments'}} />
-      <Stack.Screen name="CounselorAppointmentAssignments" component={CounselorAppointmentAssignmentsScreen} options={{headerShown:true,title:'Counselor appointment scope'}} />
+      <Stack.Screen name="PrincipalAppointments" component={PrincipalAppointmentsScreen} options={{headerShown:true,title:translateLabel(language, "School appointments")}} />
+      <Stack.Screen name="CounselorAppointmentAssignments" component={CounselorAppointmentAssignmentsScreen} options={{headerShown:true,title:translateLabel(language, "Counselor appointment scope")}} />
       <Stack.Screen
         name="AttendanceReview"
         component={PrincipalAttendanceReviewScreen}
-        options={{headerShown:true,title:'Attendance Review'}}
+        options={{headerShown:true,title:translateLabel(language, "Attendance Review")}}
       />
       <Stack.Screen name="ApprovalDetail" component={ApprovalDetailScreen} />
-      <Stack.Screen name="PrincipalStudyMaterialReviews" component={PrincipalStudyMaterialReviewsScreen} options={{headerShown:true,title:'Study-material review'}} />
-      <Stack.Screen name="PrincipalStudentServices" component={PrincipalStudentServicesScreen} options={{headerShown:true,title:'Library and activities'}} />
-      <Stack.Screen name="ParentLeaveReview" component={PrincipalParentLeaveReviewScreen} options={{headerShown: true, title: 'Parent leave review'}} />
-      <Stack.Screen name="PickupAuthorizationReviews" component={PrincipalPickupAuthorizationReviewScreen} options={{headerShown: true, title: 'Pickup Authorization Reviews'}} />
-      <Stack.Screen name="CustodyRecords" component={PrincipalCustodyRecordsScreen} options={{headerShown:true,title:'Custody and Collector Records'}} />
-      <Stack.Screen name="PrincipalNotifications" component={NotificationInboxScreen} options={{headerShown:true,title:'Notifications'}} />
-      <Stack.Screen name="EarlyExitReviews" component={PrincipalEarlyExitReviewScreen} options={{headerShown: true, title: 'Early Exit Reviews'}} />
-      <Stack.Screen name="EarlyExitReview" component={PrincipalEarlyExitReviewScreen} options={{headerShown: true, title: 'Early Exit Review'}} />
-      <Stack.Screen name="PickupAuthorizationReview" component={PrincipalPickupAuthorizationReviewScreen} options={{headerShown: true, title: 'Pickup authorization review'}} />
+      <Stack.Screen name="PrincipalStudyMaterialReviews" component={PrincipalStudyMaterialReviewsScreen} options={{headerShown:true,title:translateLabel(language, "Study-material review")}} />
+      <Stack.Screen name="PrincipalStudentServices" component={PrincipalStudentServicesScreen} options={{headerShown:true,title:translateLabel(language, "Library and activities")}} />
+      <Stack.Screen name="ParentLeaveReview" component={PrincipalParentLeaveReviewScreen} options={{headerShown: true, title: translateLabel(language, "Parent leave review")}} />
+      <Stack.Screen name="PickupAuthorizationReviews" component={PrincipalPickupAuthorizationReviewScreen} options={{headerShown: true, title: translateLabel(language, "Pickup Authorization Reviews")}} />
+      <Stack.Screen name="CustodyRecords" component={PrincipalCustodyRecordsScreen} options={{headerShown:true,title:translateLabel(language, "Custody and Collector Records")}} />
+      <Stack.Screen name="PrincipalNotifications" component={NotificationInboxScreen} options={{headerShown:true,title:translateLabel(language, "Notifications")}} />
+      <Stack.Screen name="EarlyExitReviews" component={PrincipalEarlyExitReviewScreen} options={{headerShown: true, title: translateLabel(language, "Early Exit Reviews")}} />
+      <Stack.Screen name="EarlyExitReview" component={PrincipalEarlyExitReviewScreen} options={{headerShown: true, title: translateLabel(language, "Early Exit Review")}} />
+      <Stack.Screen name="PickupAuthorizationReview" component={PrincipalPickupAuthorizationReviewScreen} options={{headerShown: true, title: translateLabel(language, "Pickup authorization review")}} />
       <Stack.Screen name="NoticeDetail" component={NoticeDetailScreen} />
       <Stack.Screen name="Tasks" component={PrincipalTasksScreen} />
-      <Stack.Screen name="Helpdesk" component={HelpdeskStaffScreen} options={{headerShown:true,title:'School Helpdesk'}} />
+      <Stack.Screen name="Helpdesk" component={HelpdeskStaffScreen} options={{headerShown:true,title:translateLabel(language, "School Helpdesk")}} />
       <Stack.Screen name="TaskDetail" component={PrincipalTaskDetailScreen} />
       <Stack.Screen name="AssignTask" component={AssignPrincipalTaskScreen} />
       <Stack.Screen
@@ -119,11 +120,11 @@ export default function PrincipalNavigator() {
         component={PrincipalSafetyDetailScreen}
       />
       <Stack.Screen name="AssignTeacher" component={TeacherAssignmentAdminScreen} options={{headerShown:false}} />
-      <Stack.Screen name="Results" component={PrincipalResultsScreen} options={{headerShown:true,title:'Results'}} />
-      <Stack.Screen name="ResultModeration" component={PrincipalResultModerationScreen} options={{headerShown:true,title:'Marks moderation'}} />
-      <Stack.Screen name="Attendance" component={PrincipalAttendanceScreen} options={{headerShown:true,title:'Attendance'}} />
-      <Stack.Screen name="AttendanceSession" component={PrincipalAttendanceSessionScreen} options={{headerShown:true,title:'Attendance Session'}} />
-      <Stack.Screen name="AttendancePatterns" component={PrincipalAttendancePatternsScreen} options={{headerShown:true,title:'Absence & Late Patterns'}} />
+      <Stack.Screen name="Results" component={PrincipalResultsScreen} options={{headerShown:true,title:translateLabel(language, "Results")}} />
+      <Stack.Screen name="ResultModeration" component={PrincipalResultModerationScreen} options={{headerShown:true,title:translateLabel(language, "Marks moderation")}} />
+      <Stack.Screen name="Attendance" component={PrincipalAttendanceScreen} options={{headerShown:true,title:translateLabel(language, "Attendance")}} />
+      <Stack.Screen name="AttendanceSession" component={PrincipalAttendanceSessionScreen} options={{headerShown:true,title:translateLabel(language, "Attendance Session")}} />
+      <Stack.Screen name="AttendancePatterns" component={PrincipalAttendancePatternsScreen} options={{headerShown:true,title:translateLabel(language, "Absence & Late Patterns")}} />
     </Stack.Navigator>
   );
 }

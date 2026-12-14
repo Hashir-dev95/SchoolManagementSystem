@@ -115,7 +115,7 @@ export default function PrincipalTaskDetailScreen({
         variant="secondary"
         disabled={busy}
         onPress={() => navigation.goBack()}
-      />
+       localizeTitle/>
       <ScreenHeading title="Task detail" />
       <Button
         title="Refresh task"

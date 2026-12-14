@@ -1,4 +1,4 @@
-import {isAppLanguage, languageDirection, translate} from '../src/localization/catalog';
+import {isAppLanguage, languageDirection, translate, translateLabel} from '../src/localization/catalog';
 
 describe('centralized app localization', () => {
   it('provides English and Urdu common actions and language choices', () => {
@@ -12,5 +12,13 @@ describe('centralized app localization', () => {
     expect(languageDirection('en')).toBe('ltr');
     expect(isAppLanguage('ur')).toBe(true);
     expect(isAppLanguage('ar')).toBe(false);
+  });
+
+  it('translates exact interface labels while preserving unknown record content and API values', () => {
+    expect(translateLabel('ur', 'Attendance')).toBe('حاضری');
+    expect(translateLabel('ur', '  Gate Staff  ')).toBe('گیٹ عملہ');
+    expect(translateLabel('ur', 'entry_observed')).toBe('entry_observed');
+    expect(translateLabel('ur', 'Synthetic Student Name')).toBe('Synthetic Student Name');
+    expect(translateLabel('en', 'Attendance')).toBe('Attendance');
   });
 });

@@ -5,6 +5,8 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { adminService, branch } from '../../services/admin/adminService';
 import { SuperAdminStackParamList } from '../../navigation/SuperAdminNavigator';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+
 
 type BranchDetailsRouteProp = RouteProp<
   SuperAdminStackParamList,
@@ -24,7 +26,7 @@ const SuperAdminBranchDetailsScreen = () => {
 
   const { branchId } = route.params;
 
-  const [branch, setBranch] = useState<branch | null>(null);
+  const [branchData, setBranch] = useState<branch | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -60,7 +62,7 @@ const SuperAdminBranchDetailsScreen = () => {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" />
-        <Text style={styles.message}>Loading branch...</Text>
+        <LocalizedText style={styles.message}>Loading branch...</LocalizedText>
       </View>
     );
   }
@@ -70,59 +72,59 @@ const SuperAdminBranchDetailsScreen = () => {
       <View style={styles.center}>
         <Text style={styles.error}>{error}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={loadBranch}>
-          <Text style={styles.retryButtonText}>Retry</Text>
+          <LocalizedText style={styles.retryButtonText}>Retry</LocalizedText>
         </TouchableOpacity>
       </View>
     );
   }
 
-  if (!branch) {
+  if (!branchData) {
     return (
       <View style={styles.center}>
-        <Text style={styles.message}>Branch not found.</Text>
+        <LocalizedText style={styles.message}>Branch not found.</LocalizedText>
       </View>
     );
   }
 
   const historyEntries = [
-    { label: 'Record created', value: formatTimestamp(branch.createdAt) },
-    { label: 'Last updated', value: formatTimestamp(branch.updatedAt) },
+    { label: 'Record created', value: formatTimestamp(branchData.createdAt) },
+    { label: 'Last updated', value: formatTimestamp(branchData.updatedAt) },
   ].filter(
     (entry): entry is { label: string; value: string } => entry.value !== null,
   );
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>{branch.name}</Text>
+      <Text style={styles.title}>{branchData.name}</Text>
 
       <View style={styles.card}>
-        <Text style={styles.label}>Code</Text>
-        <Text style={styles.value}>{branch.code}</Text>
+        <LocalizedText style={styles.label}>Code</LocalizedText>
+        <Text style={styles.value}>{branchData.code}</Text>
 
-        <Text style={styles.label}>City</Text>
-        <Text style={styles.value}>{branch.city}</Text>
+        <LocalizedText style={styles.label}>City</LocalizedText>
+        <Text style={styles.value}>{branchData.city}</Text>
 
         <Text style={styles.label}>Address</Text>
-        <Text style={styles.value}>{branch.address}</Text>
+        <Text style={styles.value}>{branchData.address}</Text>
 
-        <Text style={styles.label}>Phone</Text>
-        <Text style={styles.value}>{branch.phone || 'Not provided'}</Text>
+        <LocalizedText style={styles.label}>Phone</LocalizedText>
+        <Text style={styles.value}>{branchData.phone || 'Not provided'}</Text>
 
-        <Text style={styles.label}>Email</Text>
-        <Text style={styles.value}>{branch.email || 'Not provided'}</Text>
+        <LocalizedText style={styles.label}>Email</LocalizedText>
+        <Text style={styles.value}>{branchData.email || 'Not provided'}</Text>
 
-        <Text style={styles.label}>Status</Text>
+        <LocalizedText style={styles.label}>Status</LocalizedText>
         <Text style={styles.value}>
-          {branch.isActive ? 'Active' : 'Inactive'}
+          {branchData.isActive ? 'Active' : 'Inactive'}
         </Text>
       </View>
 
       <View style={styles.historySection}>
-        <Text style={styles.sectionTitle}>Related History</Text>
+        <LocalizedText style={styles.sectionTitle}>Related History</LocalizedText>
         {historyEntries.length === 0 ? (
-          <Text style={styles.message}>
+          <LocalizedText style={styles.message}>
             No historical timestamps are available for this branch.
-          </Text>
+          </LocalizedText>
         ) : (
           historyEntries.map(entry => (
             <View key={entry.label} style={styles.historyEntry}>

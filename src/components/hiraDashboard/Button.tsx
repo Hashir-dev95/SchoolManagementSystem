@@ -1,10 +1,14 @@
-﻿import React from 'react';
+import React from 'react';
 import { Pressable, StyleSheet, Text, ViewStyle } from 'react-native';
 import { colors, radius, typography } from '../../theme/hiraDashboard';
+import {useLocalization} from '../../context/LocalizationContext';
+import {translateLabel} from '../../localization/catalog';
 
 type Variant = 'primary' | 'secondary' | 'danger';
 type Props = {
   title: string;
+  /** Opt in only for static interface labels; dynamic/user text stays verbatim. */
+  localizeTitle?: boolean;
   onPress?: () => void;
   variant?: Variant;
   style?: ViewStyle;
@@ -20,11 +24,14 @@ export function Button({
   style,
   disabled,
   accessibilityHint,
+  localizeTitle = false,
 }: Props) {
+  const {language} = useLocalization();
+  const localizedTitle = localizeTitle ? translateLabel(language, title) : title;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={localizedTitle}
       accessibilityState={{ disabled: !!disabled }}
       accessibilityHint={accessibilityHint}
       hitSlop={4}
@@ -38,7 +45,7 @@ export function Button({
         style,
       ]}
     >
-      <Text allowFontScaling style={[styles.text, { color: textColor[variant] }]}>{title}</Text>
+      <Text allowFontScaling style={[styles.text, { color: textColor[variant] }]}>{localizedTitle}</Text>
     </Pressable>
   );
 }

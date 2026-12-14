@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   Button,
@@ -22,6 +24,8 @@ import {
   taskError,
   taskStyles as styles,
 } from './taskUi';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+
 
 type Props = NativeStackScreenProps<PrincipalStackParamList, 'AssignTask'>;
 
@@ -128,7 +132,7 @@ export default function AssignPrincipalTaskScreen({ navigation }: Props) {
         variant="secondary"
         disabled={busy}
         onPress={() => navigation.goBack()}
-      />
+       localizeTitle/>
       <ScreenHeading
         title="Assign task"
         subtitle="Create a task for an eligible person in your branch"
@@ -153,7 +157,7 @@ export default function AssignPrincipalTaskScreen({ navigation }: Props) {
           editable={!busy}
           style={styles.input}
         />
-        <Text style={styles.body}>Priority</Text>
+        <LocalizedText style={styles.body}>Priority</LocalizedText>
         <View style={styles.filters}>
           {taskPriorities.map(value => (
             <Button

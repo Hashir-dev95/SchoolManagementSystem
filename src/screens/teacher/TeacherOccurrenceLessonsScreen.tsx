@@ -56,7 +56,7 @@ export default function TeacherOccurrenceLessonsScreen({
                 lessonPlanId: lesson.lessonPlanId,
               })
             }
-          />
+           localizeTitle/>
         </SectionCard>
       ))}
     </DashboardShell>

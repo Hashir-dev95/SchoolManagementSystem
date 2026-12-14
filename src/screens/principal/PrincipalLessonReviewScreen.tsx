@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TextInput } from 'react-native';
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { PrincipalStackParamList } from '../../navigation/PrincipalNavigator';
 import { useAuth } from '../../context/AuthContext';
@@ -24,6 +26,8 @@ import {
 import { useTeacherResource } from '../teacher/useTeacherResource';
 import { LoadState } from '../teacher/teacherUi';
 import { ApiError } from '../../services/api/apiClient';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+
 
 type Action = 'approved' | 'needs_revision' | 'rejected';
 export default function PrincipalLessonReviewScreen({
@@ -122,7 +126,7 @@ export default function PrincipalLessonReviewScreen({
         variant="secondary"
         disabled={busy}
         onPress={() => navigation.goBack()}
-      />
+       localizeTitle/>
       <ScreenHeading
         title="Lesson Plan Review"
         subtitle={
@@ -173,7 +177,7 @@ export default function PrincipalLessonReviewScreen({
               {'\n'}
               {data.submittedContent.notes}
             </Text>
-            <Text style={formStyles.label}>Review note</Text>
+            <LocalizedText style={formStyles.label}>Review note</LocalizedText>
             <TextInput
               accessibilityLabel="Lesson review note"
               style={formStyles.input}

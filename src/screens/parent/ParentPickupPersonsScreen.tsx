@@ -44,6 +44,8 @@ import {
   pickupStyles as styles,
 } from '../../components/pickup/PickupPresentation';
 import { ParentPageIntro } from '../../components/parent/ParentUI';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+
 
 type Dependencies = {
   transport?: PickupTransport;
@@ -149,18 +151,18 @@ function VerifiedWorkspace({
           subtitle="Private proposals for your school-verified children"
         />
         <PickupSafety />
-        <Button title="Collector verification records" variant="secondary" onPress={() => navigation.navigate('ParentCollectorRecords')} />
+        <Button title="Collector verification records" variant="secondary" onPress={() => navigation.navigate('ParentCollectorRecords')}  localizeTitle/>
         <Button
           title="Refresh verified children"
           variant="secondary"
           disabled={operationLocked}
           onPress={refresh}
-        />
+         localizeTitle/>
         <DashboardStateCard loading={loading} error={error} onRetry={refresh} />
         {!loading && !error && !children.length ? (
-          <Text style={styles.body}>
+          <LocalizedText style={styles.body}>
             No verified children available. Contact your school.
-          </Text>
+          </LocalizedText>
         ) : null}
         {child ? (
           <>
@@ -674,7 +676,7 @@ function ChildPickups({
               setConflict(false);
               setError(null);
             }}
-          />
+           localizeTitle/>
         </>
       ) : null}
       {confirm ? (

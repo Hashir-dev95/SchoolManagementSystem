@@ -255,7 +255,7 @@ export default function PrincipalSafetyDetailScreen({
             )}
           </SectionCard>
           {assigning ? (
-            <SectionCard title="Assign officer">
+            <SectionCard title="Assign officer" localizeTitle>
               {officersLoading ? (
                 <Text style={styles.muted}>Loading eligible officers...</Text>
               ) : officersError ? (
@@ -315,7 +315,7 @@ export default function PrincipalSafetyDetailScreen({
               />
             </SectionCard>
           ) : reviewing ? (
-            <SectionCard title="Review resolution">
+            <SectionCard title="Review resolution" localizeTitle>
               <Text style={styles.body}>
                 Review the alert and history above. Mark resolved finalizes this
                 alert. The system has no separate submitted resolution or
@@ -340,14 +340,14 @@ export default function PrincipalSafetyDetailScreen({
                   title="Assign officer"
                   disabled={busy}
                   onPress={fetchOfficers}
-                />
+                 localizeTitle/>
               ) : null}
               {actions.includes('resolve') ? (
                 <Button
                   title="Review resolution"
                   disabled={busy}
                   onPress={() => setReviewing(true)}
-                />
+                 localizeTitle/>
               ) : null}
               {actions.includes('escalate') ? (
                 <Button

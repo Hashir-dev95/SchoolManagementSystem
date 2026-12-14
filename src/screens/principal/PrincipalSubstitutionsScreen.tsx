@@ -1,5 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Text, TextInput } from 'react-native';
+
+
 import {
   DashboardShell,
   ScreenHeading,
@@ -66,7 +68,7 @@ function Workspace({ token }: { token: string }) {
             setDate(input.trim() || undefined);
             setOffset(0);
           }}
-        />
+         localizeTitle/>
       </SectionCard>
       <Overview
         key={`${date}/${offset}`}

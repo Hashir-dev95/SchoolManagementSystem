@@ -1,11 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, Text, View } from "react-native";
+
+
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { PrincipalStackParamList } from '../../navigation/PrincipalNavigator';
@@ -43,6 +39,8 @@ import {
   EarlyExitStatus,
   styles,
 } from '../../components/earlyExit/EarlyExitPresentation';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
 
 export default function PrincipalEarlyExitReviewScreen({
   route,
@@ -306,7 +304,7 @@ function ReviewWorkspace({
               </Text>
             </SectionCard>
             <EarlyExitHistory detail={detail} />
-            <SectionCard title="School review">
+            <SectionCard title="School review" localizeTitle>
               <Button
                 title={detail.capabilities.canApprove
                   ? 'Record administrative approval'
@@ -360,14 +358,14 @@ function ReviewWorkspace({
                       <Text style={styles.body}>
                         Explain the decision to the Parent (10–500 characters).
                       </Text>
-                      <TextInput
+                      <LocalizedTextInput
                         accessibilityLabel="Decision explanation"
                         multiline
                         editable={!busy && !uncertain}
                         value={reason}
                         onChangeText={setReason}
                         style={[styles.input, styles.notes]}
-                      />
+                       localizeLabels/>
                       <Text style={styles.body}>
                         {reason.normalize('NFC').trim().length}/500 characters
                       </Text>
@@ -415,7 +413,7 @@ function ReviewWorkspace({
           </SectionCard>
         ) : null}
         {uncertain ? (
-          <SectionCard title="Decision unconfirmed">
+          <SectionCard title="Decision unconfirmed" localizeTitle>
             <Text style={styles.body}>
               The school may have saved this decision. Retry its identical
               operation.
@@ -426,7 +424,7 @@ function ReviewWorkspace({
               onPress={() => {
                 if (pending.current) execute(pending.current);
               }}
-            />
+             localizeTitle/>
           </SectionCard>
         ) : null}
         <Button

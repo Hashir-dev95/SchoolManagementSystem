@@ -1,5 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+
+
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api/apiClient';
@@ -11,6 +13,10 @@ import {
 } from '../../services/admin/earlyExitPolicyService';
 import { Button, DashboardShell, DashboardStateCard, SectionCard, ScreenHeading, WorkspaceTabs } from '../../components/hiraDashboard';
 import { colors, fonts } from '../../theme/hiraTheme';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
 
 const userMessage = (error: unknown) => error instanceof ApiError
   ? error.status === 401 ? 'Your session ended. Sign in again.'
@@ -93,18 +99,18 @@ export default function EarlyExitPolicyManagementScreen() {
   return <DashboardShell>
     <ScreenHeading title="Early Exit Policy" subtitle="Branch-scoped administrative decision governance" />
     <Text style={styles.disclaimer}>This policy governs administrative decisions only. It does not authorize student release, Gate checkout, pickup eligibility or QR/OTP use.</Text>
-    <Button title="Refresh policies" variant="secondary" disabled={working} onPress={() => refresh().catch(() => undefined)} />
+    <Button title="Refresh policies" variant="secondary" disabled={working} onPress={() => refresh().catch(() => undefined)}  localizeTitle/>
     <DashboardStateCard loading={loading} error={error} onRetry={() => refresh().catch(() => undefined)} />
-    {!loading && !error && !branches.length ? <Text style={{ color: colors.ink }}>No explicitly granted Early Exit policy management capability is available.</Text> : null}
+    {!loading && !error && !branches.length ? <LocalizedText style={{ color: colors.ink }}>No explicitly granted Early Exit policy management capability is available.</LocalizedText> : null}
     {branch ? <>
       <WorkspaceTabs items={branches.map(item => `${item.name} · ${item.code}`)} selected={`${branch.name} · ${branch.code}`} accessibilityLabel="Authorized Branches" onSelect={value => { const next = branches.find(item => `${item.name} · ${item.code}` === value); if (next) { selectedBranchId.current = next.id; setBranchId(next.id); setDetail(null); setRows([]); load(next.id).catch(() => undefined); } }} />
-      <SectionCard title="Prepare policy">
+      <SectionCard title="Prepare policy" localizeTitle>
         <Text style={{ color: colors.ink }}>Fixed scope: Early Exit administrative decisions. Separation of duties is required. School-specific departure criteria are not configured here.</Text>
-        <TextInput accessibilityLabel="Policy lifecycle reason" value={reason} onChangeText={setReason} multiline editable={!working} placeholder="Reason for this policy action" style={styles.reason} />
-        <Button title="Prepare draft" disabled={!canPrepare || working || !reasonValid(reason)} onPress={() => mutate('prepare')} />
+        <LocalizedTextInput accessibilityLabel="Policy lifecycle reason" value={reason} onChangeText={setReason} multiline editable={!working} placeholder="Reason for this policy action" style={styles.reason}  localizeLabels/>
+        <Button title="Prepare draft" disabled={!canPrepare || working || !reasonValid(reason)} onPress={() => mutate('prepare')}  localizeTitle/>
       </SectionCard>
-      <SectionCard title="Policy revisions">
-        {!rows.length ? <Text style={{ color: colors.ink }}>No Early Exit policy revisions.</Text> : rows.map(row => <TouchableOpacity key={row.id} accessibilityRole="button" onPress={() => open(row)} style={styles.row}><Text style={{ color: colors.ink }}>Revision {row.revision} · {row.status.replaceAll('_', ' ')}</Text><Text style={{ color: colors.ink }}>School authorization binding: {row.schoolAuthorizationBindingAvailable ? 'available' : 'unavailable'}</Text></TouchableOpacity>)}
+      <SectionCard title="Policy revisions" localizeTitle>
+        {!rows.length ? <LocalizedText style={{ color: colors.ink }}>No Early Exit policy revisions.</LocalizedText> : rows.map(row => <TouchableOpacity key={row.id} accessibilityRole="button" onPress={() => open(row)} style={styles.row}><Text style={{ color: colors.ink }}>Revision {row.revision} · {row.status.replaceAll('_', ' ')}</Text><Text style={{ color: colors.ink }}>School authorization binding: {row.schoolAuthorizationBindingAvailable ? 'available' : 'unavailable'}</Text></TouchableOpacity>)}
       </SectionCard>
       {detail ? <SectionCard title={`Policy revision ${detail.revision}`}>
         <Text style={{ color: colors.ink }}>Status: {detail.status.replaceAll('_', ' ')}</Text>
@@ -112,10 +118,10 @@ export default function EarlyExitPolicyManagementScreen() {
         <Text style={{ color: colors.ink }}>Trusted school authorization binding: {detail.schoolAuthorizationBindingAvailable ? 'available' : 'unavailable'}</Text>
         {detail.history.map(event => <Text key={event.revision} style={styles.event}>{event.revision}. {event.action.replaceAll('_', ' ')} — {event.reason}</Text>)}
         <View style={styles.actions}>
-          {detail.status === 'draft' && canPrepare ? <Button title="Submit for approval" disabled={working || !reasonValid(reason)} onPress={() => mutate('submit')} /> : null}
-          {['draft', 'pending_approval', 'approved', 'active'].includes(detail.status) && canPrepare ? <Button title="Withdraw policy" variant="secondary" disabled={working || !reasonValid(reason)} onPress={() => mutate('withdraw')} /> : null}
-          {detail.status === 'pending_approval' && branch.actions.includes('approve') ? <Button title="Approve policy revision" disabled={working || !reasonValid(reason) || !detail.schoolAuthorizationBindingAvailable} onPress={() => mutate('approve')} /> : null}
-          {detail.status === 'approved' && branch.actions.includes('activate') ? <Button title="Activate policy revision" disabled={working || !reasonValid(reason) || !detail.schoolAuthorizationBindingAvailable} onPress={() => mutate('activate')} /> : null}
+          {detail.status === 'draft' && canPrepare ? <Button title="Submit for approval" disabled={working || !reasonValid(reason)} onPress={() => mutate('submit')}  localizeTitle/> : null}
+          {['draft', 'pending_approval', 'approved', 'active'].includes(detail.status) && canPrepare ? <Button title="Withdraw policy" variant="secondary" disabled={working || !reasonValid(reason)} onPress={() => mutate('withdraw')}  localizeTitle/> : null}
+          {detail.status === 'pending_approval' && branch.actions.includes('approve') ? <Button title="Approve policy revision" disabled={working || !reasonValid(reason) || !detail.schoolAuthorizationBindingAvailable} onPress={() => mutate('approve')}  localizeTitle/> : null}
+          {detail.status === 'approved' && branch.actions.includes('activate') ? <Button title="Activate policy revision" disabled={working || !reasonValid(reason) || !detail.schoolAuthorizationBindingAvailable} onPress={() => mutate('activate')}  localizeTitle/> : null}
         </View>
       </SectionCard> : null}
     </> : null}

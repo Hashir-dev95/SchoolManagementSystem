@@ -19,6 +19,7 @@ import type {AssignedRead} from '../services/student/workspaceService';
 import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
 import {settingsHeaderButton} from '../components/settings/SettingsHeaderButton';
 import {useLocalization} from '../context/LocalizationContext';
+import {translateLabel} from '../localization/catalog';
 export type StudentStackParamList = {
   StudentWorkspace: undefined;
   AppSettings: undefined;
@@ -46,7 +47,7 @@ function StudentLiveRoom({
   return <LiveLessonRoomScreen target={target} />;
 }
 export default function StudentNavigator() {
-  const {t} = useLocalization();
+  const {t, language} = useLocalization();
   return (
     <Stack.Navigator initialRouteName="StudentWorkspace" screenOptions={({navigation, route}) => ({headerRight: () => route.name === 'AppSettings' ? null : settingsHeaderButton({onPress: () => navigation.navigate('AppSettings'), label: t('settings')})})}>
       <Stack.Screen
@@ -67,26 +68,26 @@ export default function StudentNavigator() {
       <Stack.Screen
         name="StudentLiveLessons"
         component={StudentLiveLessonsScreen}
-        options={{ title: 'Live lessons' }}
+        options={{ title: translateLabel(language, "Live lessons") }}
       />
       <Stack.Screen
         name="StudentLiveRoom"
         component={StudentLiveRoom}
         getId={({ params }) => params.sessionId}
-        options={{ title: 'Live lesson' }}
+        options={{ title: translateLabel(language, "Live lesson") }}
       />
       <Stack.Screen
         name="StudentQuizAttempt"
         component={StudentQuizAttemptScreen}
-        options={{ title: 'Quiz attempt' }}
+        options={{ title: translateLabel(language, "Quiz attempt") }}
       />
-      <Stack.Screen name="StudentHomework" component={StudentHomeworkScreen} options={{title:'Homework'}} />
-      <Stack.Screen name="StudentCatchUps" component={StudentCatchUpScreen} options={{title:'Catch-up activities'}} />
-      <Stack.Screen name="StudentCatchUpDetail" component={StudentCatchUpDetailScreen} options={{title:'Catch-up activity'}} />
-      <Stack.Screen name="StudentLearningResources" component={StudentLearningResourcesScreen} options={{title:'Learning resources'}} />
-      <Stack.Screen name="StudentHelpdesk" component={HelpdeskTicketsScreen} options={{title:'Helpdesk & Lost and Found'}} />
-      <Stack.Screen name="StudentStudyTools" component={StudentStudyToolsScreen} options={{title:'Study tools'}} />
-      <Stack.Screen name="StudentServices" component={StudentServicesScreen} options={{title:'Library, clubs and services'}} />
+      <Stack.Screen name="StudentHomework" component={StudentHomeworkScreen} options={{title:translateLabel(language, "Homework")}} />
+      <Stack.Screen name="StudentCatchUps" component={StudentCatchUpScreen} options={{title:translateLabel(language, "Catch-up activities")}} />
+      <Stack.Screen name="StudentCatchUpDetail" component={StudentCatchUpDetailScreen} options={{title:translateLabel(language, "Catch-up activity")}} />
+      <Stack.Screen name="StudentLearningResources" component={StudentLearningResourcesScreen} options={{title:translateLabel(language, "Learning resources")}} />
+      <Stack.Screen name="StudentHelpdesk" component={HelpdeskTicketsScreen} options={{title:translateLabel(language, "Helpdesk & Lost and Found")}} />
+      <Stack.Screen name="StudentStudyTools" component={StudentStudyToolsScreen} options={{title:translateLabel(language, "Study tools")}} />
+      <Stack.Screen name="StudentServices" component={StudentServicesScreen} options={{title:translateLabel(language, "Library, clubs and services")}} />
       <Stack.Screen name="AppSettings" component={LanguageSettingsScreen} options={{title:t('settings')}} />
     </Stack.Navigator>
   );

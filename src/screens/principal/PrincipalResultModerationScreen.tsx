@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TextInput } from 'react-native';
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { PrincipalStackParamList } from '../../navigation/PrincipalNavigator';
 import { useAuth } from '../../context/AuthContext';
@@ -181,7 +183,7 @@ function ResultDetail({
         />
       ) : null}
       {resource.error ? (
-        <Button title="Retry" variant="secondary" onPress={resource.refresh} />
+        <Button title="Retry" variant="secondary" onPress={resource.refresh}  localizeTitle/>
       ) : null}
       {notice ? <AdminFeedback {...notice} /> : null}
       {detail && result && revision ? (
@@ -193,7 +195,7 @@ function ResultDetail({
               message={detail.configurationIssue}
             />
           ) : null}
-          <SectionCard title="Academic Context">
+          <SectionCard title="Academic Context" localizeTitle>
             <Text style={styles.body}>
               {result.academic.className} / {result.academic.sectionName} -{' '}
               {result.academic.subjectName}
@@ -205,13 +207,13 @@ function ResultDetail({
               Teacher: {detail.teacherName || 'Unavailable'}
             </Text>
           </SectionCard>
-          <SectionCard title="Assessment Source">
+          <SectionCard title="Assessment Source" localizeTitle>
             <Text style={styles.body}>
               {result.assessmentTitle} - Frozen review {revision.sourceScore}/
               {revision.sourceMax}
             </Text>
           </SectionCard>
-          <SectionCard title="Student">
+          <SectionCard title="Student" localizeTitle>
             <Text style={styles.body}>
               {result.student.fullName} - {result.student.admissionNumber}
             </Text>
@@ -293,7 +295,7 @@ function ResultDetail({
               <Text style={styles.muted}>
                 A reason is required for returns and rejections.
               </Text>
-              <Button title="Approve" onPress={() => act('approve')} />
+              <Button title="Approve" onPress={() => act('approve')}  localizeTitle/>
               <Button
                 title="Return for Changes"
                 variant="secondary"
@@ -303,7 +305,7 @@ function ResultDetail({
                 title="Reject"
                 variant="danger"
                 onPress={() => act('reject')}
-              />
+               localizeTitle/>
             </SectionCard>
           ) : null}
           {!busy && !confirming && detail.canPublish ? (

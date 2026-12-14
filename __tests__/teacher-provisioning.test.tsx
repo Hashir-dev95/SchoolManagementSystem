@@ -9,6 +9,8 @@ import SuperAdminNavigator from '../src/navigation/SuperAdminNavigator';
 import { adminService } from '../src/services/admin/adminService';
 import { apiClient } from '../src/services/api/apiClient';
 import {verifierGrantService} from '../src/services/admin/verifierGrantService';
+import {custodyPolicyService} from '../src/services/admin/custodyPolicyService';
+import {earlyExitPolicyService} from '../src/services/admin/earlyExitPolicyService';
 let mockRole = 'super_admin';
 const mockNavigate = jest.fn();
 jest.setTimeout(20000);
@@ -73,6 +75,8 @@ beforeEach(() => {
     .spyOn(adminService, 'createTeacher')
     .mockResolvedValue(confirmed as any);
   jest.spyOn(verifierGrantService, 'capabilities').mockRejectedValue(new Error('Unconfigured'));
+  jest.spyOn(custodyPolicyService, 'capabilities').mockRejectedValue(new Error('Unconfigured'));
+  jest.spyOn(earlyExitPolicyService, 'capabilities').mockRejectedValue(new Error('Unconfigured'));
 });
 afterEach(async () => {
   await act(async () => {

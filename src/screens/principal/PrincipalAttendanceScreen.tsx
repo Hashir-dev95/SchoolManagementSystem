@@ -1,5 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { PrincipalStackParamList } from '../../navigation/PrincipalNavigator';
 import {
@@ -75,7 +77,7 @@ function AttendanceWorkspace({
                 title="Apply Date"
                 variant="secondary"
                 onPress={() => update({ date: dateInput.trim() || undefined })}
-              />
+               localizeTitle/>
               <Button
                 title="Today"
                 variant="secondary"
@@ -83,7 +85,7 @@ function AttendanceWorkspace({
                   setDateInput('');
                   update({ date: undefined });
                 }}
-              />
+               localizeTitle/>
               <Button
                 title={
                   filters.mode === 'history'
@@ -159,7 +161,7 @@ function AttendanceWorkspace({
                 until: filters.date,
               })
             }
-          />
+           localizeTitle/>
         </>
       }
       onPage={offset => setFilters(current => ({ ...current, offset }))}

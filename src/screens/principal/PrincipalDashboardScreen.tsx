@@ -54,7 +54,7 @@ export default function PrincipalDashboardScreen({
     <DashboardShell safeArea={false}>
       <ScreenHeading title="Principal overview" subtitle={data?.branch.name} />
       <DashboardStateCard loading={loading} error={error} onRetry={reload} />
-      <SectionCard title="Safety / School Overview">
+      <SectionCard title="Safety / School Overview" localizeTitle>
         <Text style={styles.note}>
           {data
             ? `${data.safetyAlerts.total} active alerts · ${data.safetyAlerts.critical} critical`
@@ -106,7 +106,7 @@ export default function PrincipalDashboardScreen({
           />
         ) : null}
       </SectionCard>
-      <SectionCard title="Tasks">
+      <SectionCard title="Tasks" localizeTitle>
         <Text style={styles.note}>
           {data?.tasks
             ? `${data.tasks.length} branch tasks · ${
