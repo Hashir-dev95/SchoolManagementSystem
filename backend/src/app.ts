@@ -50,6 +50,7 @@ import helpdeskRoutes from './routes/helpdesk.routes';
 import {principalResultRouter, studentResultRouter, teacherResultRouter} from './routes/academic-result.routes';
 import {principalStudentServicesRouter, studentServicesRouter} from './routes/student-services.routes';
 import teacherNotificationRoutes from './routes/teacher-notification.routes';
+import accountDeviceSessionRoutes from './routes/account-device-session.routes';
 import {enrollmentRouter} from './routes/student-enrollment.routes';
 import {academicSetupRouter} from './routes/academic-setup.routes';
 import {
@@ -79,6 +80,7 @@ app.get('/', (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/account', accountDeviceSessionRoutes);
 app.use('/api/gate-admin', gateAdministrationRouter);
 app.use('/api', gateEventRoutes);
 app.use('/api/gate', gateFoundationRouter);
