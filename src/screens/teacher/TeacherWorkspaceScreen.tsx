@@ -111,6 +111,7 @@ export default function TeacherWorkspaceScreen({
           <TeacherButton title="Messages" onPress={() => navigation.navigate('TeacherChat')} />
           {hasPermission(user?.role, PERMISSIONS.HELPDESK_TICKETS_VIEW) ? <TeacherButton title="Assigned Helpdesk requests" onPress={() => navigation.navigate('TeacherHelpdesk')} /> : null}
           {hasPermission(user?.role, PERMISSIONS.STAFF_SELF_SERVICE_VIEW) ? <TeacherButton title="Staff Self-Service" onPress={() => navigation.navigate('TeacherSelfService')} /> : null}
+          {hasPermission(user?.role, PERMISSIONS.STAFF_PAYSLIP_VIEW_OWN) ? <TeacherButton title="My payslips" onPress={() => navigation.navigate('TeacherPayslips')} /> : null}
           <TeacherButton title={t('signOut')} onPress={()=>setConfirmLogout(true)} />
           <AdminDialog visible={confirmLogout} title="Log out of this device?" confirmTitle="Log out" danger onClose={()=>setConfirmLogout(false)} onConfirm={()=>{setConfirmLogout(false);logout().catch(()=>undefined);}}><Text style={styles.body}>Protected screens are cleared immediately. Server revocation is requested, but may remain unconfirmed if this device is offline.</Text></AdminDialog>
         </ScrollView>

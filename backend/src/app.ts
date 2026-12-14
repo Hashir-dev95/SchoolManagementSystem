@@ -26,6 +26,7 @@ import principalRoutes from './routes/principal.routes';
 import principalAttendanceRoutes from './routes/principal-attendance.routes';
 import bootstrapRoutes from './routes/bootstrap.routes';
 import approvalRequestRoutes from './routes/approval-request.routes';
+import hfin1PayrollRoutes from './routes/hfin1-payroll.routes';
 
 import healthRoutes from './routes/health.routes';
 import * as backupRoutesModule from './routes/backup.routes';
@@ -102,6 +103,15 @@ app.use('/api/principal/collector-verification-records', custodyRecordApiError);
 app.use('/api/parent/me/children/:studentId/pickup-authorizations', pickupParseError);
 app.use('/api/parent/me/children/:studentId/early-exit-requests', earlyExitParseError);
 app.use('/api/finance/me', financeRoutes);
+app.use('/api/hfin1', hfin1PayrollRoutes);
+const hfin1ParseError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (error?.type === 'entity.parse.failed' || error?.type === 'entity.too.large') {
+    res.status(400).json({success: false, message: 'Invalid payroll request body'});
+    return;
+  }
+  next(error);
+};
+app.use('/api/hfin1', hfin1ParseError);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/branches', branchRoutes);

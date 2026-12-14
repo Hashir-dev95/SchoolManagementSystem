@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { RouteProp, useRoute } from '@react-navigation/native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
 import { useAuth } from '../../context/AuthContext';
 import { adminService, branch } from '../../services/admin/adminService';
 import { SuperAdminStackParamList } from '../../navigation/SuperAdminNavigator';
 import {LocalizedText} from '../../components/localization/LocalizedText';
+import {Button} from '../../components/hiraDashboard';
 
 
 type BranchDetailsRouteProp = RouteProp<
@@ -23,6 +25,7 @@ const formatTimestamp = (timestamp?: string): string | null => {
 const SuperAdminBranchDetailsScreen = () => {
   const { accessToken } = useAuth();
   const route = useRoute<BranchDetailsRouteProp>();
+  const navigation = useNavigation<NativeStackNavigationProp<SuperAdminStackParamList>>();
 
   const { branchId } = route.params;
 
@@ -96,6 +99,7 @@ const SuperAdminBranchDetailsScreen = () => {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>{branchData.name}</Text>
+      <Button title="Employment and payroll" variant="secondary" onPress={() => navigation.navigate('Hfin1Payroll', {branchId})} localizeTitle />
 
       <View style={styles.card}>
         <LocalizedText style={styles.label}>Code</LocalizedText>

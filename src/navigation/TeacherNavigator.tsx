@@ -1,4 +1,5 @@
 import TeacherSelfServiceScreen from '../screens/teacher/TeacherSelfServiceScreen';
+import Hfin1PayrollScreen from '../screens/finance/Hfin1PayrollScreen';
 import TeacherLessonResourcesScreen from '../screens/teacher/TeacherLessonResourcesScreen';
 import TeacherLiveLessonScreen from '../screens/liveLessons/TeacherLiveLessonScreen';
 import TeacherAttendanceReviewScreen from '../screens/teacher/TeacherAttendanceReviewScreen';
@@ -40,6 +41,7 @@ export type TeacherStackParamList = {
   TeacherStudyMaterials: {lessonPlanId:string};
   TeacherLiveLesson: { periodId: string; date: string };
   TeacherSelfService: { appointmentId?: string } | undefined;
+  TeacherPayslips: undefined;
   TeacherAcademic: TeacherTupleIds;
   TeacherDelivery: { lessonPlanId: string };
   TeacherOccurrenceLessons: { periodId: string; date: string };
@@ -198,6 +200,11 @@ export default function TeacherNavigator() {
         name="TeacherSelfService"
         component={TeacherSelfServiceScreen}
         options={{ title: translateLabel(language, "Staff Self-Service") }}
+      />
+      <Stack.Screen
+        name="TeacherPayslips"
+        component={Hfin1PayrollScreen}
+        options={{ title: translateLabel(language, "My payslips") }}
       />
     </Stack.Navigator>
   );

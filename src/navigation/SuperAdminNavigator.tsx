@@ -14,6 +14,7 @@ import SuperAdminSettingsScreen from '../screens/superAdmin/SuperAdminSettingsSc
 import VerifierManagementScreen from '../screens/superAdmin/VerifierManagementScreen';
 import CustodyPolicyManagementScreen from '../screens/superAdmin/CustodyPolicyManagementScreen';
 import EarlyExitPolicyManagementScreen from '../screens/superAdmin/EarlyExitPolicyManagementScreen';
+import Hfin1PayrollScreen from '../screens/finance/Hfin1PayrollScreen';
 import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
 import {useLocalization} from '../context/LocalizationContext';
 import {translateLabel} from '../localization/catalog';
@@ -32,6 +33,7 @@ export type SuperAdminStackParamList = {
   VerifierManagement: undefined;
   CustodyPolicyManagement: undefined;
   EarlyExitPolicyManagement: undefined;
+  Hfin1Payroll: {branchId: string};
 };
 
 const Stack = createNativeStackNavigator<SuperAdminStackParamList>();
@@ -71,6 +73,7 @@ const SuperAdminNavigator = () => {
         options={{title: translateLabel(language, "School custody policies"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a'}} />
       <Stack.Screen name="EarlyExitPolicyManagement" component={EarlyExitPolicyManagementScreen}
         options={{title: translateLabel(language, "Early Exit policy"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
+      <Stack.Screen name="Hfin1Payroll" component={Hfin1PayrollScreen} options={{title: translateLabel(language, "Employment and payroll"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a'}} />
       <Stack.Screen name="AppSettings" component={LanguageSettingsScreen} options={{title: t('settings')}} />
       <Stack.Screen
         name="SuperAdminBranchDetails"

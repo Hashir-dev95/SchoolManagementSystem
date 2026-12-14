@@ -144,6 +144,7 @@ export default function PrincipalWorkspaceScreen() {
             <Button title={t('settings')} variant="secondary" onPress={() => navigation.navigate('AppSettings')} />
             {hasPermission(user.role, PERMISSIONS.PRINCIPAL_APPOINTMENTS_VIEW) ? <Button title="School appointments" variant="secondary" onPress={() => navigation.navigate('PrincipalAppointments')}  localizeTitle/> : null}
             <Button title="School Helpdesk" variant="secondary" onPress={() => navigation.navigate('Helpdesk')}  localizeTitle/>
+            <Button title="Employment and payroll" variant="secondary" onPress={() => navigation.navigate('Hfin1Payroll')} localizeTitle/>
             {hasPermission(user.role, PERMISSIONS.STUDENT_SERVICES_MANAGE) ? <Button title="Library and activities" variant="secondary" onPress={() => navigation.navigate('PrincipalStudentServices')}  localizeTitle/> : null}
             {hasPermission(user.role, PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE) ? <Button title="Counselor appointment scope" variant="secondary" onPress={() => navigation.navigate('CounselorAppointmentAssignments')}  localizeTitle/> : null}
             <Button title="Pickup Authorization Reviews" variant="secondary" onPress={() => navigation.navigate('PickupAuthorizationReviews')}  localizeTitle/>

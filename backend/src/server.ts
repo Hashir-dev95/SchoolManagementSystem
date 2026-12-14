@@ -51,6 +51,7 @@ import {describeIndexStartupFailure, type IndexStartupFailureDiagnostic} from '.
 import {ensureHelpdeskIndexes} from './models/helpdeskTicket';
 import {ensureStudyToolIndexes} from './services/study-tools.service';
 import {ensureLibraryServiceIndexes} from './models/libraryService';
+import {ensureHfin1PayrollIndexes} from './services/hfin1-payroll.service';
 
 class StartupError extends Error {}
 const configuredPort = process.env.PORT || '5000';
@@ -91,6 +92,7 @@ const startServer = async (): Promise<void> => {
   }
 
   await initializeRequiredIndexes('finance.ensureIndexes', ensureFinanceIndexes);
+  await initializeRequiredIndexes('hfin1Payroll.ensureIndexes', ensureHfin1PayrollIndexes);
   await initializeRequiredIndexes('academicSetup.ensureIndexes', ensureAcademicSetupIndexes);
   await initializeRequiredIndexes('staffSelfService.ensureIndexes', ensureStaffSelfServiceIndexes);
   await initializeRequiredIndexes('counselorAppointmentAssignments.ensureIndexes', ensureCounselorAppointmentAssignmentIndexes);

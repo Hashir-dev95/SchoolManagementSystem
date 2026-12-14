@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 
@@ -34,6 +36,7 @@ import {
 } from '../../components/hiraDashboard';
 import { FeeCards } from '../../components/hiraDashboard/FeeCards';
 import { colors, spacing, typography } from '../../theme/hiraDashboard';
+import type {FinanceStackParamList} from '../../navigation/FinanceNavigator';
 
 const panes = [
   'Summary',
@@ -107,6 +110,7 @@ export default function FinanceWorkspaceScreen() {
 }
 function Workspace({ token }: { token: string }) {
   const { logout } = useAuth();
+  const navigation = useNavigation<NativeStackNavigationProp<FinanceStackParamList>>();
   const [pane, setPane] = useState<Pane>('Summary'),
     [data, setData] = useState<Data | null>(null);
   const [filters, setFilters] = useState<FeeFilters>({});
@@ -211,6 +215,12 @@ function Workspace({ token }: { token: string }) {
         dateLabel="Branch scope"
         title="Fees and payment review"
         subtitle="Only settled transactions count as paid. Recording a payment reserves funds pending independent verification."
+      />
+      <Button
+        title="Employment and payroll"
+        variant="secondary"
+        onPress={() => navigation.navigate('Hfin1Payroll')}
+        localizeTitle
       />
       <Button
         title="Sign out"

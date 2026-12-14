@@ -33,6 +33,7 @@ import CounselorAppointmentAssignmentsScreen from '../screens/principal/Counselo
 import HelpdeskStaffScreen from '../screens/helpdesk/HelpdeskStaffScreen';
 import PrincipalStudyMaterialReviewsScreen from '../screens/principal/PrincipalStudyMaterialReviewsScreen';
 import PrincipalStudentServicesScreen from '../screens/principal/PrincipalStudentServicesScreen';
+import Hfin1PayrollScreen from '../screens/finance/Hfin1PayrollScreen';
 import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
 import {useLocalization} from '../context/LocalizationContext';
 import {translateLabel} from '../localization/catalog';
@@ -71,6 +72,7 @@ export type PrincipalStackParamList = {
   Helpdesk: undefined;
   PrincipalStudyMaterialReviews: undefined;
   PrincipalStudentServices: undefined;
+  Hfin1Payroll: undefined;
 };
 
 const Stack = createNativeStackNavigator<PrincipalStackParamList>();
@@ -99,6 +101,7 @@ export default function PrincipalNavigator() {
       <Stack.Screen name="ApprovalDetail" component={ApprovalDetailScreen} />
       <Stack.Screen name="PrincipalStudyMaterialReviews" component={PrincipalStudyMaterialReviewsScreen} options={{headerShown:true,title:translateLabel(language, "Study-material review")}} />
       <Stack.Screen name="PrincipalStudentServices" component={PrincipalStudentServicesScreen} options={{headerShown:true,title:translateLabel(language, "Library and activities")}} />
+      <Stack.Screen name="Hfin1Payroll" component={Hfin1PayrollScreen} options={{headerShown:true,title:translateLabel(language, "Employment and payroll")}} />
       <Stack.Screen name="ParentLeaveReview" component={PrincipalParentLeaveReviewScreen} options={{headerShown: true, title: translateLabel(language, "Parent leave review")}} />
       <Stack.Screen name="PickupAuthorizationReviews" component={PrincipalPickupAuthorizationReviewScreen} options={{headerShown: true, title: translateLabel(language, "Pickup Authorization Reviews")}} />
       <Stack.Screen name="CustodyRecords" component={PrincipalCustodyRecordsScreen} options={{headerShown:true,title:translateLabel(language, "Custody and Collector Records")}} />
