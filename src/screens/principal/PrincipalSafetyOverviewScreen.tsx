@@ -25,6 +25,8 @@ import {
   safetyError,
   safetyStyles as styles,
 } from './safetyUi';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+
 
 type Props = NativeStackScreenProps<PrincipalStackParamList, 'SafetyOverview'>;
 export default function PrincipalSafetyOverviewScreen({ navigation }: Props) {
@@ -66,14 +68,14 @@ export default function PrincipalSafetyOverviewScreen({ navigation }: Props) {
         title="Back"
         variant="secondary"
         onPress={() => navigation.goBack()}
-      />
+       localizeTitle/>
       <ScreenHeading
         title="Safety / School Overview"
         subtitle="Operational alerts in your branch"
       />
       <GateEventHistory />
       <SectionCard title="Filters">
-        <Text style={styles.muted}>Status</Text>
+        <LocalizedText style={styles.muted}>Status</LocalizedText>
         <View style={styles.filters}>
           <Button
             title="Active alerts"

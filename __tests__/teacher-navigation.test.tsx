@@ -23,6 +23,7 @@ jest.mock('@react-navigation/native-stack', () => ({
 jest.mock('../src/navigation/AuthNavigator', () => () => 'Auth');
 jest.mock('../src/navigation/PrincipalNavigator', () => () => 'Principal');
 jest.mock('../src/navigation/SuperAdminNavigator', () => () => 'SuperAdmin');
+jest.mock('../src/navigation/GateStaffNavigator', () => () => 'Gate Staff Navigator');
 jest.mock(
   '../src/screens/teacher/TeacherWorkspaceScreen',
   () => () => 'TeacherWorkspace',
@@ -47,7 +48,7 @@ test.each([
   [null, 'Auth'],
   [USER_ROLES.PRINCIPAL, 'Principal'],
   [USER_ROLES.SUPER_ADMIN, 'SuperAdmin'],
-  [USER_ROLES.GATE_STAFF, 'Gate Staff'],
+  [USER_ROLES.GATE_STAFF, 'Gate Staff Navigator'],
 ])(
   'role %s preserves its existing destination and a single root container',
   async (role, expected) => {

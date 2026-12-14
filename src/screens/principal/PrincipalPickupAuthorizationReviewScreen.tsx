@@ -1,11 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, Text, View } from "react-native";
+
+
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { PrincipalStackParamList } from '../../navigation/PrincipalNavigator';
@@ -43,6 +39,8 @@ import {
   PickupHistory,
   pickupStyles as styles,
 } from '../../components/pickup/PickupPresentation';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
 
 export default function PrincipalPickupAuthorizationReviewScreen({
   route,
@@ -258,7 +256,7 @@ function ReviewWorkspace({
             <Text style={styles.label}>
               {item.person.fullName} · {item.person.relationship}
             </Text>
-            <Button title="Collector verification records" variant="secondary" onPress={() => navigation.navigate('CustodyRecords', {kind: 'collector', scopeId: item.authorizationId})} />
+            <Button title="Collector verification records" variant="secondary" onPress={() => navigation.navigate('CustodyRecords', {kind: 'collector', scopeId: item.authorizationId})}  localizeTitle/>
             <Text style={styles.body}>
               {item.validFromDate} – {item.validUntilDate}
             </Text>
@@ -313,10 +311,10 @@ function ReviewWorkspace({
                 {detail.personRevision}
               </Text>
               <PickupStatus state={detail.state} />
-              <Button title="Collector verification records" variant="secondary" onPress={() => navigation.navigate('CustodyRecords', {kind: 'collector', scopeId: detail.authorizationId})} />
+              <Button title="Collector verification records" variant="secondary" onPress={() => navigation.navigate('CustodyRecords', {kind: 'collector', scopeId: detail.authorizationId})}  localizeTitle/>
             </SectionCard>
             <PickupHistory detail={detail} />
-            <SectionCard title="School review">
+            <SectionCard title="School review" localizeTitle>
               <Button
                 title="Approve unavailable — school policy required"
                 disabled
@@ -372,14 +370,14 @@ function ReviewWorkspace({
                   <Text style={styles.body}>
                     Explain this decision to the Parent (10–500 characters).
                   </Text>
-                  <TextInput
+                  <LocalizedTextInput
                     accessibilityLabel="Decision explanation"
                     multiline
                     editable={!busy && !uncertain}
                     value={reason}
                     onChangeText={setReason}
                     style={[styles.input, styles.notes]}
-                  />
+                   localizeLabels/>
                   <Button
                     title="Confirm pickup decision"
                     disabled={
@@ -404,7 +402,7 @@ function ReviewWorkspace({
           </>
         ) : null}
         {uncertain ? (
-          <SectionCard title="Decision unconfirmed">
+          <SectionCard title="Decision unconfirmed" localizeTitle>
             <Text style={styles.body}>
               The school may have saved your decision. Retry its identical
               operation safely.
@@ -415,7 +413,7 @@ function ReviewWorkspace({
               onPress={() => {
                 if (pending.current) execute(pending.current);
               }}
-            />
+             localizeTitle/>
           </SectionCard>
         ) : null}
         <Button

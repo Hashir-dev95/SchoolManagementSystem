@@ -1,5 +1,7 @@
 ﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Text, TextInput } from 'react-native';
+import { Text } from "react-native";
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { PrincipalStackParamList } from '../../navigation/PrincipalNavigator';
 import { useAuth } from '../../context/AuthContext';
@@ -24,6 +26,10 @@ import { useTeacherResource } from '../teacher/useTeacherResource';
 import { PeriodSummary } from '../teacher/timetableUi';
 import { AmendmentHistoryCard } from '../teacher/AttendanceAmendmentUi';
 import { amendmentError } from '../teacher/TeacherAttendanceReviewScreen';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
 export default function PrincipalAttendanceReviewScreen({
   route,
 }: NativeStackScreenProps<PrincipalStackParamList, 'AttendanceReview'>) {
@@ -165,8 +171,8 @@ export default function PrincipalAttendanceReviewScreen({
           </SectionCard>
           {data.canReview ? (
             <SectionCard title="Review decision">
-              <Text style={formStyles.label}>Review note</Text>
-              <TextInput
+              <LocalizedText style={formStyles.label}>Review note</LocalizedText>
+              <LocalizedTextInput
                 accessibilityLabel="Review note"
                 value={note}
                 onChangeText={setNote}
@@ -176,7 +182,7 @@ export default function PrincipalAttendanceReviewScreen({
                 maxLength={500}
                 editable={!busy}
                 style={formStyles.input}
-              />
+               localizeLabels/>
               <Text style={formStyles.helper}>
                 Rejection requires 10–500 characters. Approval note is optional.
               </Text>
@@ -184,13 +190,13 @@ export default function PrincipalAttendanceReviewScreen({
                 title="Approve"
                 disabled={busy}
                 onPress={() => setDecision('approved')}
-              />
+               localizeTitle/>
               <Button
                 title="Reject"
                 variant="danger"
                 disabled={busy || note.trim().length < 10}
                 onPress={() => setDecision('rejected')}
-              />
+               localizeTitle/>
             </SectionCard>
           ) : null}
         </>

@@ -1,6 +1,8 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import AcademicAttachmentViewer from '../../components/AcademicAttachmentViewer';
 import {Text, TextInput} from 'react-native';
+
+import AcademicAttachmentViewer from '../../components/AcademicAttachmentViewer';
+
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {TeacherStackParamList} from '../../navigation/TeacherNavigator';
 import {Button, DashboardShell, ScreenHeading, SectionCard, StatusBadge} from '../../components/hiraDashboard';
@@ -9,6 +11,10 @@ import {useAuth} from '../../context/AuthContext';
 import {academicReviewService, reviewOperationId, type ReviewDetail} from '../../services/teacher/academicReviewService';
 import {useTeacherResource} from './useTeacherResource';
 import {LoadState, styles} from './teacherUi';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
 
 export default function TeacherReviewScreen({route}: NativeStackScreenProps<TeacherStackParamList, 'TeacherReview'>) {
   const {accessToken} = useAuth(), {targetType, evidenceId} = route.params;
@@ -61,7 +67,7 @@ export default function TeacherReviewScreen({route}: NativeStackScreenProps<Teac
     <LoadState {...resource} retry={resource.refresh} label="Loading learner evidence..." />
     {notice ? <AdminFeedback {...notice} /> : null}
     {detail ? <>
-      <SectionCard title="Academic Context"><Text style={styles.body}>{detail.work.className} • Section {detail.work.sectionName} • {detail.work.subjectName}</Text>
+      <SectionCard title="Academic Context" localizeTitle><Text style={styles.body}>{detail.work.className} • Section {detail.work.sectionName} • {detail.work.subjectName}</Text>
         <Text style={styles.muted}>Published revision {detail.work.publishedRevision}</Text></SectionCard>
       <SectionCard title="Submission Evidence"><StatusBadge status="pending" label={String(evidence?.status ?? '').replaceAll('_', ' ')} />
         <Text style={styles.body}>{detail.student.fullName} • {detail.student.admissionNumber}</Text>
@@ -69,17 +75,17 @@ export default function TeacherReviewScreen({route}: NativeStackScreenProps<Teac
           <Text style={styles.body}>Attempt {evidence?.attemptNumber} • Objective evidence {evidence?.objectiveScore}/{evidence?.objectiveMax}{'\n'}{evidence?.requiresManualReview ? 'Short answer requires Teacher review.' : 'Objective questions scored deterministically.'}</Text>}
       </SectionCard>
       {targetType === 'homework_submission' && accessToken ? (evidence?.revisions ?? []).flatMap((revision: {revision:number;attachments?:{evidenceId:string}[]}) => (revision.attachments ?? []).map(file => <AcademicAttachmentViewer key={`${accessToken}:${evidenceId}:${revision.revision}:${file.evidenceId}`} token={accessToken} path={`/teacher/reviews/homework_submission/${evidenceId}/attachments/${file.evidenceId}/content`}/>)) : null}
-      <SectionCard title="Rubric / Score"><Text style={formStyles.label}>Maximum score</Text><TextInput accessibilityLabel="Maximum score" style={formStyles.input}
-        value={detail.rubric ? String(detail.rubric.criteria[0]?.maxScore ?? '') : maxScore} editable={canEditReview && !detail.rubric && !busy} keyboardType="decimal-pad" onChangeText={setMaxScore} />
+      <SectionCard title="Rubric / Score"><LocalizedText style={formStyles.label}>Maximum score</LocalizedText><LocalizedTextInput accessibilityLabel="Maximum score" style={formStyles.input}
+        value={detail.rubric ? String(detail.rubric.criteria[0]?.maxScore ?? '') : maxScore} editable={canEditReview && !detail.rubric && !busy} keyboardType="decimal-pad" onChangeText={setMaxScore}  localizeLabels/>
         <Text style={formStyles.label}>Score</Text><TextInput accessibilityLabel="Criterion score" style={formStyles.input} value={score} editable={canEditReview && !busy} keyboardType="decimal-pad" onChangeText={setScore} /></SectionCard>
       <SectionCard title="Feedback"><TextInput accessibilityLabel="Learner feedback" style={formStyles.input} value={feedback} editable={canEditReview && !busy} multiline onChangeText={setFeedback} />
-        <TextInput accessibilityLabel="Teacher private note" style={formStyles.input} value={privateNote} editable={canEditReview && !busy} multiline onChangeText={setPrivateNote} /></SectionCard>
-      <SectionCard title="History">{detail.review?.history.length ? detail.review.history.map(item => <Text key={item.revision} style={styles.body}>Revision {item.revision} • {item.action.replaceAll('_', ' ')}</Text>) : <Text style={styles.muted}>No review actions yet.</Text>}</SectionCard>
+        <LocalizedTextInput accessibilityLabel="Teacher private note" style={formStyles.input} value={privateNote} editable={canEditReview && !busy} multiline onChangeText={setPrivateNote}  localizeLabels/></SectionCard>
+      <SectionCard title="History" localizeTitle>{detail.review?.history.length ? detail.review.history.map(item => <Text key={item.revision} style={styles.body}>Revision {item.revision} • {item.action.replaceAll('_', ' ')}</Text>) : <Text style={styles.muted}>No review actions yet.</Text>}</SectionCard>
       {canEditReview && (!detail.review || !['reviewed', 'feedback_released'].includes(detail.review.state)) ? <>
         <Button title={busy ? 'Saving...' : 'Save Review Draft'} disabled={busy} onPress={() => mutate('save_draft')} />
         <Button title="Finalize Review" disabled={busy} onPress={() => mutate('finalize')} />
-        {targetType === 'homework_submission' ? <SectionCard title="Return for Resubmit"><TextInput accessibilityLabel="Return reason" style={formStyles.input} value={returnReason} editable={!busy} multiline onChangeText={setReturnReason} />
-          <Button title="Return for Resubmit" variant="secondary" disabled={busy} onPress={() => mutate('return_for_resubmission')} /></SectionCard> : null}
+        {targetType === 'homework_submission' ? <SectionCard title="Return for Resubmit" localizeTitle><TextInput accessibilityLabel="Return reason" style={formStyles.input} value={returnReason} editable={!busy} multiline onChangeText={setReturnReason} />
+          <Button title="Return for Resubmit" variant="secondary" disabled={busy} onPress={() => mutate('return_for_resubmission')}  localizeTitle/></SectionCard> : null}
       </> : null}
       {detail.review?.state === 'reviewed' ? <Button title="Release Feedback" disabled={busy} onPress={() => mutate('release_feedback')} /> : null}
     </> : null}

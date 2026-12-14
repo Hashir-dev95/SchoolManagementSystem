@@ -1,5 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Text, TextInput, View, StyleSheet } from 'react-native';
+
+
 import {
   Button,
   SectionCard,
@@ -101,7 +103,7 @@ export function AttendanceReadState({
         title="Unable to Load Attendance"
         message={error}
       />
-      <Button title="Retry" variant="secondary" onPress={retry} />
+      <Button title="Retry" variant="secondary" onPress={retry}  localizeTitle/>
     </View>
   ) : null;
 }

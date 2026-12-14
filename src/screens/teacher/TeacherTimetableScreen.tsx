@@ -89,7 +89,7 @@ export default function TeacherTimetableScreen({
             setWeek(false);
             setValidation(null);
           }}
-        />
+         localizeTitle/>
         <Button
           title={week ? 'Show day' : 'Show week'}
           disabled={action.pending}
@@ -154,7 +154,7 @@ export default function TeacherTimetableScreen({
                     'Substitute acknowledgement confirmed.',
                   );
                 }}
-              />
+               localizeTitle/>
             ) : null}
             {period.canRequestIssue ? (
               <Button

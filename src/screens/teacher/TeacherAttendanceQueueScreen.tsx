@@ -72,7 +72,7 @@ export default function TeacherAttendanceQueueScreen({
                 date: item.period.date,
               });
             }}
-          />
+           localizeTitle/>
         </Card>
       ))}
     </DashboardShell>

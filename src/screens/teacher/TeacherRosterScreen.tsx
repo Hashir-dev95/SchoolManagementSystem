@@ -1,11 +1,15 @@
 import React, { useCallback, useState } from 'react';
 import { FlatList, Text, TextInput, View } from 'react-native';
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TeacherStackParamList } from '../../navigation/TeacherNavigator';
 import { useAuth } from '../../context/AuthContext';
 import { teacherService } from '../../services/teacher/teacherService';
 import { useTeacherResource } from './useTeacherResource';
 import { assignmentLabel, LoadState, styles } from './teacherUi';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+
 
 export default function TeacherRosterScreen({
   route,
@@ -42,7 +46,7 @@ export default function TeacherRosterScreen({
         }}
         ListHeaderComponent={
           <View style={styles.content}>
-            <Text style={styles.title}>Assigned roster</Text>
+            <LocalizedText style={styles.title}>Assigned roster</LocalizedText>
             {resource.data ? (
               <Text style={styles.body}>
                 {assignmentLabel(resource.data.assignment)}

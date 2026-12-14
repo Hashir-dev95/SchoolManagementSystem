@@ -1,5 +1,9 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Text, TextInput } from 'react-native';
+import {Text} from 'react-native';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+import {useLocalization} from '../../context/LocalizationContext';
+import {translateLabel} from '../../localization/catalog';
 import { useFocusEffect } from '@react-navigation/native';
 import { getUUID } from 'react-native-blob-util';
 import { useAuth } from '../../context/AuthContext';
@@ -16,6 +20,7 @@ import {
   DashboardShell,
   SectionCard,
 } from '../../components/hiraDashboard';
+
 export default function GateFoundationScreen() {
   const { user, accessToken, logout } = useAuth();
   return (
@@ -33,6 +38,7 @@ function Workspace({
   token: string | null;
   logout: () => Promise<void>;
 }) {
+  const {language} = useLocalization();
   const epoch = useRef(0),
     running = useRef(false),
     operation = useRef<{ key: string; id: string } | null>(null);
@@ -193,22 +199,22 @@ function Workspace({
   };
   return (
     <DashboardShell>
-      <SectionCard title="Gate Staff">
-        <Text>
+      <SectionCard title="Gate Staff" localizeTitle>
+        <LocalizedText>
           Record only an entry you personally observed. This does not authorize
           Student release. Physical release, Gate checkout and QR/OTP remain
           unavailable.
-        </Text>
-        <Text accessibilityRole="alert">{message}</Text>
+        </LocalizedText>
+        <LocalizedText accessibilityRole="alert">{message}</LocalizedText>
         <Button
           title="Refresh assignments"
           disabled={busy}
           onPress={() => load()}
-        />
+         localizeTitle/>
         {assignments.map(a => (
           <Button
             key={a.assignmentId}
-            title={'Use ' + a.name}
+            title={translateLabel(language, 'Use') + ' ' + a.name}
             disabled={busy}
             onPress={() => choose(a)}
           />
@@ -216,19 +222,17 @@ function Workspace({
         {students.map(s => (
           <Button
             key={s.enrollmentId}
-            title={'Select ' + s.name}
+            title={translateLabel(language, 'Select') + ' ' + s.name}
             disabled={busy}
             onPress={() => selectStudent(s)}
           />
         ))}
         {student ? (
           <>
-            <Text>Selected: {student.name}</Text>
+            <Text><LocalizedText>Selected:</LocalizedText> {student.name}</Text>
             {ownHistory.map(event => (
               <Text key={event.id}>
-                {event.type === 'entry_observed'
-                  ? 'Entry observed'
-                  : 'Entry retracted'}{' '}
+                <LocalizedText>{translateLabel(language, event.type === 'entry_observed' ? 'Entry observed' : 'Entry retracted')}</LocalizedText>{' '}
                 · {new Date(event.recordedAt).toLocaleString()}
               </Text>
             ))}
@@ -242,7 +246,7 @@ function Workspace({
                 <Button
                   key={event.id}
                   title={
-                    'Correct entry ' +
+                    translateLabel(language, 'Correct entry') + ' ' +
                     new Date(event.recordedAt).toLocaleString()
                   }
                   disabled={busy}
@@ -257,35 +261,36 @@ function Workspace({
                   setRecord(null);
                   operation.current = null;
                 }}
-              />
+               localizeTitle/>
             ) : null}
             <Button
               title="Confirm observed entry"
               disabled={busy || !!record}
               onPress={() => write('entry_observed')}
-            />
+             localizeTitle/>
             {record?.type === 'entry_observed' ? (
               <>
-                <TextInput
+                <LocalizedTextInput
                   accessibilityLabel="Observation correction reason"
+                  placeholder="Observation correction reason"
                   value={reason}
                   onChangeText={setReason}
                   maxLength={500}
-                />
+                 localizeLabels/>
                 <Button
                   title="Retract mistaken observation"
                   disabled={busy}
                   onPress={() => write('entry_retracted')}
-                />
+                 localizeTitle/>
               </>
             ) : null}
           </>
         ) : null}
-        <Text>Only the first 100 eligible Students are shown.</Text>
+        <LocalizedText>Only the first 100 eligible Students are shown.</LocalizedText>
         <Button
           title="Sign out"
           onPress={() => logout().catch(() => undefined)}
-        />
+         localizeTitle/>
       </SectionCard>
     </DashboardShell>
   );

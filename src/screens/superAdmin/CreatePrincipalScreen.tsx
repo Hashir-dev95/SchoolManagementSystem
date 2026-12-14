@@ -11,6 +11,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+
+
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
@@ -19,6 +21,10 @@ import {hasPermission, PERMISSIONS} from '../../constants/permissions';
 import {adminService, CreatePrincipalPayload} from '../../services/admin/adminService';
 import {SuperAdminStackParamList} from '../../navigation/SuperAdminNavigator';
 import {colors, fonts, shadow} from '../../theme/hiraTheme';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
 
 interface BranchOption {
   _id: string;
@@ -200,10 +206,10 @@ const CreatePrincipalScreen = () => {
   if (!user || !hasPermission(user.role, PERMISSIONS.PRINCIPALS_MANAGE)) {
     return (
       <View style={styles.restrictedContainer}>
-        <Text style={styles.restrictedTitle}>Access restricted</Text>
-        <Text style={styles.restrictedText}>
+        <LocalizedText style={styles.restrictedTitle}>Access restricted</LocalizedText>
+        <LocalizedText style={styles.restrictedText}>
           You do not have permission to create principal accounts.
-        </Text>
+        </LocalizedText>
       </View>
     );
   }
@@ -218,22 +224,22 @@ const CreatePrincipalScreen = () => {
         showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View style={styles.headerBadge}>
-            <Text style={styles.headerBadgeText}>ADMINISTRATION</Text>
+            <LocalizedText style={styles.headerBadgeText}>ADMINISTRATION</LocalizedText>
           </View>
 
-          <Text style={styles.title}>Create Principal</Text>
+          <LocalizedText style={styles.title}>Create Principal</LocalizedText>
 
-          <Text style={styles.subtitle}>
+          <LocalizedText style={styles.subtitle}>
             Create a principal account and assign it to a school branch.
-          </Text>
+          </LocalizedText>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Principal information</Text>
+          <LocalizedText style={styles.sectionTitle}>Principal information</LocalizedText>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Full name</Text>
-            <TextInput
+            <LocalizedText style={styles.label}>Full name</LocalizedText>
+            <LocalizedTextInput
               value={form.fullName}
               onChangeText={value => {
                 setForm(prev => ({...prev, fullName: value}));
@@ -245,14 +251,14 @@ const CreatePrincipalScreen = () => {
               placeholderTextColor={colors.muted}
               style={[styles.input, errors.fullName ? styles.inputError : null]}
               autoCapitalize="words"
-            />
+             localizeLabels/>
             {errors.fullName ? (
               <Text style={styles.errorText}>{errors.fullName}</Text>
             ) : null}
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Email address</Text>
+            <LocalizedText style={styles.label}>Email address</LocalizedText>
             <TextInput
               value={form.email}
               onChangeText={value => {
@@ -274,8 +280,8 @@ const CreatePrincipalScreen = () => {
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Phone number</Text>
-            <TextInput
+            <LocalizedText style={styles.label}>Phone number</LocalizedText>
+            <LocalizedTextInput
               value={form.phone}
               onChangeText={value => {
                 setForm(prev => ({...prev, phone: value}));
@@ -284,11 +290,11 @@ const CreatePrincipalScreen = () => {
               placeholderTextColor={colors.muted}
               style={styles.input}
               keyboardType="phone-pad"
-            />
+             localizeLabels/>
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>School branch</Text>
+            <LocalizedText style={styles.label}>School branch</LocalizedText>
             <TouchableOpacity
               style={[styles.selectInput, errors.branchId ? styles.inputError : null]}
               activeOpacity={0.8}
@@ -308,8 +314,8 @@ const CreatePrincipalScreen = () => {
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Temporary password</Text>
-            <TextInput
+            <LocalizedText style={styles.label}>Temporary password</LocalizedText>
+            <LocalizedTextInput
               value={form.password}
               onChangeText={value => {
                 setForm(prev => ({...prev, password: value}));
@@ -323,7 +329,7 @@ const CreatePrincipalScreen = () => {
               secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}
-            />
+             localizeLabels/>
             {errors.password ? (
               <Text style={styles.errorText}>{errors.password}</Text>
             ) : null}
@@ -335,7 +341,7 @@ const CreatePrincipalScreen = () => {
             </View>
 
             <View style={styles.infoContent}>
-              <Text style={styles.infoTitle}>Account security</Text>
+              <LocalizedText style={styles.infoTitle}>Account security</LocalizedText>
 
               <Text style={styles.infoText}>
                 The account will be created with the Principal role. Branch
@@ -364,18 +370,18 @@ const CreatePrincipalScreen = () => {
             {isSubmitting ? (
               <View style={styles.submitLoading}>
                 <ActivityIndicator color="#ffffff" size="small" />
-                <Text style={styles.buttonText}>Creating Principal...</Text>
+                <LocalizedText style={styles.buttonText}>Creating Principal...</LocalizedText>
               </View>
             ) : (
-              <Text style={styles.buttonText}>Create Principal</Text>
+              <LocalizedText style={styles.buttonText}>Create Principal</LocalizedText>
             )}
           </TouchableOpacity>
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.footerText}>
+          <LocalizedText style={styles.footerText}>
             Only authorized Super Admin users can create principal accounts.
-          </Text>
+          </LocalizedText>
         </View>
       </ScrollView>
 
@@ -387,26 +393,26 @@ const CreatePrincipalScreen = () => {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select school branch</Text>
+              <LocalizedText style={styles.modalTitle}>Select school branch</LocalizedText>
               <TouchableOpacity onPress={() => setIsBranchModalVisible(false)}>
-                <Text style={styles.closeText}>Close</Text>
+                <LocalizedText style={styles.closeText}>Close</LocalizedText>
               </TouchableOpacity>
             </View>
 
             {loadingBranches ? (
               <View style={styles.modalLoading}>
                 <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.modalMessage}>Loading branches...</Text>
+                <LocalizedText style={styles.modalMessage}>Loading branches...</LocalizedText>
               </View>
             ) : branchError ? (
               <View style={styles.modalLoading}>
                 <Text style={styles.modalError}>{branchError}</Text>
                 <TouchableOpacity style={styles.retryButton} onPress={loadBranches}>
-                  <Text style={styles.retryButtonText}>Retry</Text>
+                  <LocalizedText style={styles.retryButtonText}>Retry</LocalizedText>
                 </TouchableOpacity>
               </View>
             ) : branches.length === 0 ? (
-              <Text style={styles.modalEmpty}>No branches available.</Text>
+              <LocalizedText style={styles.modalEmpty}>No branches available.</LocalizedText>
             ) : (
               <ScrollView style={styles.branchList}>
                 {branches.map(branch => (

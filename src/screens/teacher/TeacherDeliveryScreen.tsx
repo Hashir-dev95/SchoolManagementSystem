@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TextInput } from 'react-native';
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TeacherStackParamList } from '../../navigation/TeacherNavigator';
 import { useAuth } from '../../context/AuthContext';
@@ -25,6 +27,10 @@ import {
 import { useTeacherResource } from './useTeacherResource';
 import { LoadState } from './teacherUi';
 import { ApiError } from '../../services/api/apiClient';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
 
 export default function TeacherDeliveryScreen(
   props: NativeStackScreenProps<TeacherStackParamList, 'TeacherDelivery'>,
@@ -288,15 +294,15 @@ function DeliveryForm({
             />
             {context.delivery ? (
               <>
-                <Text style={formStyles.label}>Correction reason</Text>
-                <TextInput
+                <LocalizedText style={formStyles.label}>Correction reason</LocalizedText>
+                <LocalizedTextInput
                   accessibilityLabel="Correction reason"
                   style={formStyles.input}
                   value={reason}
                   editable={!disabled}
                   onChangeText={setReason}
                   maxLength={500}
-                />
+                 localizeLabels/>
               </>
             ) : null}
             <Button

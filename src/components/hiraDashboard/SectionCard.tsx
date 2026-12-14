@@ -2,9 +2,12 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card } from './Card';
 import { colors, typography } from '../../theme/hiraDashboard';
+import {useLocalization} from '../../context/LocalizationContext';
+import {translateLabel} from '../../localization/catalog';
 
 type Props = {
   title: string;
+  localizeTitle?: boolean;
   /** Text link on the right of the title, e.g. "Full timetable" */
   linkLabel?: string;
   onLinkPress?: () => void;
@@ -14,14 +17,17 @@ type Props = {
 /** Titled white card used for every dashboard section (.panel + .panel-head + .link-btn). */
 export function SectionCard({
   title,
+  localizeTitle = false,
   linkLabel,
   onLinkPress,
   children,
 }: Props) {
+  const {language} = useLocalization();
+  const heading = localizeTitle ? translateLabel(language, title) : title;
   return (
     <Card>
       <View style={styles.head}>
-        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.title}>{heading}</Text>
         {linkLabel ? (
           <Pressable onPress={onLinkPress} hitSlop={8}>
             <Text style={styles.link}>{linkLabel}</Text>

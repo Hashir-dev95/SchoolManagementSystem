@@ -9,6 +9,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+
+
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -23,6 +25,9 @@ import PrincipalDashboardScreen from './PrincipalDashboardScreen';
 import PrincipalInboxScreen from './PrincipalInboxScreen';
 import {hasPermission, PERMISSIONS} from '../../constants/permissions';
 import { Button } from '../../components/hiraDashboard';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+
+
 
 type TabKey = 'home' | 'approvals' | 'inbox';
 type Navigation = NativeStackNavigationProp<PrincipalStackParamList>;
@@ -137,13 +142,13 @@ export default function PrincipalWorkspaceScreen() {
         {user?.role === 'principal' ? (
           <>
             <Button title={t('settings')} variant="secondary" onPress={() => navigation.navigate('AppSettings')} />
-            {hasPermission(user.role, PERMISSIONS.PRINCIPAL_APPOINTMENTS_VIEW) ? <Button title="School appointments" variant="secondary" onPress={() => navigation.navigate('PrincipalAppointments')} /> : null}
-            <Button title="School Helpdesk" variant="secondary" onPress={() => navigation.navigate('Helpdesk')} />
-            {hasPermission(user.role, PERMISSIONS.STUDENT_SERVICES_MANAGE) ? <Button title="Library and activities" variant="secondary" onPress={() => navigation.navigate('PrincipalStudentServices')} /> : null}
-            {hasPermission(user.role, PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE) ? <Button title="Counselor appointment scope" variant="secondary" onPress={() => navigation.navigate('CounselorAppointmentAssignments')} /> : null}
-            <Button title="Pickup Authorization Reviews" variant="secondary" onPress={() => navigation.navigate('PickupAuthorizationReviews')} />
-            <Button title="Early Exit Reviews" variant="secondary" onPress={() => navigation.navigate('EarlyExitReviews')} />
-            <Button title="Notifications" variant="secondary" onPress={() => navigation.navigate('PrincipalNotifications')} />
+            {hasPermission(user.role, PERMISSIONS.PRINCIPAL_APPOINTMENTS_VIEW) ? <Button title="School appointments" variant="secondary" onPress={() => navigation.navigate('PrincipalAppointments')}  localizeTitle/> : null}
+            <Button title="School Helpdesk" variant="secondary" onPress={() => navigation.navigate('Helpdesk')}  localizeTitle/>
+            {hasPermission(user.role, PERMISSIONS.STUDENT_SERVICES_MANAGE) ? <Button title="Library and activities" variant="secondary" onPress={() => navigation.navigate('PrincipalStudentServices')}  localizeTitle/> : null}
+            {hasPermission(user.role, PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE) ? <Button title="Counselor appointment scope" variant="secondary" onPress={() => navigation.navigate('CounselorAppointmentAssignments')}  localizeTitle/> : null}
+            <Button title="Pickup Authorization Reviews" variant="secondary" onPress={() => navigation.navigate('PickupAuthorizationReviews')}  localizeTitle/>
+            <Button title="Early Exit Reviews" variant="secondary" onPress={() => navigation.navigate('EarlyExitReviews')}  localizeTitle/>
+            <Button title="Notifications" variant="secondary" onPress={() => navigation.navigate('PrincipalNotifications')}  localizeTitle/>
           </>
         ) : null}
         {activeTab === 'home' ? (
@@ -298,9 +303,9 @@ export default function PrincipalWorkspaceScreen() {
                   </View>
                 ))
               )}
-              {'students enrollment'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.ENROLLMENT_VIEW) ? <View><Text style={styles.groupTitle}>STUDENT ADMINISTRATION</Text><Pressable accessibilityRole="button" accessibilityLabel="Students & Enrollment" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('StudentsEnrollment');}}><Text style={styles.drawerIcon}>▤</Text><Text style={styles.drawerLabel}>Students & Enrollment</Text></Pressable></View> : null}
-              {showAttendance?<Pressable accessibilityRole="button" accessibilityLabel="Attendance" style={styles.drawerRow} onPress={()=>{setDrawerOpen(false);setQuery('');navigation.navigate('Attendance');}}><Text style={styles.drawerIcon}>✓</Text><Text style={styles.drawerLabel}>Attendance</Text></Pressable>:null}
-              {showAcademicSetup || showTimetable || showRooms ? <View><Text style={styles.groupTitle}>ACADEMIC ADMINISTRATION</Text>{showRooms ? <Pressable accessibilityRole="button" accessibilityLabel="Rooms" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('Rooms');}}><Text style={styles.drawerIcon}>▤</Text><Text style={styles.drawerLabel}>Rooms</Text></Pressable> : null}{showAcademicSetup ? <Pressable accessibilityRole="button" accessibilityLabel="Academic Setup" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('AcademicSetup');}}><Text style={styles.drawerIcon}>▤</Text><Text style={styles.drawerLabel}>Academic Setup</Text></Pressable> : null}{showTimetable ? <Pressable accessibilityRole="button" accessibilityLabel="Manage Timetable" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('TimetableAdmin');}}><Text style={styles.drawerIcon}>▦</Text><Text style={styles.drawerLabel}>Manage Timetable</Text></Pressable> : null}</View> : null}
+              {'students enrollment'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.ENROLLMENT_VIEW) ? <View><Text style={styles.groupTitle}>STUDENT ADMINISTRATION</Text><Pressable accessibilityRole="button" accessibilityLabel="Students & Enrollment" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('StudentsEnrollment');}}><Text style={styles.drawerIcon}>▤</Text><LocalizedText style={styles.drawerLabel}>Students & Enrollment</LocalizedText></Pressable></View> : null}
+              {showAttendance?<Pressable accessibilityRole="button" accessibilityLabel="Attendance" style={styles.drawerRow} onPress={()=>{setDrawerOpen(false);setQuery('');navigation.navigate('Attendance');}}><Text style={styles.drawerIcon}>✓</Text><LocalizedText style={styles.drawerLabel}>Attendance</LocalizedText></Pressable>:null}
+              {showAcademicSetup || showTimetable || showRooms ? <View><Text style={styles.groupTitle}>ACADEMIC ADMINISTRATION</Text>{showRooms ? <Pressable accessibilityRole="button" accessibilityLabel="Rooms" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('Rooms');}}><Text style={styles.drawerIcon}>▤</Text><LocalizedText style={styles.drawerLabel}>Rooms</LocalizedText></Pressable> : null}{showAcademicSetup ? <Pressable accessibilityRole="button" accessibilityLabel="Academic Setup" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('AcademicSetup');}}><Text style={styles.drawerIcon}>▤</Text><LocalizedText style={styles.drawerLabel}>Academic Setup</LocalizedText></Pressable> : null}{showTimetable ? <Pressable accessibilityRole="button" accessibilityLabel="Manage Timetable" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('TimetableAdmin');}}><Text style={styles.drawerIcon}>▦</Text><LocalizedText style={styles.drawerLabel}>Manage Timetable</LocalizedText></Pressable> : null}</View> : null}
             </ScrollView>
 
             <View style={styles.drawerFooter}>
@@ -317,7 +322,7 @@ export default function PrincipalWorkspaceScreen() {
                 ]}
               >
                 <Text style={styles.logoutGlyph}>↪</Text>
-                <Text style={styles.logoutLabel}>Log out</Text>
+                <LocalizedText style={styles.logoutLabel}>Log out</LocalizedText>
               </Pressable>
               <Text style={styles.footerText}>
                 {tabs.length} role screens · All pages live here

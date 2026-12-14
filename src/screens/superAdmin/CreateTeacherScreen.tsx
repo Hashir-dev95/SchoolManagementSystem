@@ -8,6 +8,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+
+
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { SuperAdminStackParamList } from '../../navigation/SuperAdminNavigator';
@@ -26,6 +28,10 @@ import {
   formStyles,
 } from '../../components/hiraDashboard/AdminForm';
 import { colors, radius, spacing, typography } from '../../theme/hiraDashboard';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
 
 type BranchOption = { id: string; name: string; code: string };
 const initial = { fullName: '', email: '', password: '' };
@@ -153,7 +159,7 @@ export default function CreateTeacherScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>ADMINISTRATION</Text>
+          <LocalizedText style={styles.badgeText}>ADMINISTRATION</LocalizedText>
         </View>
         <View accessible accessibilityRole="header">
           <ScreenHeading
@@ -168,7 +174,7 @@ export default function CreateTeacherScreen() {
               title="Teacher account created successfully."
               message="Academic access is not assigned yet."
             />
-            <SectionCard title="Next step: academic assignment">
+            <SectionCard title="Next step: academic assignment" localizeTitle>
               <Text style={styles.copy}>
                 This Teacher still requires class/section/subject assignment
                 before academic modules become available. Assignment
@@ -189,7 +195,7 @@ export default function CreateTeacherScreen() {
                   })
                 }
                 style={styles.primaryAction}
-              />
+               localizeTitle/>
               <Button
                 title="Create another Teacher"
                 variant="secondary"
@@ -198,30 +204,30 @@ export default function CreateTeacherScreen() {
                   setBranchId('');
                   load();
                 }}
-              />
+               localizeTitle/>
             </SectionCard>
           </>
         ) : (
           <>
-            <SectionCard title="Teacher Account">
+            <SectionCard title="Teacher Account" localizeTitle>
               <Text style={styles.copy}>
                 Create login credentials and assign the Teacher to an active
                 branch. Academic teaching access is configured after account
                 creation.
               </Text>
-              <Text style={styles.role}>Role: Teacher (fixed)</Text>
+              <LocalizedText style={styles.role}>Role: Teacher (fixed)</LocalizedText>
             </SectionCard>
             <Card>
-              <Text accessibilityRole="header" style={formStyles.heading}>
+              <LocalizedText accessibilityRole="header" style={formStyles.heading}>
                 Teacher Details
-              </Text>
-              <Text style={styles.copy}>
+              </LocalizedText>
+              <LocalizedText style={styles.copy}>
                 Enter the Teacher’s identity and login information. All fields
                 are required.
-              </Text>
-              <Text accessibilityRole="header" style={styles.groupTitle}>
+              </LocalizedText>
+              <LocalizedText accessibilityRole="header" style={styles.groupTitle}>
                 Personal Information
-              </Text>
+              </LocalizedText>
               {(['fullName', 'email'] as const).map(field => (
                 <View key={field} style={formStyles.field}>
                   <Text style={formStyles.label}>
@@ -251,12 +257,12 @@ export default function CreateTeacherScreen() {
                   />
                 </View>
               ))}
-              <Text accessibilityRole="header" style={styles.groupTitle}>
+              <LocalizedText accessibilityRole="header" style={styles.groupTitle}>
                 Account Security
-              </Text>
+              </LocalizedText>
               <View style={formStyles.field}>
-                <Text style={formStyles.label}>Password</Text>
-                <TextInput
+                <LocalizedText style={formStyles.label}>Password</LocalizedText>
+                <LocalizedTextInput
                   accessibilityLabel="Password"
                   placeholder="Enter a secure password"
                   placeholderTextColor={colors.muted}
@@ -269,15 +275,15 @@ export default function CreateTeacherScreen() {
                     setForm(current => ({ ...current, password: value }))
                   }
                   style={[formStyles.input, styles.input]}
-                />
-                <Text style={formStyles.helper}>
+                 localizeLabels/>
+                <LocalizedText style={formStyles.helper}>
                   Use at least 12 characters, with a maximum of 72 UTF-8 bytes.
-                </Text>
+                </LocalizedText>
               </View>
-              <Text accessibilityRole="header" style={styles.groupTitle}>
+              <LocalizedText accessibilityRole="header" style={styles.groupTitle}>
                 School Assignment
-              </Text>
-              <Text style={formStyles.label}>Active branch</Text>
+              </LocalizedText>
+              <LocalizedText style={formStyles.label}>Active branch</LocalizedText>
               <Text style={styles.copy}>
                 Select the branch this Teacher account belongs to. Class,
                 section and subject access is assigned in the next step.
@@ -288,9 +294,9 @@ export default function CreateTeacherScreen() {
                     accessibilityLabel="Loading branches"
                     color={colors.primary}
                   />
-                  <Text style={formStyles.helper}>
+                  <LocalizedText style={formStyles.helper}>
                     Loading active branches…
-                  </Text>
+                  </LocalizedText>
                 </View>
               ) : branchError ? (
                 <>
@@ -302,12 +308,12 @@ export default function CreateTeacherScreen() {
                     onPress={() => {
                       load();
                     }}
-                  />
+                   localizeTitle/>
                 </>
               ) : branches.length === 0 ? (
-                <Text style={styles.copy}>
+                <LocalizedText style={styles.copy}>
                   No active branches are available.
-                </Text>
+                </LocalizedText>
               ) : (
                 branches.map(branch => (
                   <Button
@@ -344,9 +350,9 @@ export default function CreateTeacherScreen() {
               }}
               style={styles.primaryAction}
             />
-            <Text style={styles.footer}>
+            <LocalizedText style={styles.footer}>
               Only authorized Super Admin users can create Teacher accounts.
-            </Text>
+            </LocalizedText>
           </>
         )}
       </DashboardShell>

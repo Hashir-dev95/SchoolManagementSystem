@@ -139,7 +139,7 @@ function SessionDetail({
                   title="Previous Students"
                   variant="secondary"
                   onPress={() => setOffset(Math.max(0, offset - 50))}
-                />
+                 localizeTitle/>
               ) : null}
               {data.nextOffset !== null ? (
                 <Button

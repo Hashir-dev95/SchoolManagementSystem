@@ -1,11 +1,17 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {useIsFocused} from '@react-navigation/native';
 import {ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+
+import {useIsFocused} from '@react-navigation/native';
+
 import {useAuth} from '../../context/AuthContext';
 import {ApiError} from '../../services/api/apiClient';
 import {verifierGrantService, type EligiblePrincipal, type GrantBranch, type GrantCapabilities,
   type VerifierGrant, type VerifierGrantDetail, type VerifierScope} from '../../services/admin/verifierGrantService';
 import {colors, fonts} from '../../theme/hiraTheme';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
 
 const categoryName = (scope: VerifierScope) => scope === 'student_custody' ? 'Student custody' : 'Collector identity';
 const dateText = (value: string) => new Date(value).toLocaleDateString();
@@ -199,7 +205,7 @@ export default function VerifierManagementScreen() {
 
   return <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Verifier management</Text>
+      <LocalizedText style={styles.title}>Verifier management</LocalizedText>
       <Text style={styles.subtitle}>Manage administrative verification grants. A grant never authorizes pickup or student release.</Text>
       {loading ? <ActivityIndicator accessibilityLabel="Loading verifier management" /> : null}
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -207,7 +213,7 @@ export default function VerifierManagementScreen() {
       {!loading && !capabilities ? <Pressable accessibilityRole="button" onPress={() => setCapRefresh(value => value + 1)}><Text style={styles.action}>Verifier management is unavailable. Tap to retry.</Text></Pressable> : null}
       {capabilities && !capabilities.branches.length ? <Text>No authorized Branches are available.</Text> : null}
       {capabilities && branch ? <>
-        <Text style={styles.label}>Authorized Branch</Text>
+        <LocalizedText style={styles.label}>Authorized Branch</LocalizedText>
         <View style={styles.row}>{capabilities.branches.map(item => <Pressable key={item.id} accessibilityRole="button"
           accessibilityLabel={`Select ${item.name}`} accessibilityState={{selected: item.id === branchId}}
           style={[styles.choice, item.id === branchId && styles.selected]} onPress={() => chooseBranch(item)}><Text>{item.name}</Text></Pressable>)}</View>
@@ -217,7 +223,7 @@ export default function VerifierManagementScreen() {
           style={[styles.choice, item.scope === scope && styles.selected]} onPress={() => { scopeEpoch.current++; setGrants([]); setPrincipals([]); setDetail(null); setScope(item.scope); setMessage(''); }}>
           <Text>{categoryName(item.scope)}</Text></Pressable>)}</View>
         <Pressable accessibilityRole="button" accessibilityLabel="Refresh grants" style={styles.secondary} onPress={() => setRefresh(value => value + 1)}>
-          <Text style={styles.action}>Refresh</Text></Pressable>
+          <LocalizedText style={styles.action}>Refresh</LocalizedText></Pressable>
         {listLoading ? <ActivityIndicator accessibilityLabel="Loading grants" /> : null}
         {actions.includes('read') ? <View style={styles.card}>
           <Text style={styles.section}>Existing grants</Text>
@@ -237,14 +243,14 @@ export default function VerifierManagementScreen() {
           <Text>{branch.name} · {categoryName(detail.scope)}</Text>
           <Text>Status: {grantStatus(detail)}</Text>
           <Text>Issued: {dateText(detail.validFrom)}</Text><Text>Expires: {dateText(detail.validUntil)}</Text>
-          <Text style={styles.label}>History</Text>
+          <LocalizedText style={styles.label}>History</LocalizedText>
           {detail.history.map(item => <Text key={item.revision}>{item.action === 'created' ? 'Issued' : 'Revoked'} · {dateText(item.at)} · {item.reason}</Text>)}
           {actions.includes('revoke') && detail.status === 'active' ? <>
-            <Text style={styles.label}>Revocation reason</Text>
-            <TextInput accessibilityLabel="Revocation reason" value={reason} onChangeText={setReason} multiline maxLength={500}
-              style={styles.input} placeholder="Explain why this grant is being revoked" />
+            <LocalizedText style={styles.label}>Revocation reason</LocalizedText>
+            <LocalizedTextInput accessibilityLabel="Revocation reason" value={reason} onChangeText={setReason} multiline maxLength={500}
+              style={styles.input} placeholder="Explain why this grant is being revoked"  localizeLabels/>
             <Pressable accessibilityRole="button" accessibilityLabel="Revoke grant" disabled={working || reason.trim().length < 10} style={styles.danger} onPress={confirmRevoke}>
-              <Text style={styles.dangerText}>Revoke grant</Text></Pressable>
+              <LocalizedText style={styles.dangerText}>Revoke grant</LocalizedText></Pressable>
           </> : null}
         </View> : null}
         {actions.includes('issue') ? <View style={styles.card}>
@@ -259,7 +265,7 @@ export default function VerifierManagementScreen() {
           <TextInput accessibilityLabel="Validity in days" keyboardType="number-pad" value={days} onChangeText={setDays}
             style={styles.input} placeholder="1 to 90" />
           <Pressable accessibilityRole="button" accessibilityLabel="Review and issue" disabled={working || !targetId} style={styles.primary} onPress={confirmIssue}>
-            <Text style={styles.primaryText}>Review and issue</Text></Pressable>
+            <LocalizedText style={styles.primaryText}>Review and issue</LocalizedText></Pressable>
         </View> : null}
       </> : null}
     </ScrollView>

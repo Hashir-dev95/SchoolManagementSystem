@@ -1,5 +1,7 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {AppState, StyleSheet, Text, TextInput, View} from 'react-native';
+
+
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {ApiError} from '../../services/api/apiClient';
 import {academicEvidenceService as service, type QuizAnswer, type QuizAttempt} from '../../services/student/academicEvidenceService';
@@ -244,7 +246,7 @@ function QuizAttemptWorkspace({token, quiz}: {token: string; quiz: Props['route'
       </SectionCard> : null}
       <DashboardStateCard loading={loading} error={error} onRetry={async () => {setRefreshVersion(value => value + 1);}} />
       {!loading && !error && !attempt ? (
-        <SectionCard title="Quiz attempt">
+        <SectionCard title="Quiz attempt" localizeTitle>
           <Text style={styles.copy}>No current attempt is available. Start or resume using the school server.</Text>
           <Button title="Start or resume quiz" onPress={startOrResume} disabled={busy} />
         </SectionCard>

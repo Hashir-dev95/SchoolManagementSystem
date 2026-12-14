@@ -80,7 +80,7 @@ export default function NoticeDetailScreen({ route, navigation }: Props) {
       ) : error ? (
         <Card style={styles.state}>
           <Text style={styles.error}>{error}</Text>
-          <Button title="Retry" variant="secondary" onPress={() => load()} />
+          <Button title="Retry" variant="secondary" onPress={() => load()}  localizeTitle/>
         </Card>
       ) : notice ? (
         <SectionCard title={notice.title}>

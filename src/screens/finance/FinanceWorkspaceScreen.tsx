@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+
+
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api/apiClient';
 import {
@@ -216,7 +218,7 @@ function Workspace({ token }: { token: string }) {
         onPress={() => {
           logout().catch(() => setError('Sign out could not be confirmed.'));
         }}
-      />
+       localizeTitle/>
       <WorkspaceTabs
         items={panes}
         selected={pane}

@@ -1,6 +1,8 @@
 import LeaveMedicalPanel from '../../components/leave/LeaveMedicalPanel';
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   Button,
@@ -129,7 +131,7 @@ function Review({
       {error ? (
         <SectionCard title="Parent leave unavailable">
           <Text>{error}</Text>
-          <Button title="Retry" variant="secondary" onPress={reload} />
+          <Button title="Retry" variant="secondary" onPress={reload}  localizeTitle/>
         </SectionCard>
       ) : null}
       {data ? (
@@ -306,7 +308,7 @@ function DecisionActions({
           title="Request changes"
           variant="secondary"
           onPress={() => setAction('request_changes')}
-        />
+         localizeTitle/>
       </View>
       <AdminDialog
         visible={!!action}

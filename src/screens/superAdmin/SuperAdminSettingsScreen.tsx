@@ -6,6 +6,8 @@ import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {SuperAdminStackParamList} from '../../navigation/SuperAdminNavigator';
 import {Button} from '../../components/hiraDashboard';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+
 
 export default function SuperAdminSettingsScreen() {
   const { user, logout } = useAuth();
@@ -24,7 +26,7 @@ export default function SuperAdminSettingsScreen() {
             <Text style={styles.name}>{user?.fullName || 'Super Admin'}</Text>
             <Text style={styles.email}>{user?.email || ''}</Text>
             <View style={styles.rolePill}>
-              <Text style={styles.roleText}>SUPER ADMIN</Text>
+              <LocalizedText style={styles.roleText}>SUPER ADMIN</LocalizedText>
             </View>
           </View>
         </View>
@@ -37,7 +39,7 @@ export default function SuperAdminSettingsScreen() {
         </View>
 
         <Button title="Language and accessibility" variant="secondary" onPress={() => navigation.navigate('AppSettings')} />
-        <Button title="Academic Setup" variant="secondary" onPress={() => navigation.navigate('AcademicSetup')} />
+        <Button title="Academic Setup" variant="secondary" onPress={() => navigation.navigate('AcademicSetup')}  localizeTitle/>
         <View style={styles.footer}>
           <Pressable
             accessibilityRole="button"
@@ -46,9 +48,9 @@ export default function SuperAdminSettingsScreen() {
             style={({ pressed }) => [styles.logoutButton, pressed && styles.pressed]}
           >
             <Text style={styles.logoutGlyph}>↪</Text>
-            <Text style={styles.logoutText}>Log out</Text>
+            <LocalizedText style={styles.logoutText}>Log out</LocalizedText>
           </Pressable>
-          <Text style={styles.footerNote}>You will need to sign in again to continue.</Text>
+          <LocalizedText style={styles.footerNote}>You will need to sign in again to continue.</LocalizedText>
         </View>
       </View>
     </SafeAreaView>

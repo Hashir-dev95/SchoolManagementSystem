@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api/apiClient';
 import {
@@ -438,7 +440,7 @@ function Workspace({ token }: { token: string }) {
                               ),
                             )
                           }
-                        />
+                         localizeTitle/>
                       </View>
                     ) : null}
                   </View>
@@ -499,7 +501,7 @@ function Actions({
         variant="secondary"
         disabled={busy}
         onPress={reject}
-      />
+       localizeTitle/>
     </View>
   );
 }

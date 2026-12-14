@@ -1,6 +1,8 @@
 import LeaveMedicalPanel from '../../components/leave/LeaveMedicalPanel';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+
+
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api/apiClient';
@@ -28,6 +30,8 @@ import {
 } from '../../components/hiraDashboard';
 import { colors, radius, spacing, typography } from '../../theme/hiraDashboard';
 import { ParentPageIntro } from '../../components/parent/ParentUI';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+
 
 const denied = (failure: unknown) =>
   failure instanceof ApiError && [401, 403, 404].includes(failure.status);
@@ -165,12 +169,12 @@ function Applications({
         title="Refresh verified children"
         variant="secondary"
         onPress={refresh}
-      />
+       localizeTitle/>
       <DashboardStateCard loading={loading} error={error} onRetry={refresh} />
       {!loading && !error && !children.length ? (
-        <Text style={styles.body}>
+        <LocalizedText style={styles.body}>
           No verified children available. Contact your school.
-        </Text>
+        </LocalizedText>
       ) : null}
       {child ? (
         <>
@@ -756,7 +760,7 @@ function DraftWorkspace({
                 title="Withdraw"
                 disabled={busy || conflict}
                 onPress={() => setConfirmation('withdraw')}
-              />
+               localizeTitle/>
             ) : null}
             {canResubmit && !uncertain && !confirmation ? (
               <Button
@@ -828,7 +832,7 @@ function DraftWorkspace({
                 title="Cancel"
                 variant="secondary"
                 onPress={() => setConfirmation(null)}
-              />
+               localizeTitle/>
             </View>
           ) : null}
           {detail ? (

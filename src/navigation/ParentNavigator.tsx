@@ -14,6 +14,7 @@ import { colors, typography } from '../theme/hiraDashboard';
 import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
 import {settingsHeaderButton} from '../components/settings/SettingsHeaderButton';
 import {useLocalization} from '../context/LocalizationContext';
+import {translateLabel} from '../localization/catalog';
 export type ParentStackParamList = {
   ParentWorkspace: {gateStudentId:string;gateEnrollmentId:string;gateEventId:string}|undefined;
   AppSettings: undefined;
@@ -29,7 +30,7 @@ export type ParentStackParamList = {
 };
 const Stack = createNativeStackNavigator<ParentStackParamList>();
 export default function ParentNavigator() {
-  const {t} = useLocalization();
+  const {t, language} = useLocalization();
   return (
     <Stack.Navigator
       id="ParentNavigator"
@@ -46,16 +47,16 @@ export default function ParentNavigator() {
         contentStyle: { backgroundColor: colors.background },
       })}
     >
-      <Stack.Screen name="ParentEarlyExitRequests" component={ParentEarlyExitRequestsScreen} options={{ title: 'Early Exit Requests' }} />
-      <Stack.Screen name="ParentPickupPersons" component={ParentPickupPersonsScreen} options={{ title: 'Pickup Persons' }} />
-      <Stack.Screen name="ParentCustodyRecords" component={ParentCustodyRecordsScreen} options={{title: 'Custody records'}} />
-      <Stack.Screen name="ParentCollectorRecords" component={ParentCollectorRecordsScreen} options={{title: 'Collector records'}} />
-      <Stack.Screen name="ParentAppointments" component={ParentAppointmentsScreen} options={{title: 'PTM appointments'}} />
-      <Stack.Screen name="ParentHelpdesk" component={HelpdeskTicketsScreen} options={{title:'Helpdesk & Lost and Found'}} />
+      <Stack.Screen name="ParentEarlyExitRequests" component={ParentEarlyExitRequestsScreen} options={{ title: translateLabel(language, "Early Exit Requests") }} />
+      <Stack.Screen name="ParentPickupPersons" component={ParentPickupPersonsScreen} options={{ title: translateLabel(language, "Pickup Persons") }} />
+      <Stack.Screen name="ParentCustodyRecords" component={ParentCustodyRecordsScreen} options={{title: translateLabel(language, "Custody records")}} />
+      <Stack.Screen name="ParentCollectorRecords" component={ParentCollectorRecordsScreen} options={{title: translateLabel(language, "Collector records")}} />
+      <Stack.Screen name="ParentAppointments" component={ParentAppointmentsScreen} options={{title: translateLabel(language, "PTM appointments")}} />
+      <Stack.Screen name="ParentHelpdesk" component={HelpdeskTicketsScreen} options={{title:translateLabel(language, "Helpdesk & Lost and Found")}} />
       <Stack.Screen
         name="ParentLeaveApplications"
         component={ParentLeaveApplicationsScreen}
-        options={{ title: 'Leave applications' }}
+        options={{ title: translateLabel(language, "Leave applications") }}
       />
       <Stack.Screen
         name="ParentChat"

@@ -1,13 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+
+
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api/apiClient';
@@ -20,6 +14,10 @@ import {
   type PolicyRevision,
 } from '../../services/admin/custodyPolicyService';
 import { colors, fonts } from '../../theme/hiraTheme';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
 
 const message = (e: unknown) =>
   e instanceof ApiError
@@ -347,16 +345,16 @@ export default function CustodyPolicyManagementScreen() {
     setError('');
   };
   if (user?.role !== 'super_admin' || !accessToken)
-    return <Text style={s.copy}>Super Admin session unavailable.</Text>;
+    return <LocalizedText style={s.copy}>Super Admin session unavailable.</LocalizedText>;
   return (
     <ScrollView contentContainerStyle={s.page}>
-      <Text style={s.title}>School custody policies</Text>
+      <LocalizedText style={s.title}>School custody policies</LocalizedText>
       <Text style={s.copy}>
         Policy approval and activation govern policy configuration only. Neither
         action verifies custody or authorizes physical student release.
       </Text>
       {loading ? (
-        <Text style={s.copy}>Loading authorized policy scopes…</Text>
+        <LocalizedText style={s.copy}>Loading authorized policy scopes…</LocalizedText>
       ) : null}
       {error ? (
         <View style={s.card}>
@@ -368,13 +366,13 @@ export default function CustodyPolicyManagementScreen() {
             onPress={() => loadCaps().catch(() => undefined)}
             style={s.button}
           >
-            <Text style={s.buttonText}>Retry</Text>
+            <LocalizedText style={s.buttonText}>Retry</LocalizedText>
           </TouchableOpacity>
         </View>
       ) : null}
       {caps?.branches.length ? (
         <View style={s.card}>
-          <Text style={s.heading}>Authorized Branch</Text>
+          <LocalizedText style={s.heading}>Authorized Branch</LocalizedText>
           {caps.branches.map(b => (
             <TouchableOpacity
               key={b.id}
@@ -394,10 +392,10 @@ export default function CustodyPolicyManagementScreen() {
       ) : null}
       {branch?.actions.includes('prepare') ? (
         <View style={s.card}>
-          <Text style={s.heading}>Prepare policy draft</Text>
-          <Text style={s.small}>
+          <LocalizedText style={s.heading}>Prepare policy draft</LocalizedText>
+          <LocalizedText style={s.small}>
             Supported settings: separation of duties and validity days.
-          </Text>
+          </LocalizedText>
           <TouchableOpacity
             accessibilityRole="checkbox"
             accessibilityState={{ checked: separation }}
@@ -409,42 +407,42 @@ export default function CustodyPolicyManagementScreen() {
             </Text>
           </TouchableOpacity>
           {separation ? (
-            <TextInput
+            <LocalizedTextInput
               accessibilityLabel="Validity days"
               keyboardType="number-pad"
               value={days}
               onChangeText={setDays}
               style={s.input}
               placeholder="Validity days"
-            />
+             localizeLabels/>
           ) : null}
-          <TextInput
+          <LocalizedTextInput
             accessibilityLabel="Policy reason"
             value={reason}
             onChangeText={setReason}
             style={s.input}
             placeholder="Preparation reason (10–500 characters)"
             multiline
-          />
+           localizeLabels/>
           <TouchableOpacity
             accessibilityRole="button"
             disabled={working}
             onPress={() => prepare()}
             style={s.button}
           >
-            <Text style={s.buttonText}>Save draft</Text>
+            <LocalizedText style={s.buttonText}>Save draft</LocalizedText>
           </TouchableOpacity>
         </View>
       ) : null}
       <View style={s.card}>
-        <Text style={s.heading}>Policy revisions</Text>
+        <LocalizedText style={s.heading}>Policy revisions</LocalizedText>
         {rows.find(x => x.status === 'active') ? (
           <Text style={s.copy}>
             Current active policy: revision{' '}
             {rows.find(x => x.status === 'active')!.revision}
           </Text>
         ) : (
-          <Text style={s.small}>No active policy is configured.</Text>
+          <LocalizedText style={s.small}>No active policy is configured.</LocalizedText>
         )}
         {rows.length ? (
           rows.map(row => (
@@ -461,9 +459,9 @@ export default function CustodyPolicyManagementScreen() {
             </TouchableOpacity>
           ))
         ) : (
-          <Text style={s.small}>
+          <LocalizedText style={s.small}>
             No revisions are available in this authorized scope.
-          </Text>
+          </LocalizedText>
         )}
       </View>
       {detail ? (
@@ -483,13 +481,13 @@ export default function CustodyPolicyManagementScreen() {
           ) : null}
           {detail.status === 'draft' && actions.includes('prepare') ? (
             <>
-              <TextInput
+              <LocalizedTextInput
                 accessibilityLabel="Submission reason"
                 value={reason}
                 onChangeText={setReason}
                 style={s.input}
                 placeholder="Submission reason"
-              />
+               localizeLabels/>
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Submit for approval"
@@ -497,7 +495,7 @@ export default function CustodyPolicyManagementScreen() {
                 onPress={() => mutate('submit')}
                 style={s.button}
               >
-                <Text style={s.buttonText}>Submit for approval</Text>
+                <LocalizedText style={s.buttonText}>Submit for approval</LocalizedText>
               </TouchableOpacity>
             </>
           ) : null}
@@ -505,13 +503,13 @@ export default function CustodyPolicyManagementScreen() {
             detail.status === 'pending_approval') &&
           actions.includes('prepare') ? (
             <>
-              <TextInput
+              <LocalizedTextInput
                 accessibilityLabel="Withdrawal reason"
                 value={reason}
                 onChangeText={setReason}
                 style={s.input}
                 placeholder="Withdrawal reason"
-              />
+               localizeLabels/>
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Withdraw policy"
@@ -519,27 +517,27 @@ export default function CustodyPolicyManagementScreen() {
                 onPress={() => mutate('withdraw')}
                 style={s.button}
               >
-                <Text style={s.buttonText}>Withdraw policy</Text>
+                <LocalizedText style={s.buttonText}>Withdraw policy</LocalizedText>
               </TouchableOpacity>
             </>
           ) : null}
           {detail.status === 'pending_approval' &&
           actions.includes('approve') ? (
             <>
-              <TextInput
+              <LocalizedTextInput
                 accessibilityLabel="School approval reference"
                 value={approvalRef}
                 onChangeText={setApprovalRef}
                 style={s.input}
                 placeholder="Genuine school approval reference"
-              />
-              <TextInput
+               localizeLabels/>
+              <LocalizedTextInput
                 accessibilityLabel="Approval reason"
                 value={reason}
                 onChangeText={setReason}
                 style={s.input}
                 placeholder="Approval reason"
-              />
+               localizeLabels/>
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Approve policy"
@@ -547,19 +545,19 @@ export default function CustodyPolicyManagementScreen() {
                 onPress={() => mutate('approve')}
                 style={s.button}
               >
-                <Text style={s.buttonText}>Approve policy</Text>
+                <LocalizedText style={s.buttonText}>Approve policy</LocalizedText>
               </TouchableOpacity>
             </>
           ) : null}
           {detail.status === 'approved' && actions.includes('activate') ? (
             <>
-              <TextInput
+              <LocalizedTextInput
                 accessibilityLabel="Activation reason"
                 value={reason}
                 onChangeText={setReason}
                 style={s.input}
                 placeholder="Activation reason"
-              />
+               localizeLabels/>
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Activate policy"
@@ -567,11 +565,11 @@ export default function CustodyPolicyManagementScreen() {
                 onPress={() => mutate('activate')}
                 style={s.button}
               >
-                <Text style={s.buttonText}>Activate policy</Text>
+                <LocalizedText style={s.buttonText}>Activate policy</LocalizedText>
               </TouchableOpacity>
             </>
           ) : null}
-          <Text style={s.heading}>Lifecycle history</Text>
+          <LocalizedText style={s.heading}>Lifecycle history</LocalizedText>
           {detail.history.map((h, i) => (
             <Text key={`${h.revision}-${i}`} style={s.small}>
               Event {h.revision} · {label(h.action)} ·{' '}

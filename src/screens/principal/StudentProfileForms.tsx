@@ -6,6 +6,8 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
+
+
 import { Button, SectionCard } from '../../components/hiraDashboard';
 import {
   AdminDialog,
@@ -432,7 +434,7 @@ export function StudentAdmissionForm({
                   title="Academic Setup Required"
                   message="No active Academic Period is available for Student enrollment."
                 />
-                <Button title="Open Academic Setup" onPress={onAcademicSetup} />
+                <Button title="Open Academic Setup" onPress={onAcademicSetup}  localizeTitle/>
               </>
             ) : null}
             {options?.period ? (
@@ -516,7 +518,7 @@ export function StudentAdmissionForm({
                     title="Open Academic Setup"
                     variant="secondary"
                     onPress={onAcademicSetup}
-                  />
+                   localizeTitle/>
                 ) : null}
               </>
             ) : null}

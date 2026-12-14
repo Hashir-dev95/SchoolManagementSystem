@@ -6,6 +6,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+
+
 import { Button, Card, StatusBadge } from '../../components/hiraDashboard';
 import { colors, radius, spacing, typography } from '../../theme/hiraDashboard';
 import type { TeacherPeriod } from '../../services/teacher/timetableService';
@@ -37,7 +39,7 @@ export function TimetableState({
             onPress={() => {
               retry();
             }}
-          />
+           localizeTitle/>
         </>
       )}
     </Card>

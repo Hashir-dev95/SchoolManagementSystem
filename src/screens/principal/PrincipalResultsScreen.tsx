@@ -1,5 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
+
+
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { PrincipalStackParamList } from '../../navigation/PrincipalNavigator';
 import {
@@ -139,7 +141,7 @@ function ResultsQueue({
             setSearch(searchInput.trim());
             setOffset(0);
           }}
-        />
+         localizeTitle/>
       </SectionCard>
       {resource.loading ? (
         <Text style={styles.body}>Loading results...</Text>
@@ -154,7 +156,7 @@ function ResultsQueue({
             title="Retry"
             variant="secondary"
             onPress={resource.refresh}
-          />
+           localizeTitle/>
         </>
       ) : page ? (
         <>

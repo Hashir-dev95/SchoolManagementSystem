@@ -85,7 +85,7 @@ export default function TeacherWorkScreen({
         title="Back"
         variant="secondary"
         onPress={() => navigation.goBack()}
-      />
+       localizeTitle/>
       <ScreenHeading
         title="Assigned work"
         subtitle="Your operational follow-up"

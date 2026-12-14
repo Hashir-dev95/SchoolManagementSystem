@@ -1,6 +1,8 @@
 ﻿import React, { useCallback, useRef, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { useFocusEffect } from '@react-navigation/native';
+
 
 import {
   Button,
@@ -146,8 +148,8 @@ export default function PrincipalApprovalsScreen({
         title={lessonHistory ? 'Lesson History & Coverage' : 'A thoughtful second look.'}
         subtitle={lessonHistory ? 'Read lesson decisions and actual delivery evidence in your branch.' : 'Review the requests that keep your school moving.'}
       />
-      {onOpenStudyMaterials ? <SectionCard title="Lesson study materials"><Text style={styles.muted}>Review manually authored notes and flashcards before they are made available to students.</Text><Button title="Study-material review" variant="secondary" onPress={onOpenStudyMaterials}/></SectionCard> : null}
-      {onOpenResults ? <SectionCard title="Results"><Text style={styles.muted}>Reopen approved results awaiting publication, review pending marks or view published results.</Text><Button title="Results / Awaiting Publication" variant="secondary" onPress={onOpenResults} /></SectionCard> : null}
+      {onOpenStudyMaterials ? <SectionCard title="Lesson study materials" localizeTitle><Text style={styles.muted}>Review manually authored notes and flashcards before they are made available to students.</Text><Button title="Study-material review" variant="secondary" onPress={onOpenStudyMaterials} localizeTitle/></SectionCard> : null}
+      {onOpenResults ? <SectionCard title="Results" localizeTitle><Text style={styles.muted}>Reopen approved results awaiting publication, review pending marks or view published results.</Text><Button title="Results / Awaiting Publication" variant="secondary" onPress={onOpenResults} /></SectionCard> : null}
       {!lessonHistory && onOpenParentLeave ? <PrincipalParentLeaveQueue onOpen={onOpenParentLeave} /> : null}
       <SectionCard title={lessonHistory ? 'Reviewed and submitted lessons' : 'Approval inbox'}>
         <Button title={lessonHistory ? 'Pending Approval Inbox' : 'Lesson History & Coverage'} variant="secondary" onPress={() => { setLessonHistory(v => !v); setTypeFilter('all'); setSelectedRequestId(null); setRequests([]); }} />
@@ -207,7 +209,7 @@ export default function PrincipalApprovalsScreen({
         ) : error ? (
           <View style={styles.state}>
             <Text style={styles.body}>{error}</Text>
-            <Button title="Retry" variant="secondary" onPress={() => load()} />
+            <Button title="Retry" variant="secondary" onPress={() => load()}  localizeTitle/>
           </View>
         ) : requests.length === 0 ? (
           <View style={styles.state}>

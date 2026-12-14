@@ -1,5 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+
+
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ApiError } from '../../services/api/apiClient';
@@ -8,6 +10,8 @@ import { Button, DashboardShell, ScreenHeading, SectionCard } from '../../compon
 import { colors, spacing, typography } from '../../theme/hiraDashboard';
 import { counselorAppointmentService, counselorOperationId, type CounselorAppointment } from '../../services/counselor/appointmentService';
 import type { CounselorStackParamList } from '../../navigation/CounselorNavigator';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
 
 type Intent = { fingerprint: string; operationId: string };
 const initialSlot = { title: 'Counselor appointment', date: '', startTime: '10:00', endTime: '10:30' };
@@ -74,12 +78,12 @@ export default function CounselorAppointmentsScreen() {
   };
   return <DashboardShell><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
     <ScreenHeading title="Counselor appointments" subtitle="Manage only your own appointment times and current assigned Student participation. Appointment status does not authorize any operational action." />
-    <Button title="Notifications" variant="secondary" onPress={() => navigation.navigate('CounselorNotifications')} />
+    <Button title="Notifications" variant="secondary" onPress={() => navigation.navigate('CounselorNotifications')}  localizeTitle/>
     {loading ? <ActivityIndicator accessibilityLabel="Loading appointments" color={colors.primary} /> : null}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {status ? <Text accessibilityLiveRegion="polite" style={styles.success}>{status}</Text> : null}
-    <SectionCard title="Offer availability">
-      <TextInput accessibilityLabel="Appointment title" style={styles.input} value={slot.title} editable={!busy} onChangeText={title => setSlot(value => ({...value, title}))} placeholder="Appointment title" maxLength={120} />
+    <SectionCard title="Offer availability" localizeTitle>
+      <LocalizedTextInput accessibilityLabel="Appointment title" style={styles.input} value={slot.title} editable={!busy} onChangeText={title => setSlot(value => ({...value, title}))} placeholder="Appointment title" maxLength={120}  localizeLabels/>
       <TextInput accessibilityLabel="Appointment date" style={styles.input} value={slot.date} editable={!busy} onChangeText={date => setSlot(value => ({...value, date}))} placeholder="YYYY-MM-DD" />
       <TextInput accessibilityLabel="Start time" style={styles.input} value={slot.startTime} editable={!busy} onChangeText={startTime => setSlot(value => ({...value, startTime}))} placeholder="HH:mm" />
       <TextInput accessibilityLabel="End time" style={styles.input} value={slot.endTime} editable={!busy} onChangeText={endTime => setSlot(value => ({...value, endTime}))} placeholder="HH:mm" />
@@ -93,7 +97,7 @@ export default function CounselorAppointmentsScreen() {
       {row.parentReason ? <Text style={styles.muted}>Parent’s meeting reason: {row.parentReason}</Text> : null}
       {row.history.length ? <Text style={styles.muted}>History: {row.history.slice(-5).map(event => `${event.action.replaceAll('_', ' ')} · ${event.date} ${event.startTime}`).join(' | ')}</Text> : null}
       {['available', 'confirmed'].includes(row.status) ? <>
-        <Button title="Cancel appointment" variant="secondary" disabled={busy} onPress={() => { ignoreFailure(act(row, 'cancel', {})); }} />
+        <Button title="Cancel appointment" variant="secondary" disabled={busy} onPress={() => { ignoreFailure(act(row, 'cancel', {})); }}  localizeTitle/>
         <TextInput accessibilityLabel={`New date for ${row.title}`} style={styles.input} placeholder="New date YYYY-MM-DD" value={reschedule[row.appointmentId]?.date ?? ''} editable={!busy} onChangeText={date => setReschedule(value => ({...value, [row.appointmentId]: {...(value[row.appointmentId] ?? {startTime: row.startTime, endTime: row.endTime}), date}}))} />
         <TextInput accessibilityLabel={`New start time for ${row.title}`} style={styles.input} placeholder="New start HH:mm" value={reschedule[row.appointmentId]?.startTime ?? row.startTime} editable={!busy} onChangeText={startTime => setReschedule(value => ({...value, [row.appointmentId]: {...(value[row.appointmentId] ?? {date: row.date, endTime: row.endTime}), startTime}}))} />
         <TextInput accessibilityLabel={`New end time for ${row.title}`} style={styles.input} placeholder="New end HH:mm" value={reschedule[row.appointmentId]?.endTime ?? row.endTime} editable={!busy} onChangeText={endTime => setReschedule(value => ({...value, [row.appointmentId]: {...(value[row.appointmentId] ?? {date: row.date, startTime: row.startTime}), endTime}}))} />

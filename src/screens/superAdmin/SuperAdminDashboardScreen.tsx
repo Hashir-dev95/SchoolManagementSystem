@@ -1,15 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+
+
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -43,6 +35,11 @@ import {
   colors as dashboardColors,
   typography as dashboardTypography,
 } from '../../theme/hiraDashboard';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
+
 const colors = {
   cream: dashboardColors.background,
   line: dashboardColors.border,
@@ -377,7 +374,7 @@ const SuperAdminDashboardScreen = () => {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#0066cc" />
-        <Text style={styles.statusText}>Loading dashboard...</Text>
+        <LocalizedText style={styles.statusText}>Loading dashboard...</LocalizedText>
       </View>
     );
   }
@@ -387,7 +384,7 @@ const SuperAdminDashboardScreen = () => {
       <View style={styles.center}>
         <Text style={styles.error}>{error}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={loadDashboard}>
-          <Text style={styles.retryButtonText}>Retry</Text>
+          <LocalizedText style={styles.retryButtonText}>Retry</LocalizedText>
         </TouchableOpacity>
       </View>
     );
@@ -396,7 +393,7 @@ const SuperAdminDashboardScreen = () => {
   if (!dashboard) {
     return (
       <View style={styles.center}>
-        <Text>No dashboard data available.</Text>
+        <LocalizedText>No dashboard data available.</LocalizedText>
       </View>
     );
   }
@@ -447,7 +444,7 @@ const SuperAdminDashboardScreen = () => {
               style={styles.retryButtonBanner}
               onPress={loadDashboard}
             >
-              <Text style={styles.retryButtonBannerText}>Retry</Text>
+              <LocalizedText style={styles.retryButtonBannerText}>Retry</LocalizedText>
             </TouchableOpacity>
           </View>
         )}
@@ -475,7 +472,7 @@ const SuperAdminDashboardScreen = () => {
               onActionPress={scrollToBranches}
             />
 
-            <Text style={styles.overviewTitle}>Network overview</Text>
+            <LocalizedText style={styles.overviewTitle}>Network overview</LocalizedText>
             <StatGrid>
               <DashboardStatCard
                 icon={String.fromCharCode(10003)}
@@ -499,16 +496,16 @@ const SuperAdminDashboardScreen = () => {
                 branchesSectionYRef.current = event.nativeEvent.layout.y;
               }}
             >
-              <Text style={styles.sectionTitle}>Assigned Branches</Text>
+              <LocalizedText style={styles.sectionTitle}>Assigned Branches</LocalizedText>
 
-              <TextInput
+              <LocalizedTextInput
                 style={styles.searchInput}
                 placeholder="Search by name or code..."
                 placeholderTextColor="#888888"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 autoCapitalize="none"
-              />
+               localizeLabels/>
 
               <View style={styles.filterContainer}>
                 {(['all', 'active', 'inactive'] as const).map(filter => (
@@ -534,7 +531,7 @@ const SuperAdminDashboardScreen = () => {
               </View>
 
               {filteredBranches.length === 0 ? (
-                <Text style={styles.empty}>No branches found.</Text>
+                <LocalizedText style={styles.empty}>No branches found.</LocalizedText>
               ) : (
                 filteredBranches.map(branch => (
                   <View key={branch._id} style={styles.branchCard}>
@@ -557,7 +554,7 @@ const SuperAdminDashboardScreen = () => {
                           })
                         }
                       >
-                        <Text style={styles.viewButtonText}>View Branch</Text>
+                        <LocalizedText style={styles.viewButtonText}>View Branch</LocalizedText>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -570,10 +567,10 @@ const SuperAdminDashboardScreen = () => {
         {activeTab === 'operations' && (
           <>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>System Health</Text>
+              <LocalizedText style={styles.sectionTitle}>System Health</LocalizedText>
 
               <View style={styles.healthCard}>
-                <Text style={styles.healthTitle}>API</Text>
+                <LocalizedText style={styles.healthTitle}>API</LocalizedText>
                 <Text style={styles.healthStatus}>
                   {health?.api.status.toUpperCase()}
                 </Text>
@@ -581,7 +578,7 @@ const SuperAdminDashboardScreen = () => {
               </View>
 
               <View style={styles.healthCard}>
-                <Text style={styles.healthTitle}>Database</Text>
+                <LocalizedText style={styles.healthTitle}>Database</LocalizedText>
                 <Text style={styles.healthStatus}>
                   {health?.database.status.toUpperCase()}
                 </Text>
@@ -591,7 +588,7 @@ const SuperAdminDashboardScreen = () => {
               </View>
 
               <View style={styles.healthCard}>
-                <Text style={styles.healthTitle}>Overall</Text>
+                <LocalizedText style={styles.healthTitle}>Overall</LocalizedText>
                 <Text style={styles.healthStatus}>
                   {health?.overall.toUpperCase()}
                 </Text>
@@ -599,10 +596,10 @@ const SuperAdminDashboardScreen = () => {
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Backup Alerts</Text>
+              <LocalizedText style={styles.sectionTitle}>Backup Alerts</LocalizedText>
 
               <View style={styles.healthCard}>
-                <Text style={styles.healthTitle}>Backup Monitoring</Text>
+                <LocalizedText style={styles.healthTitle}>Backup Monitoring</LocalizedText>
                 <Text style={styles.healthStatus}>
                   {backup?.status.replace('_', ' ').toUpperCase()}
                 </Text>
@@ -619,12 +616,12 @@ const SuperAdminDashboardScreen = () => {
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Usage Limits</Text>
+              <LocalizedText style={styles.sectionTitle}>Usage Limits</LocalizedText>
 
               {usage ? (
                 <>
                   <View style={styles.healthCard}>
-                    <Text style={styles.healthTitle}>Branches</Text>
+                    <LocalizedText style={styles.healthTitle}>Branches</LocalizedText>
                     <Text style={styles.value}>{usage.branches.used}</Text>
                     <Text style={styles.label}>
                       Limit:{' '}
@@ -638,7 +635,7 @@ const SuperAdminDashboardScreen = () => {
                   </View>
 
                   <View style={styles.healthCard}>
-                    <Text style={styles.healthTitle}>Users</Text>
+                    <LocalizedText style={styles.healthTitle}>Users</LocalizedText>
                     <Text style={styles.value}>{usage.users.used}</Text>
                     <Text style={styles.label}>
                       Limit:{' '}
@@ -652,7 +649,7 @@ const SuperAdminDashboardScreen = () => {
                   </View>
                 </>
               ) : (
-                <Text style={styles.empty}>Usage data not available.</Text>
+                <LocalizedText style={styles.empty}>Usage data not available.</LocalizedText>
               )}
             </View>
           </>
@@ -662,18 +659,18 @@ const SuperAdminDashboardScreen = () => {
           <>
             {hasPermission(user?.role, PERMISSIONS.TIMETABLE_MANAGE) ? (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Academic Management</Text>
-                {hasPermission(user?.role, PERMISSIONS.ACADEMIC_ROOMS_VIEW) ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Rooms" style={styles.toolCard} onPress={() => navigation.navigate('Rooms')}><Text style={styles.toolCardTitle}>Rooms</Text><Text style={styles.toolCardText}>Manage physical school rooms and resources.</Text></TouchableOpacity> : null}
+                <LocalizedText style={styles.sectionTitle}>Academic Management</LocalizedText>
+                {hasPermission(user?.role, PERMISSIONS.ACADEMIC_ROOMS_VIEW) ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Rooms" style={styles.toolCard} onPress={() => navigation.navigate('Rooms')}><LocalizedText style={styles.toolCardTitle}>Rooms</LocalizedText><LocalizedText style={styles.toolCardText}>Manage physical school rooms and resources.</LocalizedText></TouchableOpacity> : null}
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Manage Timetable"
                   style={styles.toolCard}
                   onPress={() => navigation.navigate('TimetableAdmin')}
                 >
-                  <Text style={styles.toolCardTitle}>Manage Timetable</Text>
-                  <Text style={styles.toolCardText}>
+                  <LocalizedText style={styles.toolCardTitle}>Manage Timetable</LocalizedText>
+                  <LocalizedText style={styles.toolCardText}>
                     Plan weekly periods, review complete schedule drafts and approve publication.
-                  </Text>
+                  </LocalizedText>
                 </TouchableOpacity>
               </View>
             ) : null}
@@ -682,22 +679,22 @@ const SuperAdminDashboardScreen = () => {
               onAssign={() => navigation.navigate('AssignTeacher')}
             />
             {hasPermission(user?.role, PERMISSIONS.COUNSELORS_CREATE) ? <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Counselor administration</Text>
+              <LocalizedText style={styles.sectionTitle}>Counselor administration</LocalizedText>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Create Counselor" style={styles.toolCard} onPress={() => navigation.navigate('CreateCounselor')}>
-                <Text style={styles.toolCardTitle}>Create Counselor</Text>
-                <Text style={styles.toolCardText}>Provision a scoped Counselor account for an active branch.</Text>
+                <LocalizedText style={styles.toolCardTitle}>Create Counselor</LocalizedText>
+                <LocalizedText style={styles.toolCardText}>Provision a scoped Counselor account for an active branch.</LocalizedText>
               </TouchableOpacity>
             </View> : null}
             {hasPermission(user?.role, PERMISSIONS.PRINCIPALS_MANAGE) && (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>
+                <LocalizedText style={styles.sectionTitle}>
                   Principal administration
-                </Text>
+                </LocalizedText>
                 <TouchableOpacity
                   style={[styles.toolCard, styles.toolCardPrimary]}
                   onPress={() => navigation.navigate('CreatePrincipal')}
                 >
-                  <Text style={styles.toolCardTitle}>Create Principal</Text>
+                  <LocalizedText style={styles.toolCardTitle}>Create Principal</LocalizedText>
                   <Text style={styles.toolCardText}>
                     Create a principal account and assign a school branch.
                   </Text>
@@ -705,27 +702,27 @@ const SuperAdminDashboardScreen = () => {
               </View>
             )}
             {canManageVerifierGrants ? <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Verifier administration</Text>
+              <LocalizedText style={styles.sectionTitle}>Verifier administration</LocalizedText>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Verifier management"
                 style={styles.toolCard} onPress={() => navigation.navigate('VerifierManagement')}>
-                <Text style={styles.toolCardTitle}>Verifier management</Text>
-                <Text style={styles.toolCardText}>Review scoped administrative grants for Principals.</Text>
+                <LocalizedText style={styles.toolCardTitle}>Verifier management</LocalizedText>
+                <LocalizedText style={styles.toolCardText}>Review scoped administrative grants for Principals.</LocalizedText>
               </TouchableOpacity>
             </View> : null}
               {canManageCustodyPolicies ? <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Custody policy administration</Text>
+                <LocalizedText style={styles.sectionTitle}>Custody policy administration</LocalizedText>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="School custody policies"
                   style={styles.toolCard} onPress={() => navigation.navigate('CustodyPolicyManagement')}>
-                  <Text style={styles.toolCardTitle}>School custody policies</Text>
-                  <Text style={styles.toolCardText}>Prepare, approve and activate Branch scoped policy revisions.</Text>
+                  <LocalizedText style={styles.toolCardTitle}>School custody policies</LocalizedText>
+                  <LocalizedText style={styles.toolCardText}>Prepare, approve and activate Branch scoped policy revisions.</LocalizedText>
                 </TouchableOpacity>
               </View> : null}
               {canManageEarlyExitPolicies ? <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Early Exit policy administration</Text>
+                <LocalizedText style={styles.sectionTitle}>Early Exit policy administration</LocalizedText>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Early Exit policy management"
                   style={styles.toolCard} onPress={() => navigation.navigate('EarlyExitPolicyManagement')}>
-                  <Text style={styles.toolCardTitle}>Early Exit policy</Text>
-                  <Text style={styles.toolCardText}>Manage Branch-scoped policy revisions for administrative decisions only.</Text>
+                  <LocalizedText style={styles.toolCardTitle}>Early Exit policy</LocalizedText>
+                  <LocalizedText style={styles.toolCardText}>Manage Branch-scoped policy revisions for administrative decisions only.</LocalizedText>
                 </TouchableOpacity>
               </View> : null}
             {hasPermission(
@@ -733,15 +730,15 @@ const SuperAdminDashboardScreen = () => {
               PERMISSIONS.PRIVILEGED_REQUESTS_MANAGE,
             ) && (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>
+                <LocalizedText style={styles.sectionTitle}>
                   Pending Privileged Requests
-                </Text>
+                </LocalizedText>
 
                 {privilegedRequests.length === 0 ? (
                   <View style={styles.card}>
-                    <Text style={styles.empty}>
+                    <LocalizedText style={styles.empty}>
                       No pending privileged requests
-                    </Text>
+                    </LocalizedText>
                   </View>
                 ) : (
                   privilegedRequests.map(request => {
@@ -812,7 +809,7 @@ const SuperAdminDashboardScreen = () => {
                             {isProcessing ? (
                               <ActivityIndicator color="#ffffff" size="small" />
                             ) : (
-                              <Text style={styles.buttonText}>Approve</Text>
+                              <LocalizedText style={styles.buttonText}>Approve</LocalizedText>
                             )}
                           </TouchableOpacity>
 
@@ -829,7 +826,7 @@ const SuperAdminDashboardScreen = () => {
                             {isProcessing ? (
                               <ActivityIndicator color="#ffffff" size="small" />
                             ) : (
-                              <Text style={styles.buttonText}>Reject</Text>
+                              <LocalizedText style={styles.buttonText}>Reject</LocalizedText>
                             )}
                           </TouchableOpacity>
                         </View>
@@ -845,15 +842,15 @@ const SuperAdminDashboardScreen = () => {
         {activeTab === 'operations' &&
           hasPermission(user?.role, PERMISSIONS.AUTOMATIONS_MANAGE) && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Automation configuration</Text>
-              <Text style={styles.statusText}>
+              <LocalizedText style={styles.sectionTitle}>Automation configuration</LocalizedText>
+              <LocalizedText style={styles.statusText}>
                 These settings are stored, but no automation worker is
                 connected.
-              </Text>
+              </LocalizedText>
 
               {automations.length === 0 ? (
                 <View style={styles.card}>
-                  <Text style={styles.empty}>No automations configured</Text>
+                  <LocalizedText style={styles.empty}>No automations configured</LocalizedText>
                 </View>
               ) : (
                 automations.map(auto => {
@@ -893,7 +890,7 @@ const SuperAdminDashboardScreen = () => {
                               )
                             }
                           >
-                            <Text style={styles.inlineRetryText}>Retry</Text>
+                            <LocalizedText style={styles.inlineRetryText}>Retry</LocalizedText>
                           </TouchableOpacity>
                         </View>
                       )}
@@ -928,11 +925,11 @@ const SuperAdminDashboardScreen = () => {
         {activeTab === 'administration' &&
           hasPermission(user?.role, PERMISSIONS.SESSIONS_MANAGE) && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Session Security Controls</Text>
+              <LocalizedText style={styles.sectionTitle}>Session Security Controls</LocalizedText>
 
               {sessions.length === 0 ? (
                 <View style={styles.card}>
-                  <Text style={styles.empty}>No active sessions</Text>
+                  <LocalizedText style={styles.empty}>No active sessions</LocalizedText>
                 </View>
               ) : (
                 sessions.map(sess => {
@@ -989,7 +986,7 @@ const SuperAdminDashboardScreen = () => {
                               )
                             }
                           >
-                            <Text style={styles.inlineRetryText}>Retry</Text>
+                            <LocalizedText style={styles.inlineRetryText}>Retry</LocalizedText>
                           </TouchableOpacity>
                         </View>
                       )}
@@ -1006,9 +1003,9 @@ const SuperAdminDashboardScreen = () => {
                           {isProcessing ? (
                             <ActivityIndicator color="#ffffff" size="small" />
                           ) : (
-                            <Text style={styles.buttonText}>
+                            <LocalizedText style={styles.buttonText}>
                               Revoke Session
-                            </Text>
+                            </LocalizedText>
                           )}
                         </TouchableOpacity>
                       )}

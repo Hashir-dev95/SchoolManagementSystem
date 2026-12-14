@@ -33,6 +33,7 @@ import TeacherStudyMaterialsScreen from '../screens/teacher/TeacherStudyMaterial
 import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
 import {settingsHeaderButton} from '../components/settings/SettingsHeaderButton';
 import {useLocalization} from '../context/LocalizationContext';
+import {translateLabel} from '../localization/catalog';
 
 export type TeacherStackParamList = {
   TeacherLessonResources: {lessonPlanId:string};
@@ -70,47 +71,47 @@ export type TeacherStackParamList = {
 const Stack = createNativeStackNavigator<TeacherStackParamList>();
 
 export default function TeacherNavigator() {
-  const {t} = useLocalization();
+  const {t, language} = useLocalization();
   return (
     <Stack.Navigator id="TeacherNavigator" initialRouteName="TeacherWorkspace" screenOptions={({navigation, route}) => ({headerRight: () => route.name === 'AppSettings' ? null : settingsHeaderButton({onPress: () => navigation.navigate('AppSettings'), label: t('settings')})})}>
-      <Stack.Screen name="TeacherLessonResources" component={TeacherLessonResourcesScreen} options={{title:'Lesson resources'}}/>
-      <Stack.Screen name="TeacherStudyMaterials" component={TeacherStudyMaterialsScreen} options={{title:'Lesson study materials'}}/>
-      <Stack.Screen name="TeacherHelpdesk" component={HelpdeskStaffScreen} options={{title:'Assigned Helpdesk'}} />
+      <Stack.Screen name="TeacherLessonResources" component={TeacherLessonResourcesScreen} options={{title:translateLabel(language, "Lesson resources")}}/>
+      <Stack.Screen name="TeacherStudyMaterials" component={TeacherStudyMaterialsScreen} options={{title:translateLabel(language, "Lesson study materials")}}/>
+      <Stack.Screen name="TeacherHelpdesk" component={HelpdeskStaffScreen} options={{title:translateLabel(language, "Assigned Helpdesk")}} />
       <Stack.Screen
         name="TeacherLiveLesson"
         component={TeacherLiveLessonScreen}
         getId={({ params }) => params.periodId + '/' + params.date}
-        options={{ title: 'Live lesson' }}
+        options={{ title: translateLabel(language, "Live lesson") }}
       />
       <Stack.Screen
         name="TeacherDelivery"
         component={TeacherDeliveryScreen}
-        options={{ title: 'Lesson delivery' }}
+        options={{ title: translateLabel(language, "Lesson delivery") }}
       />
       <Stack.Screen
         name="TeacherOccurrenceLessons"
         component={TeacherOccurrenceLessonsScreen}
-        options={{ title: 'Occurrence lessons' }}
+        options={{ title: translateLabel(language, "Occurrence lessons") }}
       />
       <Stack.Screen
         name="TeacherHomework"
         component={TeacherHomeworkScreen}
-        options={{ title: 'Homework' }}
+        options={{ title: translateLabel(language, "Homework") }}
       />
       <Stack.Screen
         name="TeacherQuiz"
         component={TeacherQuizScreen}
-        options={{ title: 'Quiz' }}
+        options={{ title: translateLabel(language, "Quiz") }}
       />
       <Stack.Screen
         name="TeacherAcademic"
         component={TeacherAcademicScreen}
-        options={{ title: 'Class academics' }}
+        options={{ title: translateLabel(language, "Class academics") }}
       />
       <Stack.Screen
         name="TeacherLesson"
         component={TeacherLessonScreen}
-        options={{ title: 'Lesson Plan' }}
+        options={{ title: translateLabel(language, "Lesson Plan") }}
       />
       <Stack.Screen
         name="TeacherWorkspace"
@@ -120,67 +121,67 @@ export default function TeacherNavigator() {
       <Stack.Screen
         name="TeacherRoster"
         component={TeacherRosterScreen}
-        options={{ title: 'Assigned roster' }}
+        options={{ title: translateLabel(language, "Assigned roster") }}
       />
       <Stack.Screen
         name="TeacherTimetable"
         component={TeacherTimetableScreen}
-        options={{ title: 'Timetable' }}
+        options={{ title: translateLabel(language, "Timetable") }}
       />
       <Stack.Screen
         name="TeacherPeriod"
         component={TeacherPeriodScreen}
-        options={{ title: 'Period detail' }}
+        options={{ title: translateLabel(language, "Period detail") }}
       />
       <Stack.Screen
         name="TeacherAttendanceQueue"
         component={TeacherAttendanceQueueScreen}
-        options={{ title: 'Attendance pending' }}
+        options={{ title: translateLabel(language, "Attendance pending") }}
       />
       <Stack.Screen
         name="TeacherAttendance"
         component={TeacherAttendanceScreen}
-        options={{ title: 'Period attendance' }}
+        options={{ title: translateLabel(language, "Period attendance") }}
       />
       <Stack.Screen
         name="TeacherAttendanceReview"
         component={TeacherAttendanceReviewScreen}
-        options={{ title: 'Attendance review' }}
+        options={{ title: translateLabel(language, "Attendance review") }}
       />
       <Stack.Screen
         name="TeacherNotice"
         component={TeacherNoticeScreen}
-        options={{ title: 'Notice' }}
+        options={{ title: translateLabel(language, "Notice") }}
       />
       <Stack.Screen
         name="TeacherWork"
         component={TeacherWorkScreen}
-        options={{ title: 'Assigned work' }}
+        options={{ title: translateLabel(language, "Assigned work") }}
       />
       <Stack.Screen
         name="TeacherReviewQueue"
         component={TeacherReviewQueueScreen}
-        options={{ title: 'Submissions & review' }}
+        options={{ title: translateLabel(language, "Submissions & review") }}
       />
       <Stack.Screen
         name="TeacherReview"
         component={TeacherReviewScreen}
-        options={{ title: 'Review learner evidence' }}
+        options={{ title: translateLabel(language, "Review learner evidence") }}
       />
       <Stack.Screen
         name="TeacherCatchUpQueue"
         component={TeacherCatchUpQueueScreen}
-        options={{ title: 'Catch-up' }}
+        options={{ title: translateLabel(language, "Catch-up") }}
       />
       <Stack.Screen
         name="TeacherCatchUp"
         component={TeacherCatchUpScreen}
-        options={{ title: 'Catch-up detail' }}
+        options={{ title: translateLabel(language, "Catch-up detail") }}
       />
       <Stack.Screen
         name="TeacherMarks"
         component={TeacherMarksScreen}
-        options={{ title: 'Assessments & marks' }}
+        options={{ title: translateLabel(language, "Assessments & marks") }}
       />
       <Stack.Screen
         name="TeacherNotifications"
@@ -196,7 +197,7 @@ export default function TeacherNavigator() {
       <Stack.Screen
         name="TeacherSelfService"
         component={TeacherSelfServiceScreen}
-        options={{ title: 'Staff Self-Service' }}
+        options={{ title: translateLabel(language, "Staff Self-Service") }}
       />
     </Stack.Navigator>
   );

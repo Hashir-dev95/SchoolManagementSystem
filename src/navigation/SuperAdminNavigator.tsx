@@ -16,6 +16,7 @@ import CustodyPolicyManagementScreen from '../screens/superAdmin/CustodyPolicyMa
 import EarlyExitPolicyManagementScreen from '../screens/superAdmin/EarlyExitPolicyManagementScreen';
 import LanguageSettingsScreen from '../components/settings/LanguageSettingsScreen';
 import {useLocalization} from '../context/LocalizationContext';
+import {translateLabel} from '../localization/catalog';
 export type SuperAdminStackParamList = {
   Rooms: undefined;
   TimetableAdmin: undefined;
@@ -36,16 +37,16 @@ export type SuperAdminStackParamList = {
 const Stack = createNativeStackNavigator<SuperAdminStackParamList>();
 
 const SuperAdminNavigator = () => {
-  const {t} = useLocalization();
+  const {t, language} = useLocalization();
   return (
     <Stack.Navigator initialRouteName="SuperAdminDashboard">
-      <Stack.Screen name="Rooms" component={RoomsScreen} options={{headerShown: true, title: 'Rooms', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
-      <Stack.Screen name="TimetableAdmin" component={TimetableAdminScreen} options={{title: 'Timetable Scheduling'}} />
-      <Stack.Screen name="AcademicSetup" component={AcademicSetupScreen} options={{title: 'Academic Setup', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
+      <Stack.Screen name="Rooms" component={RoomsScreen} options={{headerShown: true, title: translateLabel(language, "Rooms"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
+      <Stack.Screen name="TimetableAdmin" component={TimetableAdminScreen} options={{title: translateLabel(language, "Timetable Scheduling")}} />
+      <Stack.Screen name="AcademicSetup" component={AcademicSetupScreen} options={{title: translateLabel(language, "Academic Setup"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
       <Stack.Screen name="CreateTeacher" component={CreateTeacherScreen}
-        options={{title: 'Create Teacher', headerStyle: {backgroundColor: '#fbf9f4'},
+        options={{title: translateLabel(language, "Create Teacher"), headerStyle: {backgroundColor: '#fbf9f4'},
           headerTintColor: '#23595a', headerShadowVisible: false}} />
-      <Stack.Screen name="CreateCounselor" component={CreateCounselorScreen} options={{title: 'Create Counselor', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
+      <Stack.Screen name="CreateCounselor" component={CreateCounselorScreen} options={{title: translateLabel(language, "Create Counselor"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
       <Stack.Screen
         name="SuperAdminDashboard"
         component={SuperAdminDashboardScreen}
@@ -65,17 +66,17 @@ const SuperAdminNavigator = () => {
         }}
       />
       <Stack.Screen name="VerifierManagement" component={VerifierManagementScreen}
-        options={{title: 'Verifier management', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a'}} />
+        options={{title: translateLabel(language, "Verifier management"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a'}} />
       <Stack.Screen name="CustodyPolicyManagement" component={CustodyPolicyManagementScreen}
-        options={{title: 'School custody policies', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a'}} />
+        options={{title: translateLabel(language, "School custody policies"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a'}} />
       <Stack.Screen name="EarlyExitPolicyManagement" component={EarlyExitPolicyManagementScreen}
-        options={{title: 'Early Exit policy', headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
+        options={{title: translateLabel(language, "Early Exit policy"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
       <Stack.Screen name="AppSettings" component={LanguageSettingsScreen} options={{title: t('settings')}} />
       <Stack.Screen
         name="SuperAdminBranchDetails"
         component={SuperAdminBranchDetailsScreen}
         options={{
-          title: 'Branch details',
+          title: translateLabel(language, "Branch details"),
           headerStyle: { backgroundColor: '#fbf9f4' },
           headerTintColor: '#23595a',
           headerShadowVisible: false,
@@ -86,7 +87,7 @@ const SuperAdminNavigator = () => {
         name="CreatePrincipal"
         component={CreatePrincipalScreen}
         options={{
-          title: 'Create Principal',
+          title: translateLabel(language, "Create Principal"),
           headerStyle: { backgroundColor: '#fbf9f4' },
           headerTintColor: '#23595a',
           headerShadowVisible: false,

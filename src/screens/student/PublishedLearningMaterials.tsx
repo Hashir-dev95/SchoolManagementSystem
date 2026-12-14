@@ -1,7 +1,11 @@
 import React,{useEffect,useRef,useState}from'react';
-import{Text,TextInput}from'react-native';
+import { Text } from "react-native";
+
+
 import{Button,SectionCard}from'../../components/hiraDashboard';
 import{apiClient}from'../../services/api/apiClient';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
 type Material={homeworkId:string;publishedRevision:number;resourceId:string;label:string;value:string;subjectId:string;subjectName:string;bookmarked:boolean};
 export default function PublishedLearningMaterials({token}:{token:string}){
  const[items,setItems]=useState<Material[]>([]),[query,setQuery]=useState(''),[subject,setSubject]=useState(''),[saved,setSaved]=useState(false),[cursor,setCursor]=useState<string|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[reload,setReload]=useState(0);
@@ -18,5 +22,5 @@ export default function PublishedLearningMaterials({token}:{token:string}){
   await apiClient.request(`/student/catch-ups/published-resources/${item.homeworkId}/${item.publishedRevision}/${item.resourceId}/bookmark`,{token,method:item.bookmarked?'DELETE':'POST'});
   if(alive.current)setReload(v=>v+1);
  }catch{if(alive.current)setMessage('Bookmark was not confirmed. Refresh and try again.')}finally{locked.current=false}};
- return <><Text>Published assignment and approved lesson materials. All content here is text; no file download or offline storage is implied.</Text><TextInput accessibilityLabel="Search published materials" value={query} onChangeText={setQuery}/><Button title={saved?'Show all published materials':'Show bookmarked published materials'} onPress={()=>setSaved(v=>!v)}/><Button title="All subjects" onPress={()=>setSubject('')}/>{[...new Map(items.map(item=>[item.subjectId,item.subjectName])).entries()].map(([id,name])=><Button key={id} title={`Subject: ${name}`} onPress={()=>setSubject(id)}/>)}<Text>{message}</Text>{items.map(item=><SectionCard key={`${item.homeworkId}:${item.publishedRevision}:${item.resourceId}`} title={item.label}><Text>{item.value}</Text><Text>Text · published revision {item.publishedRevision}</Text><Button title={item.bookmarked?'Remove published bookmark':'Bookmark published material'} onPress={()=>{bookmark(item).catch(()=>undefined)}}/></SectionCard>)}{cursor?<Button title="More published materials" disabled={busy} onPress={()=>{load(false).catch(()=>undefined)}}/>:null}<Button title="Refresh published materials" disabled={busy} onPress={()=>setReload(v=>v+1)}/></>;
+ return <><Text>Published assignment and approved lesson materials. All content here is text; no file download or offline storage is implied.</Text><LocalizedTextInput accessibilityLabel="Search published materials" value={query} onChangeText={setQuery} localizeLabels/><Button title={saved?'Show all published materials':'Show bookmarked published materials'} onPress={()=>setSaved(v=>!v)}/><Button title="All subjects" onPress={()=>setSubject('')}/>{[...new Map(items.map(item=>[item.subjectId,item.subjectName])).entries()].map(([id,name])=><Button key={id} title={`Subject: ${name}`} onPress={()=>setSubject(id)}/>)}<Text>{message}</Text>{items.map(item=><SectionCard key={`${item.homeworkId}:${item.publishedRevision}:${item.resourceId}`} title={item.label}><Text>{item.value}</Text><Text>Text · published revision {item.publishedRevision}</Text><Button title={item.bookmarked?'Remove published bookmark':'Bookmark published material'} onPress={()=>{bookmark(item).catch(()=>undefined)}}/></SectionCard>)}{cursor?<Button title="More published materials" disabled={busy} onPress={()=>{load(false).catch(()=>undefined)}}/>:null}<Button title="Refresh published materials" disabled={busy} onPress={()=>setReload(v=>v+1)}/></>;
 }

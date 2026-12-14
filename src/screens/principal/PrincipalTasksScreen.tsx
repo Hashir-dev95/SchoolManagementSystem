@@ -1,5 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
+
+
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
@@ -25,6 +27,8 @@ import {
   taskError,
   taskStyles as styles,
 } from './taskUi';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+
 
 type Props = NativeStackScreenProps<PrincipalStackParamList, 'Tasks'>;
 
@@ -77,7 +81,7 @@ export default function PrincipalTasksScreen({ navigation }: Props) {
         title="Back"
         variant="secondary"
         onPress={() => navigation.goBack()}
-      />
+       localizeTitle/>
       <ScreenHeading
         title="Tasks"
         subtitle="Assign and track tasks in your branch"
@@ -86,7 +90,7 @@ export default function PrincipalTasksScreen({ navigation }: Props) {
         <Button
           title="Assign task"
           onPress={() => navigation.navigate('AssignTask')}
-        />
+         localizeTitle/>
       ) : null}
       <SectionCard title="Task list">
         <TextInput
@@ -102,7 +106,7 @@ export default function PrincipalTasksScreen({ navigation }: Props) {
           variant="secondary"
           onPress={() => setSearch(searchInput.trim())}
         />
-        <Text style={styles.muted}>Status</Text>
+        <LocalizedText style={styles.muted}>Status</LocalizedText>
         <View style={styles.filters}>
           <Button
             title="All statuses"
@@ -118,7 +122,7 @@ export default function PrincipalTasksScreen({ navigation }: Props) {
             />
           ))}
         </View>
-        <Text style={styles.muted}>Priority</Text>
+        <LocalizedText style={styles.muted}>Priority</LocalizedText>
         <View style={styles.filters}>
           <Button
             title="All priorities"

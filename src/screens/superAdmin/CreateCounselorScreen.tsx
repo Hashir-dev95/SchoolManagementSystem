@@ -1,11 +1,17 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity } from "react-native";
+
+
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { hasPermission, PERMISSIONS } from '../../constants/permissions';
 import { adminService } from '../../services/admin/adminService';
 import { Button, DashboardShell, ScreenHeading, SectionCard } from '../../components/hiraDashboard';
 import { colors, spacing, typography } from '../../theme/hiraDashboard';
+import {LocalizedText} from '../../components/localization/LocalizedText';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
+
 
 type Branch = { id: string; name: string; code: string };
 const empty = { fullName: '', email: '', password: '' };
@@ -57,13 +63,13 @@ export default function CreateCounselorScreen() {
     {loading ? <ActivityIndicator accessibilityLabel="Loading active branches" color={colors.primary} /> : null}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {message ? <Text accessibilityLiveRegion="polite" style={styles.success}>{message}</Text> : null}
-    <SectionCard title="Account details">
-      <TextInput accessibilityLabel="Counselor name" placeholder="Full name" value={form.fullName} editable={!busy} onChangeText={fullName => setForm(value => ({ ...value, fullName }))} style={styles.input} />
-      <TextInput accessibilityLabel="Counselor email" placeholder="Email" autoCapitalize="none" keyboardType="email-address" value={form.email} editable={!busy} onChangeText={email => setForm(value => ({ ...value, email }))} style={styles.input} />
-      <TextInput accessibilityLabel="Temporary password" placeholder="Password (minimum 12 characters)" secureTextEntry value={form.password} editable={!busy} onChangeText={password => setForm(value => ({ ...value, password }))} style={styles.input} />
+    <SectionCard title="Account details" localizeTitle>
+      <LocalizedTextInput accessibilityLabel="Counselor name" placeholder="Full name" value={form.fullName} editable={!busy} onChangeText={fullName => setForm(value => ({ ...value, fullName }))} style={styles.input}  localizeLabels/>
+      <LocalizedTextInput accessibilityLabel="Counselor email" placeholder="Email" autoCapitalize="none" keyboardType="email-address" value={form.email} editable={!busy} onChangeText={email => setForm(value => ({ ...value, email }))} style={styles.input}  localizeLabels/>
+      <LocalizedTextInput accessibilityLabel="Temporary password" placeholder="Password (minimum 12 characters)" secureTextEntry value={form.password} editable={!busy} onChangeText={password => setForm(value => ({ ...value, password }))} style={styles.input}  localizeLabels/>
     </SectionCard>
-    <SectionCard title="Active branch">
-      {!branches.length && !loading ? <Text style={styles.muted}>No active branches are available.</Text> : null}
+    <SectionCard title="Active branch" localizeTitle>
+      {!branches.length && !loading ? <LocalizedText style={styles.muted}>No active branches are available.</LocalizedText> : null}
       {branches.map(branch => <TouchableOpacity key={branch.id} accessibilityRole="radio" accessibilityState={{ checked: branchId === branch.id }} onPress={() => setBranchId(branch.id)} style={[styles.branch, branchId === branch.id && styles.selected]}><Text style={styles.name}>{branch.name} · {branch.code}</Text></TouchableOpacity>)}
     </SectionCard>
     <Button title={busy ? 'Creating…' : 'Create Counselor account'} disabled={busy || loading || !allowed} onPress={() => { ignoreFailure(create()); }} />

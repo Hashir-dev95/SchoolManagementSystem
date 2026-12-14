@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+
+
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
@@ -20,6 +22,8 @@ import {
   SectionCard,
 } from '../../components/hiraDashboard';
 import { colors, spacing, typography } from '../../theme/hiraDashboard';
+import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+
 
 type Pane = 'Library' | 'Clubs' | 'Services';
 export default function StudentServicesScreen() {
@@ -141,13 +145,13 @@ function Workspace({ token }: { token: string }) {
           ))}
         </View>
         {pane !== 'Services' ? (
-          <TextInput
+          <LocalizedTextInput
             accessibilityLabel="Search"
             placeholder={`Search ${pane.toLowerCase()}`}
             value={q}
             onChangeText={setQ}
             style={styles.search}
-          />
+           localizeLabels/>
         ) : null}
         <DashboardStateCard
           loading={loading}
