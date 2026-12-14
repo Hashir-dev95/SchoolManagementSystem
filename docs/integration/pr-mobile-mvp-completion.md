@@ -6,7 +6,7 @@
 
 - Synchronized B7 integration baseline: `fda848cc703d856b07ac11b2df9c5d151752a0ef` (B7 PR #36 is in the local `integration/team-merge` ancestry; the branch was fast-forward synchronized with 0/0 divergence before feature work).
 - Active branch: `feature/mobile-mvp-completion`.
-- This checkpoint’s source remains uncommitted; no files have been staged. Track A, Faraz Reference, the configured Atlas database, the isolated database, detached worktrees, and checkpoint stashes were preserved.
+- Logical checkpoint commits: `6c617a64` (`feat(finance): resume scoped employment payroll and payslips`) and `2c8a79cc` (`fix(finance): reuse staff self-service for payroll statements`). The final build-evidence report update is the only remaining unstaged change pending its documentation checkpoint. Track A, Faraz Reference, configured Atlas data, isolated database records, detached worktrees, and checkpoint stashes were preserved.
 
 ## Completed in this checkpoint: H-FIN-1 employment, compensation, payroll liability, and own payslip
 
@@ -44,7 +44,14 @@ The H-FIN implementation keeps schemas and protected model instances private to 
 
 The sandbox Node runner first failed before loading tests with `uv_os_get_passwd returned ENOMEM`. The same suite then executed through the supported Windows CMD path and passed; the ENOMEM attempt is not counted as a test failure or success.
 
-No Metro bundle, Android build, APK, emulator, or physical-device acceptance was run in this checkpoint. H-FIN UI/device behavior remains part of final consolidated Android acceptance.
+### Consolidated Android build validation
+
+- Development Metro bundle: PowerShell command `$env:SCHOOL_APP_DEV_API_ORIGIN='http://127.0.0.1:5000'; $bundle=Join-Path $env:TEMP 'mobile-mvp-completion.android.bundle'; $assets=Join-Path $env:TEMP 'mobile-mvp-completion-assets'; & .\node_modules\.bin\react-native.cmd bundle --platform android --dev true --entry-file index.js --bundle-output $bundle --assets-dest $assets` — **exit 0**. The origin was process-scoped; the bundle and assets are temporary build artifacts, not committed.
+- Native debug build: PowerShell set `GRADLE_USER_HOME` to `%TEMP%\hira-mobile-mvp-gradle`, `ANDROID_USER_HOME` to `%TEMP%\hira-mobile-mvp-android`, and both `ANDROID_HOME`/`ANDROID_SDK_ROOT` to `D:\AndroidSdk`, then ran `android\gradlew.bat assembleDebug` — **BUILD SUCCESSFUL, exit 0**, Gradle 9.3.1. Build emitted Android SDK XML version 4 compatibility warnings and Gradle deprecation warnings; no source or package versions were changed.
+- Verified debug APK: `android\app\build\outputs\apk\debug\app-debug.apk`, 237,392,167 bytes; SHA-256 `FDEB1C0F7AB11AE96ED9FD50710F5C13D852FB6376289B69DDE77BAEBD3D5072`. This debug artifact relies on Metro and a development backend configuration; it is not a standalone or production release.
+- Device access: ADB enumeration could not run in this execution context. The configured `D:\AndroidSdk\platform-tools\adb.exe` attempted to create `\\.android` and returned permission denied because the process had no authorized Windows user-home context. No device was enumerated, APK installed, application launched, or live device-to-backend call verified. No new ADB key, OS setting or persistent user profile was changed.
+
+The previous Teacher/Student/Principal/Super Admin device smoke evidence is historical and remains limited to the prior checkpoint. This final debug build and temporary bundle are not physical-device acceptance. Parent/Finance, H-FIN payslips, all other remaining workflows, localization/RTL/accessibility device checks and production release validation remain pending.
 
 An additional unchanged Parent pickup-navigation regression suite was included as a compatibility probe. Its two Parent workspace actions fail because the test mocks `parentService.children()` as an empty list and never selects a verified child; the current workspace correctly exposes child-scoped actions only after selection. No Parent source was changed. This stale-fixture test issue remains outside the H-FIN checkpoint and is not represented as a passing test. The suite’s other assertions passed. The Principal route-inventory assertion was updated for `Hfin1Payroll`; its focused suite then passed 9/9.
 
