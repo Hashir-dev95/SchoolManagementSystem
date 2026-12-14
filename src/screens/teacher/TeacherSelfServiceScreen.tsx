@@ -33,6 +33,7 @@ import type { TeacherStackParamList } from '../../navigation/TeacherNavigator';
 import type { RouteProp } from '@react-navigation/native';
 import {LocalizedText} from '../../components/localization/LocalizedText';
 import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+import Hfin1OwnerPayslipsPanel from './Hfin1OwnerPayslipsPanel';
 
 
 
@@ -424,6 +425,7 @@ export default function TeacherSelfServiceScreen({ route }: { route?: RouteProp<
             </>
           ) : null}
           {tab === 'Payslips' ? (
+            <>
             <SectionCard title="Approved payslips">
               {!data.payslips.items.length ? (
                 <Text style={styles.body}>
@@ -471,6 +473,8 @@ export default function TeacherSelfServiceScreen({ route }: { route?: RouteProp<
                 </Text>
               ) : null}
             </SectionCard>
+            {accessToken ? <Hfin1OwnerPayslipsPanel key={accessToken} token={accessToken} /> : null}
+            </>
           ) : null}
           {tab === 'Documents' ? (
             <SectionCard title="Your documents">

@@ -100,7 +100,6 @@ test('authenticated Teacher enters the Teacher stack with no duplicate route own
     'TeacherChat',
     'AppSettings',
     'TeacherSelfService',
-    'TeacherPayslips',
   ]);
 });
 test('authenticated Student enters only the Student live lesson stack', async () => {

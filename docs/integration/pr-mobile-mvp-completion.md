@@ -10,7 +10,7 @@
 
 ## Completed in this checkpoint: H-FIN-1 employment, compensation, payroll liability, and own payslip
 
-The compatible H-FIN-1 implementation was selectively carried from the preserved Track A checkpoint into this branch; the Track A checkout itself was not changed. It adds canonical User/Branch/session-bound employment and compensation lifecycle endpoints, bounded monthly payroll preparation and approval into immutable liability records, owner payslip reads, capability discovery, and the required index initialization before backend listen. The mobile screen is integrated with Finance, Principal, and selected-Branch Super Admin workspaces. Teachers can open their own payslips from the existing Teacher Me screen.
+The compatible H-FIN-1 implementation was selectively carried from the preserved Track A checkpoint into this branch; the Track A checkout itself was not changed. It adds canonical User/Branch/session-bound employment and compensation lifecycle endpoints, bounded monthly payroll preparation and approval into immutable liability records, owner payslip reads, capability discovery, and the required index initialization before backend listen. The mobile screen is integrated with Finance, Principal, and selected-Branch Super Admin workspaces. The owner-only salary-statement projection is integrated into the existing Teacher Staff Self-Service → Payslips tab, alongside its protected payslip document flow.
 
 The H-FIN implementation keeps schemas and protected model instances private to its service module. Runtime tests cover isolated synthetic lifecycle operations, write guards, capability denial, owner payslip access, idempotent replay, and zero-net liability behavior. No payment or payout is sent or recorded. No real employee, compensation, payroll, or financial records were accessed.
 
@@ -24,7 +24,7 @@ The H-FIN implementation keeps schemas and protected model instances private to 
 6. A Mongoose v9 collection-hook callback mismatch caused a `next is not a function` failure; the guard now uses supported synchronous pre-hooks.
 7. Two negative authorization fixtures failed request validation before reaching authorization; valid synthetic reasons now ensure those cases exercise their intended 403 contract.
 8. Writable model exports were removed; isolated tests verify model write attempts outside the authorized service transaction are rejected.
-9. The Teacher workspace had no navigation path to its server-supported own-payslip capability. A typed Teacher route and permission-gated Me action were added; the backend capability remains decisive.
+9. The H-FIN payslip projection was initially added as a separate Teacher route. Review found an existing canonical Staff Self-Service payslip tab and protected file opener, so the duplicate route was removed. The H-FIN statement projection now appears in that existing tab after server capability discovery; it shows period and amounts, omits internal identifiers, states that payment is not recorded, and discards stale responses. Existing protected document opening remains unchanged.
 
 ## Actual validation
 
@@ -34,17 +34,19 @@ The H-FIN implementation keeps schemas and protected model instances private to 
 | H-FIN mobile Jest: `npm test -- --runInBand __tests__/hfin1-payroll-screen.test.tsx __tests__/hfin1-payroll-service.test.ts` | **2 suites, 6 tests passed, exit 0** |
 | Teacher navigation/workspace Jest: `npm test -- --runInBand __tests__/teacher-screens.test.tsx __tests__/teacher-navigation.test.tsx` | **2 suites, 22 tests passed, exit 0** |
 | Existing Finance and Principal regression Jest: `npm test -- --runInBand __tests__/finance-workspace.test.tsx __tests__/finance-service.test.ts` and `npm test -- --runInBand __tests__/principal-approval-context.test.tsx` | **3 suites, 70 tests passed, exit 0** (61 Finance; 9 Principal). Principal route inventory was updated for the newly registered `Hfin1Payroll` screen. |
+| Existing Staff Self-Service plus H-FIN owner payslip integration: `npm test -- --runInBand __tests__/hfin1-owner-payslips-panel.test.tsx __tests__/staff-self-service.test.tsx` | **2 suites, 25 tests passed, exit 0**; focused TypeScript and strict ESLint for the panel, host screen, and focused test both exit 0 |
 | Backend TypeScript: `backend\node_modules\.bin\tsc.cmd --noEmit --pretty false` | **exit 0** |
 | Focused backend test-source TypeScript | **exit 0** using `backend\node_modules\.bin\tsc.cmd --ignoreConfig --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --types node --strict --esModuleInterop --skipLibCheck tests\hfin1-payroll.security.test.ts` |
 | Scoped strict ESLint for changed H-FIN backend/mobile sources and tests | **exit 0** using the workspace ESLint executable for backend paths and strict zero-warning lint for mobile paths |
 | `git diff --check` | **exit 0** |
-| Focused mobile TypeScript invocation | **exit 1** due transitive repository diagnostics at `src/navigation/AuthNavigator.tsx:14`, `CounselorNavigator.tsx:13`, `FinanceNavigator.tsx:12`, `GateStaffNavigator.tsx:19`, `PrincipalNavigator.tsx:83`, `StudentNavigator.tsx:52`, `SuperAdminNavigator.tsx:44` (required navigation `id` props), and `src/screens/admin/TimetableAdminScreen.tsx:323` (`beforeRemove` event typing). No diagnostics were emitted at the new Teacher route/action or H-FIN screen/service/test lines. The reported navigator errors are on existing unchanged `Stack.Navigator` lines, not the new route registrations. |
+| Full root TypeScript | **exit 2, 338 output lines**; no diagnostic matched an H-FIN/Teacher changed-source-path filter |
+| Earlier focused mobile TypeScript attempt | **exit 1** from transitive repository diagnostics at `AuthNavigator.tsx:14`, `CounselorNavigator.tsx:13`, `FinanceNavigator.tsx:12`, `GateStaffNavigator.tsx:19`, `PrincipalNavigator.tsx:83`, `StudentNavigator.tsx:52`, `SuperAdminNavigator.tsx:44` (required navigation `id` props), and `TimetableAdminScreen.tsx:323` (`beforeRemove` event typing). The final changed payslip panel, host screen and focused test now type-check together with exit 0. |
 
 The sandbox Node runner first failed before loading tests with `uv_os_get_passwd returned ENOMEM`. The same suite then executed through the supported Windows CMD path and passed; the ENOMEM attempt is not counted as a test failure or success.
 
 No Metro bundle, Android build, APK, emulator, or physical-device acceptance was run in this checkpoint. H-FIN UI/device behavior remains part of final consolidated Android acceptance.
 
-An additional unchanged Parent pickup-navigation regression suite was included as a compatibility probe. Its two Parent workspace actions fail because the test mocks `parentService.children()` as an empty list and never selects a verified child; the current workspace correctly exposes child-scoped actions only after selection. No Parent source was changed. This stale-fixture test issue remains outside the H-FIN checkpoint and is not represented as a passing test. The suite’s other assertions passed.
+An additional unchanged Parent pickup-navigation regression suite was included as a compatibility probe. Its two Parent workspace actions fail because the test mocks `parentService.children()` as an empty list and never selects a verified child; the current workspace correctly exposes child-scoped actions only after selection. No Parent source was changed. This stale-fixture test issue remains outside the H-FIN checkpoint and is not represented as a passing test. The suite’s other assertions passed. The Principal route-inventory assertion was updated for `Hfin1Payroll`; its focused suite then passed 9/9.
 
 ## Reused / already integrated requirements
 
@@ -82,28 +84,27 @@ An additional unchanged Parent pickup-navigation regression suite was included a
 - `src/navigation/FinanceNavigator.tsx`
 - `src/navigation/PrincipalNavigator.tsx`
 - `src/navigation/SuperAdminNavigator.tsx`
-- `src/navigation/TeacherNavigator.tsx`
 - `src/screens/finance/FinanceWorkspaceScreen.tsx`
 - `src/screens/finance/Hfin1PayrollScreen.tsx`
 - `src/screens/principal/PrincipalWorkspaceScreen.tsx`
 - `src/screens/superAdmin/SuperAdminBranchDetailsScreen.tsx`
-- `src/screens/teacher/TeacherWorkspaceScreen.tsx`
+- `src/screens/teacher/TeacherSelfServiceScreen.tsx`
+- `src/screens/teacher/Hfin1OwnerPayslipsPanel.tsx`
 - `src/services/finance/hfin1PayrollService.ts`
 
 ### Tests
 
 - `__tests__/hfin1-payroll-screen.test.tsx`
 - `__tests__/hfin1-payroll-service.test.ts`
-- `__tests__/teacher-navigation.test.tsx`
-- `__tests__/teacher-screens.test.tsx`
 - `__tests__/principal-approval-context.test.tsx`
+- `__tests__/hfin1-owner-payslips-panel.test.tsx`
 
 ### Documentation
 
 - `docs/integration/deferred-work-register.md`
 - `docs/integration/pr-mobile-mvp-completion.md`
 
-**Total: 22 paths, all unstaged and uncommitted at this checkpoint.**
+**H-FIN checkpoint `6c617a6`: 22 paths. Follow-up payslip integration correction: 4 net changed paths (Teacher Self-Service host, new panel, focused test, and this report). Current feature-branch source diff is 21 unique paths including the deferred-work register; follow-up changes remain unstaged and uncommitted.**
 
 ## Checkpoint disposition
 
