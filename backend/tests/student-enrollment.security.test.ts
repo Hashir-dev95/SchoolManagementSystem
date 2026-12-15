@@ -103,7 +103,7 @@ after(async () => {
 let studentId: string, studentToken: string, otherSectionId: string;
 beforeEach(async () => {
   const pupil = await actor('student', branch); studentToken = pupil.token;
-  studentId = String((await Student.create({userId: pupil.id, branchId: branch, classId, sectionId, admissionNumber: 'A-100'}))._id);
+  studentId = String((await new Student({userId: pupil.id, branchId: branch, classId, sectionId, admissionNumber: 'A-100'}).save())._id);
   otherSectionId = String((await new Section({branchId: branch, classId, name: 'B', code: 'B'}).save())._id);
 });
 const path = () => '/students/' + studentId + '/enrollments';
@@ -181,7 +181,7 @@ test('duplicate requests replay once and operation reuse rejects a changed paylo
 });
 test('native unique indexes reject conflicting active enrollment without service prechecks', async () => {
   const values = {studentId, branchId: branch, ...target(), status: 'active', effectiveFrom: new Date(), reason: 'Owned fixture', createdBy: teacherId, updatedBy: teacherId};
-  const results = await Promise.allSettled([StudentEnrollment.create(values), StudentEnrollment.create(values)]);
+  const results = await Promise.allSettled([new StudentEnrollment(values).save(), new StudentEnrollment(values).save()]);
   assert.equal(results.filter(r => r.status === 'fulfilled').length, 1); assert.ok(results.some(r => r.status === 'rejected' && r.reason.code === 11000));
 });
 test('Section transfer retains old interval and current authority ignores forged compatibility fields', async () => {
@@ -281,8 +281,8 @@ test('promotion and withdrawal retain real Student portal work, submissions, res
   const attendance = await AttendanceSession.create({branchId: branch, periodId: period._id, timetableVersionId: version._id, date: day, classId, sectionId, subjectId, responsibleTeacherId: teacherId, rosterVersion: 'published-fixture', rosterStudentIds: [studentId], state: 'submitted', revision: 1});
   const record = await PeriodAttendanceRecord.create({branchId: branch, attendanceSessionId: attendance._id, studentId, status: 'absent', markedBy: teacherId, markedAt: new Date(), revision: 1});
   const common = {branchId: branch, teacherId, classId, sectionId, subjectId, academicYear: 'CURRENT', syllabusId: oid(), syllabusVersion: 1, lessonPlanId: oid(), lessonPlanRevision: 1, topicIds: [oid()], title: 'Historic practice', instructions: 'Answer the question', status: 'published', revision: 1, publishedRevision: 1, publishedAt: new Date(), createFingerprint: 'owned-fixture'};
-  const homework = await Homework.create({...common, createOperationId: 'history-homework-fixture-001', dueAt: addScheduleDays(day, 30), latePolicy: 'closed_after_due_date'});
-  const quiz = await Quiz.create({...common, createOperationId: 'history-quiz-fixture-001', availableFrom: day, availableUntil: addScheduleDays(day, 30), attemptLimit: 1, timeLimitMinutes: 30, shuffleQuestions: false, questions: [{questionId: 'q1', type: 'true_false', text: 'Two is even?', correctBoolean: true}]});
+  const homework = await new Homework({...common, createOperationId: 'history-homework-fixture-001', dueAt: addScheduleDays(day, 30), latePolicy: 'closed_after_due_date'}).save();
+  const quiz = await new Quiz({...common, createOperationId: 'history-quiz-fixture-001', availableFrom: day, availableUntil: addScheduleDays(day, 30), attemptLimit: 1, timeLimitMinutes: 30, shuffleQuestions: false, questions: [{questionId: 'q1', type: 'true_false', text: 'Two is even?', correctBoolean: true}]}).save();
   for(const [workType, workId] of [['homework', homework._id], ['quiz', quiz._id]] as const) await AcademicWorkAudience.create({branchId: branch, workType, workId, publishedRevision: 1, studentId, recipientUserId: userId, admissionNumber: 'A-100', studentName: 'Student', entitledAt: new Date()});
   const submission = await http('/student/evidence/homework/' + homework._id + '/submit', studentToken, {clientOperationId: 'enrollment-homework-submit-001', content: 'Original evidence'}); assert.equal(submission.status, 200);
   const resultId = oid();
@@ -331,7 +331,7 @@ test('retry receipts are actor-scoped and current sessions are required', async 
 
 test('actual Fee documents and Branch outstanding balance survive promotion and withdrawal', async () => {
   const current = (await enroll()).json.data.enrollment;
-  const fee = await Fee.create({branchId: branch, studentId, academicYear: 'CURRENT', invoiceNumber: 'OWNED-FEE-001', amount: 1000, paidAmount: 100, dueDate: new Date('2026-09-01'), status: 'partial'});
+  const fee = await new Fee({branchId: branch, studentId, academicYear: 'CURRENT', invoiceNumber: 'OWNED-FEE-001', amount: 1000, paidAmount: 100, dueDate: new Date('2026-09-01'), status: 'partial'}).save();
   const obligationId = new mongoose.Types.ObjectId(), recipient = await Student.findById(studentId).select('userId').lean();
   await mongoose.connection.db!.collection(FeeObligation.collection.name).insertOne({_id: obligationId, branchId: new mongoose.Types.ObjectId(branch), studentId: new mongoose.Types.ObjectId(studentId),
     recipientUserId: recipient!.userId, enrollmentId: new mongoose.Types.ObjectId(current.id), academicPeriodId: new mongoose.Types.ObjectId(periodId), structureId: new mongoose.Types.ObjectId(),
@@ -345,12 +345,12 @@ test('actual Fee documents and Branch outstanding balance survive promotion and 
   assert.deepEqual(await Fee.findById(fee._id).lean(), original);
   assert.deepEqual(await FeeObligation.findById(obligationId).lean(), originalObligation);
   assert.deepEqual(await getBranchFeeSummary(branch), summary); assert.equal(summary.outstandingAmount, 900);
-  assert.equal(await Fee.countDocuments({studentId}), 1);
+  assert.equal(await Fee.countDocuments().where('studentId').equals(studentId), 1);
 });
 
 test('model rejects contradictory lifecycle intervals and future scheduling', async () => {
   const baseRow = {studentId, branchId: branch, ...target(), reason: 'Owned interval fixture', createdBy: teacherId, updatedBy: teacherId, effectiveFrom: new Date('2020-01-01')};
-  for (const extra of [{effectiveTo: new Date()}, {effectiveFrom: new Date(Date.now() + 86400000)}, {status: 'withdrawn'}, {status: 'transferred', effectiveTo: new Date('2019-01-01')}]) await assert.rejects(StudentEnrollment.create({...baseRow, ...extra}), /Enrollment/);
+  for (const extra of [{effectiveTo: new Date()}, {effectiveFrom: new Date(Date.now() + 86400000)}, {status: 'withdrawn'}, {status: 'transferred', effectiveTo: new Date('2019-01-01')}]) await assert.rejects(new StudentEnrollment({...baseRow, ...extra}).save(), /Enrollment/);
   assert.equal(await StudentEnrollment.countDocuments(), 0);
 });
 for (const corruption of ['future-start', 'ended-active', 'missing-start'] as const) test('current detail/list/roster/audience consistently reject native ' + corruption + ' corruption', async () => {

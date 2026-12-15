@@ -510,6 +510,7 @@ test('valid forged reciprocal IDs are rejected while original submitted records 
 for (const hold of [false, true]) {
   test(`approval never activates unverified person or unapproved custody policy, Hold ${hold}`, async () => {
     const created = await pending();
+    const operationsBefore = await PickupOperation.find().select('+fingerprint +result').lean();
     if (hold)
       await put(StudentCustodyState, {
         studentId: state.student._id,
@@ -533,7 +534,7 @@ for (const hold of [false, true]) {
         .verificationState,
       'proposed',
     );
-    assert.equal(await PickupOperation.countDocuments({ kind: 'approve' }), 0);
+    assert.deepEqual(await PickupOperation.find().select('+fingerprint +result').lean(), operationsBefore);
   });
 }
 
@@ -1147,11 +1148,13 @@ for (const revoke of [
     async () => {
       const review = revoke !== 'link';
       const created = review ? await pending() : await draft();
+      const approvalId = 'approvalId' in created && typeof created.approvalId === 'string' ? created.approvalId : '';
+      if (review) assert.ok(approvalId, 'Review fixture must have an approval');
       const work = worker({
         action: review ? 'decide' : 'submit',
         ...(review ? reviewerWorker() : {}),
         authorizationId: created.id,
-        approvalId: 'approvalId' in created ? created.approvalId : '',
+        approvalId,
         payload: review
           ? decisionBody('reject', 'review')
           : command('submit', { applicationRevision: 0, personRevision: 0 }),

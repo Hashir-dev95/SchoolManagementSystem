@@ -719,7 +719,10 @@ test('safety detail/history whitelist display fields and conceal foreign, missin
   assert.equal(detail.data.data.assignedTo, null);
   assert.equal(detail.data.data.description, 'Operational detail');
   assert.equal(detail.data.data.history.length, 4);
-  assert.deepEqual(detail.data.data.history.map((entry: {_id: string}) => entry._id), item.toObject().history.map((entry: {_id?: unknown}) => String(entry._id)));
+  assert.deepEqual(detail.data.data.history.map((entry: {_id: string}) => entry._id), item.toObject().history.map(entry => {
+    assert.ok(Object.hasOwn(entry, '_id'));
+    return String(Reflect.get(entry, '_id'));
+  }));
   assert.deepEqual(Object.keys(detail.data.data.history[0].performer).sort(), ['fullName', 'id', 'role']);
   assert.deepEqual(Object.keys(detail.data.data.history[0].assignedOfficer).sort(), ['fullName', 'id', 'role']);
   assert.ok(detail.data.data.history.slice(1).every((entry: {performer: unknown}) => entry.performer === null));

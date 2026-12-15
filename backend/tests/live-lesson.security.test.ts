@@ -138,13 +138,13 @@ beforeEach(async () => {
     })
   )._id;
   async function actor(name: string, role: 'teacher' | 'student') {
-    const row = await User.create({
+    const row = await new User({
       fullName: name,
       email: name + '@test.invalid',
       password: 'fixture-hash',
       role,
       branchId: branch,
-    });
+    }).save();
     const identity = { userId: String(row._id), role };
     const token = generateAccessToken(identity.userId, role);
     await Session.create({ userId: row._id, role, token });
@@ -172,21 +172,21 @@ beforeEach(async () => {
     })
   )._id;
   cls = (
-    await SchoolClass.create({
+    await new SchoolClass({
       branchId: branch,
       name: 'Class 8',
       code: '8',
       academicYear: '2026',
       academicPeriodId: academic,
-    })
+    }).save()
   )._id;
   section = (
-    await Section.create({
+    await new Section({
       branchId: branch,
       classId: cls,
       name: 'A',
       code: 'A',
-    })
+    }).save()
   )._id;
   subject = (await Subject.create({ branchId: branch, name: 'Math' }))._id;
   await ClassSubject.create({
@@ -232,13 +232,13 @@ beforeEach(async () => {
       room: 'A',
     })
   )._id;
-  const person = await Student.create({
+  const person = await new Student({
     userId: student.userId,
     branchId: branch,
     classId: cls,
     sectionId: section,
     admissionNumber: 'TEST1',
-  });
+  }).save();
   await StudentEnrollment.create({
     studentId: person._id,
     branchId: branch,
@@ -1479,9 +1479,7 @@ test('cross-process moderation cannot commit through substitute replacement fenc
   );
   await race(
     async s => {
-      await SubstituteAssignment.create(
-        [
-          {
+      await new SubstituteAssignment({
             branchId: branch,
             periodId: period,
             timetableVersionId: version,
@@ -1493,10 +1491,7 @@ test('cross-process moderation cannot commit through substitute replacement fenc
             room: 'A',
             status: 'approved',
             createdBy: teacher.userId,
-          },
-        ],
-        { session: s },
-      );
+      }).save({ session: s });
     },
     teacher,
     teacherToken,
