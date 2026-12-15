@@ -142,3 +142,21 @@ test('Administration shows the policy destination only when server capabilities 
     ),
   ).toHaveLength(0);
 });
+
+test('Super Admin Home keeps branch rows in Administration and exposes the scoped Principal directory', async () => {
+  const tree = await render(<Dashboard />);
+  expect(JSON.stringify(tree.toJSON())).not.toContain('Assigned Branches');
+  const administration = tree.root.findAll(
+    node => node.props.accessibilityLabel === 'Administration' && typeof node.props.onPress === 'function',
+  )[0];
+  await act(async () => administration.props.onPress());
+  const output = JSON.stringify(tree.toJSON());
+  expect(output).toContain('Branch management');
+  expect(output).toContain('Principal administration');
+  const directory = tree.root.findAll(
+    node => node.props.accessibilityLabel === 'Principal directory' && typeof node.props.onPress === 'function',
+  )[0];
+  expect(directory).toBeDefined();
+  await act(async () => directory.props.onPress());
+  expect(mockNavigate).toHaveBeenCalledWith('PrincipalDirectory');
+});

@@ -205,6 +205,8 @@ beforeEach(() => {
     data: {
       branch: { name: 'Own Branch' },
       students: { total: 1, active: 1 },
+      classes: {total: 1, active: 1},
+      sections: {total: 1, active: 1},
       attendance: {
         date: row.date,
         timezone: 'Asia/Karachi',

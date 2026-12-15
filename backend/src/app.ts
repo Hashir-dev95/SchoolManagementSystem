@@ -26,6 +26,7 @@ import principalRoutes from './routes/principal.routes';
 import principalAttendanceRoutes from './routes/principal-attendance.routes';
 import bootstrapRoutes from './routes/bootstrap.routes';
 import approvalRequestRoutes from './routes/approval-request.routes';
+import hfin1PayrollRoutes from './routes/hfin1-payroll.routes';
 
 import healthRoutes from './routes/health.routes';
 import * as backupRoutesModule from './routes/backup.routes';
@@ -34,6 +35,7 @@ import privilegedRequestRoutes from './routes/privileged-request.routes';
 import automationRoutes from './routes/automation.routes';
 import sessionRoutes from './routes/session.routes';
 import teacherRoutes from './routes/teacher.routes';
+import teacherAssignedSupportTaskRoutes from './routes/teacher-assigned-support-task.routes';
 import teacherHomeRoutes from './routes/teacher-home.routes';
 import {teacherCommunicationRouter, assignedWorkManagementRouter} from './routes/teacher-communication.routes';
 import teacherAttendanceRoutes from './routes/teacher-attendance.routes';
@@ -48,6 +50,7 @@ import helpdeskRoutes from './routes/helpdesk.routes';
 import {principalResultRouter, studentResultRouter, teacherResultRouter} from './routes/academic-result.routes';
 import {principalStudentServicesRouter, studentServicesRouter} from './routes/student-services.routes';
 import teacherNotificationRoutes from './routes/teacher-notification.routes';
+import accountDeviceSessionRoutes from './routes/account-device-session.routes';
 import {enrollmentRouter} from './routes/student-enrollment.routes';
 import {academicSetupRouter} from './routes/academic-setup.routes';
 import {
@@ -77,6 +80,7 @@ app.get('/', (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/account', accountDeviceSessionRoutes);
 app.use('/api/gate-admin', gateAdministrationRouter);
 app.use('/api', gateEventRoutes);
 app.use('/api/gate', gateFoundationRouter);
@@ -102,6 +106,15 @@ app.use('/api/principal/collector-verification-records', custodyRecordApiError);
 app.use('/api/parent/me/children/:studentId/pickup-authorizations', pickupParseError);
 app.use('/api/parent/me/children/:studentId/early-exit-requests', earlyExitParseError);
 app.use('/api/finance/me', financeRoutes);
+app.use('/api/hfin1', hfin1PayrollRoutes);
+const hfin1ParseError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (error?.type === 'entity.parse.failed' || error?.type === 'entity.too.large') {
+    res.status(400).json({success: false, message: 'Invalid payroll request body'});
+    return;
+  }
+  next(error);
+};
+app.use('/api/hfin1', hfin1ParseError);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/branches', branchRoutes);
@@ -158,6 +171,7 @@ app.use('/api/teacher/attendance', teacherAttendanceRoutes);
 app.use('/api/timetables', timetableAdminRouter);
 app.use('/api/teacher', teacherCommunicationRouter);
 app.use('/api/assigned-work', assignedWorkManagementRouter);
+app.use('/api/teacher/assigned-support-tasks', teacherAssignedSupportTaskRoutes);
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/teacher-assignments', teacherAssignmentRoutes);
 

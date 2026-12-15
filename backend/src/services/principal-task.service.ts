@@ -6,9 +6,10 @@ import User from '../models/user';
 import {PERMISSIONS} from '../constants/permissions';
 import {ROLE_PERMISSIONS} from '../constants/rolePermissions';
 
-export const getBranchPrincipalTasks = async (branchId: string, filters: {status?: unknown; priority?: unknown; search?: unknown} = {}): Promise<IPrincipalTask[]> => {
+export const getBranchPrincipalTasks = async (branchId: string, filters: {status?: unknown; priority?: unknown; search?: unknown; assignedTo?: string} = {}): Promise<IPrincipalTask[]> => {
   objectIdField(branchId, 'branch ID');
   const query = PrincipalTask.find().where('branchId').equals(branchId);
+  if (filters.assignedTo !== undefined) query.where('assignedTo').equals(objectIdField(filters.assignedTo, 'assigned user ID'));
   if (filters.status !== undefined) {
     const status = enumField(filters.status, 'task status', Object.values(PRINCIPAL_TASK_STATUSES));
     if (status === 'pending') query.and([{$or: [{status}, {status: {$exists: false}}]}]);
@@ -77,6 +78,49 @@ export const serializePrincipalTasks = async (tasks: IPrincipalTask[], actorId: 
 export const serializePrincipalTask = async (task: IPrincipalTask, actorId: string) =>
   (await serializePrincipalTasks([task], actorId))[0];
 
+export interface AssignedSupportTaskDto {
+  id: string;
+  title: string;
+  description?: string;
+  priority: IPrincipalTask['priority'];
+  status: IPrincipalTask['status'];
+  dueDate: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  assignedBy: string | null;
+  history: Array<{action: IPrincipalTask['history'][number]['action']; createdAt: string; actor: string | null}>;
+  capabilities: {allowedActions: Array<'start' | 'complete'>};
+}
+
+export const serializeAssignedSupportTasks = async (
+  tasks: IPrincipalTask[],
+  branchId: string,
+): Promise<AssignedSupportTaskDto[]> => {
+  const userIds = [...new Set(tasks.flatMap(task => [String(task.createdBy), ...task.history.map(entry => String(entry.performedBy))]))];
+  const users = userIds.length ? await User.find().where('_id').in(userIds).where('branchId').equals(branchId)
+    .select('_id fullName').read('primary').lean() : [];
+  const names = new Map(users.map(user => [String(user._id), user.fullName]));
+  return tasks.map(task => ({
+    id: String(task._id),
+    title: task.title,
+    ...(task.description ? {description: task.description} : {}),
+    priority: task.priority,
+    status: task.status,
+    dueDate: task.dueDate?.toISOString() ?? null,
+    completedAt: task.completedAt?.toISOString() ?? null,
+    createdAt: task.createdAt.toISOString(),
+    updatedAt: task.updatedAt.toISOString(),
+    assignedBy: names.get(String(task.createdBy)) ?? null,
+    history: task.history.map(entry => ({
+      action: entry.action, createdAt: entry.createdAt.toISOString(),
+      actor: names.get(String(entry.performedBy)) ?? null,
+    })),
+    capabilities: {allowedActions: task.status === PRINCIPAL_TASK_STATUSES.PENDING
+      ? ['start', 'complete'] : task.status === PRINCIPAL_TASK_STATUSES.IN_PROGRESS ? ['complete'] : []},
+  }));
+};
+
 export const getPrincipalTaskById = async (taskId: string, branchId: string): Promise<IPrincipalTask> => {
   objectIdField(taskId, 'task ID');
   objectIdField(branchId, 'branch ID');
@@ -137,4 +181,68 @@ export const processPrincipalTaskAction = async (data: PrincipalTaskActionInput)
     if (!updated) throw new RequestContractError(409, 'Principal task changed or was already processed');
     return updated;
   });
+};
+
+export interface AssignedSupportTaskActionInput {
+  taskId: string; actorId: string; branchId: string; token?: string; action: 'start' | 'complete';
+}
+
+/** Assigned Teachers can see and progress only tasks explicitly assigned to their current account. */
+export const getAssignedSupportTasks = async (
+  actorId: string,
+  branchId: string,
+  filters: {status?: unknown; priority?: unknown; search?: unknown} = {},
+): Promise<IPrincipalTask[]> => {
+  objectIdField(actorId, 'actor ID');
+  objectIdField(branchId, 'branch ID');
+  const actor = await User.findById(actorId).where('branchId').equals(branchId)
+    .where('role').equals('teacher').where('isActive').equals(true).select('_id').read('primary').lean();
+  if (!actor) throw new RequestContractError(403, 'Assigned task access is unavailable');
+  return getBranchPrincipalTasks(branchId, {...filters, assignedTo: actorId});
+};
+
+export const getAssignedSupportTaskById = async (
+  taskId: string,
+  actorId: string,
+  branchId: string,
+): Promise<IPrincipalTask> => {
+  objectIdField(taskId, 'task ID');
+  objectIdField(actorId, 'actor ID');
+  objectIdField(branchId, 'branch ID');
+  const actor = await User.findById(actorId).where('branchId').equals(branchId)
+    .where('role').equals('teacher').where('isActive').equals(true).select('_id').read('primary').lean();
+  if (!actor) throw new RequestContractError(403, 'Assigned task access is unavailable');
+  const task = await PrincipalTask.findOne().where('_id').equals(taskId).where('branchId').equals(branchId)
+    .where('assignedTo').equals(actorId).read('primary');
+  if (!task) throw new RequestContractError(404, 'Assigned task is unavailable');
+  return task;
+};
+
+export const processAssignedSupportTaskAction = async (data: AssignedSupportTaskActionInput): Promise<IPrincipalTask> => {
+  objectIdField(data.taskId, 'task ID');
+  objectIdField(data.actorId, 'actor ID');
+  objectIdField(data.branchId, 'branch ID');
+  const action = enumField(data.action, 'task action', ['start', 'complete'] as const);
+  const task = await PrincipalTask.findOne().where('_id').equals(data.taskId).where('branchId').equals(data.branchId)
+    .where('assignedTo').equals(data.actorId).read('primary');
+  if (!task) throw new RequestContractError(404, 'Assigned task is unavailable');
+  const active = [PRINCIPAL_TASK_STATUSES.PENDING, PRINCIPAL_TASK_STATUSES.IN_PROGRESS] as string[];
+  if ((action === 'start' && task.status !== PRINCIPAL_TASK_STATUSES.PENDING) || !active.includes(task.status))
+    throw new RequestContractError(409, 'Task action is not allowed in its current state');
+  const status = action === 'start' ? PRINCIPAL_TASK_STATUSES.IN_PROGRESS : PRINCIPAL_TASK_STATUSES.COMPLETED;
+  const now = new Date();
+  return withPrincipalWriteAuthority(data, undefined, async session => {
+    const updated = await PrincipalTask.findOneAndUpdate({
+      _id: task._id, branchId: task.branchId, assignedTo: task.assignedTo,
+      status: task.status, updatedAt: task.updatedAt, __v: task.__v ?? {$exists: false},
+    }, {
+      $set: {status, ...(action === 'complete' ? {completedAt: now} : {})},
+      $push: {history: {action, performedBy: new Types.ObjectId(data.actorId), createdAt: now}},
+      $inc: {__v: 1},
+    }, {returnDocument: 'after', runValidators: true, session});
+    if (!updated) throw new RequestContractError(409, 'Assigned task changed or was already processed');
+    return updated;
+  }, async session => {
+    await fencePrincipalWriteUser(data.actorId, data.branchId, ['teacher'], session);
+  }, 'teacher');
 };

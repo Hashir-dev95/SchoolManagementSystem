@@ -24,7 +24,6 @@ import PrincipalApprovalsScreen from './PrincipalApprovalsScreen';
 import PrincipalDashboardScreen from './PrincipalDashboardScreen';
 import PrincipalInboxScreen from './PrincipalInboxScreen';
 import {hasPermission, PERMISSIONS} from '../../constants/permissions';
-import { Button } from '../../components/hiraDashboard';
 import {LocalizedText} from '../../components/localization/LocalizedText';
 
 
@@ -94,7 +93,17 @@ export default function PrincipalWorkspaceScreen() {
   const showAttendance = 'attendance sessions physical oversight'.includes(normalizedQuery) && hasPermission(user?.role,PERMISSIONS.ATTENDANCE_VIEW);
   const showTimetable = 'manage timetable scheduling academic management'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.TIMETABLE_MANAGE);
   const showRooms = 'rooms physical classroom lab'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.ACADEMIC_ROOMS_VIEW);
-  const showAcademicSetup = 'academic setup'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.ACADEMIC_CLASSES_VIEW);
+  const showAcademicSetup = 'academic setup classes class sections section'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.ACADEMIC_CLASSES_VIEW);
+  const showStudents = 'students enrollment student'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.ENROLLMENT_VIEW);
+  const showTeachers = 'teachers teacher assignments assignment'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.TEACHER_ASSIGNMENTS_MANAGE);
+  const showHelpdesk = 'helpdesk support tickets'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.HELPDESK_TICKETS_VIEW);
+  const showAppointments = 'appointments counselor'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.PRINCIPAL_APPOINTMENTS_VIEW);
+  const showLibrary = 'library activities services'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.STUDENT_SERVICES_MANAGE);
+  const showPayroll = 'employment payroll finance'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.FINANCE_VIEW);
+  const showPickupReviews = 'pickup authorization reviews'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.PRINCIPAL_APPROVALS_VIEW);
+  const showEarlyExitReviews = 'early exit reviews'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.PRINCIPAL_APPROVALS_VIEW);
+  const showNotifications = 'notifications inbox'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.PRINCIPAL_DASHBOARD_VIEW);
+  const showSettings = 'settings language accessibility'.includes(normalizedQuery);
   const visibleTabs = tabs.filter(item =>
     `${item.title} ${item.group}`.toLocaleLowerCase().includes(normalizedQuery),
   );
@@ -139,25 +148,12 @@ export default function PrincipalWorkspaceScreen() {
       </SafeAreaView>
 
       <View style={styles.page}>
-        {user?.role === 'principal' ? (
-          <>
-            <Button title={t('settings')} variant="secondary" onPress={() => navigation.navigate('AppSettings')} />
-            {hasPermission(user.role, PERMISSIONS.PRINCIPAL_APPOINTMENTS_VIEW) ? <Button title="School appointments" variant="secondary" onPress={() => navigation.navigate('PrincipalAppointments')}  localizeTitle/> : null}
-            <Button title="School Helpdesk" variant="secondary" onPress={() => navigation.navigate('Helpdesk')}  localizeTitle/>
-            {hasPermission(user.role, PERMISSIONS.STUDENT_SERVICES_MANAGE) ? <Button title="Library and activities" variant="secondary" onPress={() => navigation.navigate('PrincipalStudentServices')}  localizeTitle/> : null}
-            {hasPermission(user.role, PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE) ? <Button title="Counselor appointment scope" variant="secondary" onPress={() => navigation.navigate('CounselorAppointmentAssignments')}  localizeTitle/> : null}
-            <Button title="Pickup Authorization Reviews" variant="secondary" onPress={() => navigation.navigate('PickupAuthorizationReviews')}  localizeTitle/>
-            <Button title="Early Exit Reviews" variant="secondary" onPress={() => navigation.navigate('EarlyExitReviews')}  localizeTitle/>
-            <Button title="Notifications" variant="secondary" onPress={() => navigation.navigate('PrincipalNotifications')}  localizeTitle/>
-          </>
-        ) : null}
         {activeTab === 'home' ? (
           <PrincipalDashboardScreen
             onOpenApprovals={() => openTab('approvals')}
             onOpenInbox={() => openTab('inbox')}
             onOpenTasks={() => navigation.navigate('Tasks')}
             onOpenSafety={() => navigation.navigate('SafetyOverview')}
-            onAssignTeacher={() => navigation.navigate('AssignTeacher')}
             onOpenAttendance={() => navigation.navigate('Attendance')}
           />
         ) : activeTab === 'approvals' ? (
@@ -181,6 +177,7 @@ export default function PrincipalWorkspaceScreen() {
                 key={tab.key}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
+              accessibilityLabel={tab.title}
                 onPress={() => openTab(tab.key)}
                 style={styles.tabButton}
               >
@@ -258,7 +255,7 @@ export default function PrincipalWorkspaceScreen() {
               style={styles.drawerList}
               keyboardShouldPersistTaps="handled"
             >
-              {visibleTabs.length === 0 && !('students enrollment'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.ENROLLMENT_VIEW)) && !showAcademicSetup && !showTimetable && !showRooms && !showAttendance ? (
+              {visibleTabs.length === 0 && !showStudents && !showTeachers && !showAcademicSetup && !showTimetable && !showRooms && !showAttendance && !showHelpdesk && !showAppointments && !showLibrary && !showPayroll && !showPickupReviews && !showEarlyExitReviews && !showNotifications && !showSettings ? (
                 <Text style={styles.noMatches}>
                   No pages match your search.
                 </Text>
@@ -303,9 +300,10 @@ export default function PrincipalWorkspaceScreen() {
                   </View>
                 ))
               )}
-              {'students enrollment'.includes(normalizedQuery) && hasPermission(user?.role, PERMISSIONS.ENROLLMENT_VIEW) ? <View><Text style={styles.groupTitle}>STUDENT ADMINISTRATION</Text><Pressable accessibilityRole="button" accessibilityLabel="Students & Enrollment" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('StudentsEnrollment');}}><Text style={styles.drawerIcon}>▤</Text><LocalizedText style={styles.drawerLabel}>Students & Enrollment</LocalizedText></Pressable></View> : null}
+              {showStudents || showTeachers ? <View><Text style={styles.groupTitle}>SCHOOL ADMINISTRATION</Text>{showStudents ? <Pressable accessibilityRole="button" accessibilityLabel="Students & Enrollment" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('StudentsEnrollment');}}><Text style={styles.drawerIcon}>▤</Text><LocalizedText style={styles.drawerLabel}>Students & Enrollment</LocalizedText></Pressable> : null}{showTeachers ? <Pressable accessibilityRole="button" accessibilityLabel="Teachers & Assignments" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('AssignTeacher');}}><Text style={styles.drawerIcon}>◉</Text><LocalizedText style={styles.drawerLabel}>Teachers & Assignments</LocalizedText></Pressable> : null}</View> : null}
               {showAttendance?<Pressable accessibilityRole="button" accessibilityLabel="Attendance" style={styles.drawerRow} onPress={()=>{setDrawerOpen(false);setQuery('');navigation.navigate('Attendance');}}><Text style={styles.drawerIcon}>✓</Text><LocalizedText style={styles.drawerLabel}>Attendance</LocalizedText></Pressable>:null}
-              {showAcademicSetup || showTimetable || showRooms ? <View><Text style={styles.groupTitle}>ACADEMIC ADMINISTRATION</Text>{showRooms ? <Pressable accessibilityRole="button" accessibilityLabel="Rooms" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('Rooms');}}><Text style={styles.drawerIcon}>▤</Text><LocalizedText style={styles.drawerLabel}>Rooms</LocalizedText></Pressable> : null}{showAcademicSetup ? <Pressable accessibilityRole="button" accessibilityLabel="Academic Setup" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('AcademicSetup');}}><Text style={styles.drawerIcon}>▤</Text><LocalizedText style={styles.drawerLabel}>Academic Setup</LocalizedText></Pressable> : null}{showTimetable ? <Pressable accessibilityRole="button" accessibilityLabel="Manage Timetable" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('TimetableAdmin');}}><Text style={styles.drawerIcon}>▦</Text><LocalizedText style={styles.drawerLabel}>Manage Timetable</LocalizedText></Pressable> : null}</View> : null}
+              {showAcademicSetup || showTimetable || showRooms ? <View><Text style={styles.groupTitle}>ACADEMIC ADMINISTRATION</Text>{showAcademicSetup ? <Pressable accessibilityRole="button" accessibilityLabel="Classes & Sections" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('AcademicSetup');}}><Text style={styles.drawerIcon}>▤</Text><LocalizedText style={styles.drawerLabel}>Classes & Sections</LocalizedText></Pressable> : null}{showRooms ? <Pressable accessibilityRole="button" accessibilityLabel="Rooms" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('Rooms');}}><Text style={styles.drawerIcon}>▤</Text><LocalizedText style={styles.drawerLabel}>Rooms</LocalizedText></Pressable> : null}{showTimetable ? <Pressable accessibilityRole="button" accessibilityLabel="Manage Timetable" style={styles.drawerRow} onPress={() => {setDrawerOpen(false); setQuery(''); navigation.navigate('TimetableAdmin');}}><Text style={styles.drawerIcon}>▦</Text><LocalizedText style={styles.drawerLabel}>Manage Timetable</LocalizedText></Pressable> : null}</View> : null}
+              {showHelpdesk || showAppointments || showLibrary || showPayroll || showPickupReviews || showEarlyExitReviews || showNotifications || showSettings ? <View><Text style={styles.groupTitle}>REVIEW & SCHOOL SERVICES</Text>{showHelpdesk ? <Pressable accessibilityRole="button" accessibilityLabel="School Helpdesk" style={styles.drawerRow} onPress={() => {setDrawerOpen(false);setQuery('');navigation.navigate('Helpdesk');}}><Text style={styles.drawerIcon}>?</Text><LocalizedText style={styles.drawerLabel}>School Helpdesk</LocalizedText></Pressable> : null}{showAppointments ? <Pressable accessibilityRole="button" accessibilityLabel="School appointments" style={styles.drawerRow} onPress={() => {setDrawerOpen(false);setQuery('');navigation.navigate('PrincipalAppointments');}}><Text style={styles.drawerIcon}>◷</Text><LocalizedText style={styles.drawerLabel}>School appointments</LocalizedText></Pressable> : null}{showLibrary ? <Pressable accessibilityRole="button" accessibilityLabel="Library and activities" style={styles.drawerRow} onPress={() => {setDrawerOpen(false);setQuery('');navigation.navigate('PrincipalStudentServices');}}><Text style={styles.drawerIcon}>▤</Text><LocalizedText style={styles.drawerLabel}>Library and activities</LocalizedText></Pressable> : null}{showPayroll ? <Pressable accessibilityRole="button" accessibilityLabel="Employment and payroll" style={styles.drawerRow} onPress={() => {setDrawerOpen(false);setQuery('');navigation.navigate('Hfin1Payroll');}}><Text style={styles.drawerIcon}>＄</Text><LocalizedText style={styles.drawerLabel}>Employment and payroll</LocalizedText></Pressable> : null}{hasPermission(user?.role, PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE) && ('counselor appointment scope'.includes(normalizedQuery)) ? <Pressable accessibilityRole="button" accessibilityLabel="Counselor appointment scope" style={styles.drawerRow} onPress={() => {setDrawerOpen(false);setQuery('');navigation.navigate('CounselorAppointmentAssignments');}}><Text style={styles.drawerIcon}>◷</Text><LocalizedText style={styles.drawerLabel}>Counselor appointment scope</LocalizedText></Pressable> : null}{showPickupReviews ? <Pressable accessibilityRole="button" accessibilityLabel="Pickup Authorization Reviews" style={styles.drawerRow} onPress={() => {setDrawerOpen(false);setQuery('');navigation.navigate('PickupAuthorizationReviews');}}><Text style={styles.drawerIcon}>✓</Text><LocalizedText style={styles.drawerLabel}>Pickup Authorization Reviews</LocalizedText></Pressable> : null}{showEarlyExitReviews ? <Pressable accessibilityRole="button" accessibilityLabel="Early Exit Reviews" style={styles.drawerRow} onPress={() => {setDrawerOpen(false);setQuery('');navigation.navigate('EarlyExitReviews');}}><Text style={styles.drawerIcon}>✓</Text><LocalizedText style={styles.drawerLabel}>Early Exit Reviews</LocalizedText></Pressable> : null}{showNotifications ? <Pressable accessibilityRole="button" accessibilityLabel="Notifications" style={styles.drawerRow} onPress={() => {setDrawerOpen(false);setQuery('');navigation.navigate('PrincipalNotifications');}}><Text style={styles.drawerIcon}>✉</Text><LocalizedText style={styles.drawerLabel}>Notifications</LocalizedText></Pressable> : null}{showSettings ? <Pressable accessibilityRole="button" accessibilityLabel="Settings" style={styles.drawerRow} onPress={() => {setDrawerOpen(false);setQuery('');navigation.navigate('AppSettings');}}><Text style={styles.drawerIcon}>⚙</Text><LocalizedText style={styles.drawerLabel}>{t('settings')}</LocalizedText></Pressable> : null}</View> : null}
             </ScrollView>
 
             <View style={styles.drawerFooter}>

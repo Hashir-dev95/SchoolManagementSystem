@@ -348,6 +348,7 @@ test('Principal navigator retains one stack with unique existing screens and no 
     'ApprovalDetail',
     'PrincipalStudyMaterialReviews',
     'PrincipalStudentServices',
+    'Hfin1Payroll',
     'ParentLeaveReview',
     'PickupAuthorizationReviews',
     'CustodyRecords',

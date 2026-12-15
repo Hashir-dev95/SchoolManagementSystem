@@ -75,6 +75,7 @@ test('authenticated Teacher enters the Teacher stack with no duplicate route own
     'TeacherLessonResources',
     'TeacherStudyMaterials',
     'TeacherHelpdesk',
+    'TeacherSupportTasks',
     'TeacherLiveLesson',
     'TeacherDelivery',
     'TeacherOccurrenceLessons',

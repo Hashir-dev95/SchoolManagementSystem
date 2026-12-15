@@ -17,6 +17,11 @@ export const taskActionBody = (value: unknown) => {
   return {action: enumField(body.action, 'task action', ['start', 'complete', 'cancel'] as const)};
 };
 
+export const assignedSupportTaskActionBody = (value: unknown) => {
+  const body = objectBody(value, ['action']);
+  return {action: enumField(body.action, 'task action', ['start', 'complete'] as const)};
+};
+
 export const safetyActionBody = (value: unknown) => {
   const body = objectBody(value, ['action', 'assignedTo']);
   const action = enumField(body.action, 'safety alert action', ['assign', 'resolve', 'escalate'] as const);

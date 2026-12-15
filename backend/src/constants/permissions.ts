@@ -1,4 +1,6 @@
 export const PERMISSIONS = {
+  PARENT_ACCOUNTS_PROVISION: 'accounts.parent.provision',
+  FINANCE_ACCOUNTS_PROVISION: 'accounts.finance.provision',
   GATE_REGISTRY_MANAGE: 'gate.registry.manage',
   GATE_ASSIGNMENTS_MANAGE: 'gate.assignments.manage',
   GATE_OPERATORS_PROVISION: 'gate.operators.provision',

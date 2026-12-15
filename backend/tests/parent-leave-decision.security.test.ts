@@ -804,7 +804,7 @@ function worker(
   };
   const processWorker = fork(
     fileURLToPath(
-      new URL('./helpers/parent-leave-decision-worker.ts', import.meta.url),
+      new URL('./helpers/parent-leave-decision-worker.ts', import.meta.url).href,
     ),
     [],
     {
@@ -885,8 +885,8 @@ for (const action of ['approve', 'reject'] as const) {
           withdrawFirst ? 'withdraw' : action,
           withdrawFirst ? action : 'withdraw',
         );
-        assert.equal(winner.status, 200, winner.message);
-        assert.equal(loser.status, 409, loser.message);
+        assert.equal(winner.status, 200, winner.message ?? 'Winning decision failed');
+        assert.equal(loser.status, 409, loser.message ?? 'Expected a revision conflict');
         const expected = withdrawFirst
           ? 'withdrawn'
           : action === 'approve'
@@ -986,8 +986,8 @@ for (const opponent of [
           returnFirst ? 'request_changes' : opponent,
           returnFirst ? opponent : 'request_changes',
         );
-        assert.equal(winner.status, 200, winner.message);
-        assert.equal(loser.status, 409, loser.message);
+        assert.equal(winner.status, 200, winner.message ?? 'Winning decision failed');
+        assert.equal(loser.status, 409, loser.message ?? 'Expected a revision conflict');
         const expected = returnFirst
           ? 'changes_requested'
           : {
@@ -1027,8 +1027,8 @@ for (const duplicate of [true, false]) {
         'resubmit',
         duplicate,
       );
-      assert.equal(winner.status, 200, winner.message);
-      assert.equal(loser.status, duplicate ? 200 : 409, loser.message);
+      assert.equal(winner.status, 200, winner.message ?? 'Winning decision failed');
+      assert.equal(loser.status, duplicate ? 200 : 409, loser.message ?? 'Unexpected replay result');
       if (duplicate) assert.equal(loser.replayed, true);
       assert.equal(
         await ParentLeaveOperation.countDocuments({ kind: 'resubmit' }),
@@ -1058,8 +1058,8 @@ async function waitForOverlap(
       first.complete,
       second.complete,
     ]);
-    assert.equal(winner.status, 200, winner.message);
-    assert.equal(loser.status, 409, loser.message);
+    assert.equal(winner.status, 200, winner.message ?? 'Winning decision failed');
+    assert.equal(loser.status, 409, loser.message ?? 'Expected a revision conflict');
   } finally {
     first.terminate();
     second?.terminate();
@@ -1203,7 +1203,7 @@ for (const revoke of ['enrollment', 'link'] as const) {
           );
         child.release();
         const result = await child.complete;
-        assert.equal(result.status, 404, result.message);
+        assert.equal(result.status, 404, result.message ?? 'Expected concealed resource');
         assert.equal(
           (await ApprovalRequest.findById(record.approvalId).orFail()).status,
           'changes_requested',

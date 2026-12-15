@@ -32,15 +32,19 @@ export async function kickZegoUser(
       RoomId: roomId,
       ...parameters,
     }).toString();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
     try {
       const response = await request(url, {
-        signal: AbortSignal.timeout(5000),
+        signal: controller.signal,
         redirect: 'error',
       });
       const body = (await response.json()) as { Code?: number };
       if (!response.ok || body.Code !== 0) throw new Error('provider');
     } catch {
       throw new Error('Provider removal could not be confirmed');
+    } finally {
+      clearTimeout(timeout);
     }
   };
   // A kick alone does not invalidate an already-issued Token04. Ban login for

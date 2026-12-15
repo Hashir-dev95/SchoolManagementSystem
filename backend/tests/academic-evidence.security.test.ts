@@ -475,6 +475,14 @@ test('substitute review authority is limited to the exact occurrence-linked work
   assert.equal(submitted.status, 200, JSON.stringify(submitted.json)); assert.equal(String((await HomeworkSubmission.findById(submitted.json.data.submissionId))!.audienceEntitlementId), String(entitlement._id));
   assert.equal((await http(`/teacher/reviews/homework_submission/${submitted.json.data.submissionId}`, other)).status, 200);
   assert.equal((await http(`/teacher/reviews/homework_submission/${submitted.json.data.submissionId}`, teacher)).status, 404);
+  const reviewBody = {action: 'save_draft', revision: 0,
+    criteria: [{criterionId: 'quality', title: 'Quality', description: '', maxScore: 10}],
+    scores: [{criterionId: 'quality', score: 8}], clientOperationId: 'occurrence_review_operation_01'};
+  const reviewPath = `/teacher/reviews/homework_submission/${submitted.json.data.submissionId}`;
+  assert.equal((await http(reviewPath, teacher, reviewBody)).status, 404);
+  const saved = await http(reviewPath, other, reviewBody);
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  assert.equal(saved.json.data.review.revision, 1);
   const normal = await hwSubmit({clientOperationId: 'normal_scope_submit_operation'});
   assert.equal((await http(`/teacher/reviews/homework_submission/${normal.json.data.submissionId}`, other)).status, 404);
 });

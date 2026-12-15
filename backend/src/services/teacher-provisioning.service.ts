@@ -27,7 +27,7 @@ const permitted = () => {
 
 // This deployment has one school and global Super Admin branch administration.
 // No caller-provided tenant/school/role/assignment fields are accepted.
-export const teacherAccountBody = (input: unknown) => {
+export const accountProvisioningBody = (input: unknown) => {
   const body = objectBody(input, ['fullName', 'email', 'password', 'branchId']);
   const fullName = textField(body.fullName, 'full name', 100, 2);
   const email = textField(body.email, 'email', 254, 3).toLowerCase();
@@ -49,6 +49,8 @@ export const teacherAccountBody = (input: unknown) => {
     branchId: objectIdField(body.branchId, 'branch ID'),
   };
 };
+
+export const teacherAccountBody = accountProvisioningBody;
 
 export const provisionTeacher = async (
   actorId: string,

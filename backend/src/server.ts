@@ -51,6 +51,7 @@ import {describeIndexStartupFailure, type IndexStartupFailureDiagnostic} from '.
 import {ensureHelpdeskIndexes} from './models/helpdeskTicket';
 import {ensureStudyToolIndexes} from './services/study-tools.service';
 import {ensureLibraryServiceIndexes} from './models/libraryService';
+import {ensureHfin1PayrollIndexes} from './services/hfin1-payroll.service';
 
 class StartupError extends Error {}
 const configuredPort = process.env.PORT || '5000';
@@ -91,6 +92,7 @@ const startServer = async (): Promise<void> => {
   }
 
   await initializeRequiredIndexes('finance.ensureIndexes', ensureFinanceIndexes);
+  await initializeRequiredIndexes('hfin1Payroll.ensureIndexes', ensureHfin1PayrollIndexes);
   await initializeRequiredIndexes('academicSetup.ensureIndexes', ensureAcademicSetupIndexes);
   await initializeRequiredIndexes('staffSelfService.ensureIndexes', ensureStaffSelfServiceIndexes);
   await initializeRequiredIndexes('counselorAppointmentAssignments.ensureIndexes', ensureCounselorAppointmentAssignmentIndexes);
@@ -144,7 +146,7 @@ const startServer = async (): Promise<void> => {
   console.log('Required database indexes initialized');
 
   startupStep = 'binding the HTTP listener';
-  const server = app.listen(port, '0.0.0.0');
+  const server = app.listen(port, process.env.MOBILE_DEV_LOOPBACK_ONLY === '1' ? '127.0.0.1' : '0.0.0.0');
   await once(server, 'listening');
   console.log(`Backend server listening on port ${port}`);
 

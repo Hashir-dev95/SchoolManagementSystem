@@ -17,14 +17,12 @@ import {
 } from '../../components/hiraDashboard/DashboardShell';
 import { usePrincipalDashboardData } from '../../hooks/usePrincipalDashboardData';
 import { colors, typography } from '../../theme/hiraDashboard';
-import { TeacherAssignmentEntry } from '../admin/TeacherAssignmentEntry';
 
 interface PrincipalDashboardScreenProps {
   onOpenApprovals: () => void;
   onOpenInbox: () => void;
   onOpenTasks: () => void;
   onOpenSafety: () => void;
-  onAssignTeacher?: () => void;
   onOpenAttendance?: () => void;
 }
 
@@ -33,7 +31,6 @@ export default function PrincipalDashboardScreen({
   onOpenInbox,
   onOpenTasks,
   onOpenSafety,
-  onAssignTeacher,
   onOpenAttendance,
 }: PrincipalDashboardScreenProps) {
   const { data, loading, error, reload } = usePrincipalDashboardData();
@@ -54,6 +51,25 @@ export default function PrincipalDashboardScreen({
     <DashboardShell safeArea={false}>
       <ScreenHeading title="Principal overview" subtitle={data?.branch.name} />
       <DashboardStateCard loading={loading} error={error} onRetry={reload} />
+      {data ? (
+        <>
+          <HeroBanner
+            roleLabel="SCHOOL OPERATIONS"
+            dateLabel={today}
+            bigValue={data.students.active.toLocaleString('en-PK')}
+            bigValueCaption="active students in this branch"
+            title="Your school at a glance"
+            subtitle="Branch attendance, finance, enrollment and review activity"
+          />
+          <StatGrid>
+            <StatCard accentIndex={0} icon="▤" label="Students" value={`${data.students.active}/${data.students.total}`} foot="Active / all records" />
+            <StatCard accentIndex={1} icon="▦" label="Classes & sections" value={`${data.classes.active} / ${data.sections.active}`} foot="Active classes / sections" />
+            <StatCard accentIndex={2} icon="✓" label="Attendance submitted" value={data.attendance?.submitted ?? 'Unavailable'} foot={data.attendance ? `${data.attendance.expected} expected sessions` : 'Branch attendance summary unavailable'} onPress={onOpenAttendance} />
+            <StatCard accentIndex={3} icon="◇" label="Fee outstanding" value={data.feeSummary.outstandingAmount.toLocaleString('en-PK')} foot={`${data.feeSummary.overdueInvoices} overdue invoices`} />
+            <StatCard accentIndex={4} icon="✉" label="Pending approvals" value={data.pendingApprovals.total} foot="Open the approvals inbox to review records" onPress={onOpenApprovals} />
+          </StatGrid>
+        </>
+      ) : null}
       <SectionCard title="Safety / School Overview" localizeTitle>
         <Text style={styles.note}>
           {data
@@ -66,9 +82,6 @@ export default function PrincipalDashboardScreen({
           onPress={onOpenSafety}
         />
       </SectionCard>
-      {onAssignTeacher ? (
-        <TeacherAssignmentEntry onAssign={onAssignTeacher} />
-      ) : null}
       <SectionCard title="Attendance Today">
         {data?.attendance ? (
           <>
@@ -121,49 +134,6 @@ export default function PrincipalDashboardScreen({
       </SectionCard>
       {data ? (
         <>
-          <HeroBanner
-            roleLabel="SCHOOL OPERATIONS"
-            dateLabel={today}
-            bigValue={data.students.total.toLocaleString('en-PK')}
-            bigValueCaption="students in this branch"
-            title="Your school at a glance"
-            subtitle="Enrollment, attendance and approval activity"
-          />
-          <StatGrid>
-            <StatCard
-              accentIndex={0}
-              icon="◇"
-              label="Fee outstanding"
-              value={data.feeSummary.outstandingAmount.toLocaleString('en-PK')}
-              foot={`${data.feeSummary.overdueInvoices} overdue invoices`}
-            />
-            <StatCard
-              accentIndex={1}
-              icon="✓"
-              label="Attendance submitted"
-              value={data.attendance?.submitted ?? 'Unavailable'}
-              foot={
-                data.attendance
-                  ? `${data.attendance.expected} expected sessions`
-                  : 'Active Branch and attendance permission required'
-              }
-              onPress={onOpenAttendance}
-            />
-            <StatCard
-              accentIndex={2}
-              icon="▤"
-              label="Safety alerts"
-              value={data.safetyAlerts.total}
-              foot={`${data.safetyAlerts.critical} critical · ${data.safetyAlerts.open} open`}
-            />
-            <StatCard
-              accentIndex={3}
-              icon="✉"
-              label="School notices"
-              value={data.notices.length}
-              foot="Published notices for this branch"
-            />
-          </StatGrid>
           <SectionCard title="Branch snapshot">
             {data.feeSummary.legacyUnmigratedCount ? (
               <Text style={styles.note}>
@@ -180,6 +150,10 @@ export default function PrincipalDashboardScreen({
               </Text>
             </Card>
           </SectionCard>
+          <StatGrid>
+            <StatCard accentIndex={0} icon="▤" label="Safety alerts" value={data.safetyAlerts.total} foot={`${data.safetyAlerts.critical} critical · ${data.safetyAlerts.open} open`} />
+            <StatCard accentIndex={1} icon="✉" label="School notices" value={data.notices.length} foot="Published notices for this branch" />
+          </StatGrid>
           <SectionCard title="Review workspace">
             <ListRow
               icon="✓"

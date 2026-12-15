@@ -6,6 +6,7 @@ import {useAuth} from '../../context/AuthContext';
 import {useLocalization} from '../../context/LocalizationContext';
 import {translate, type AppLanguage} from '../../localization/catalog';
 import {colors, typography} from '../../theme/hiraDashboard';
+import DeviceSessionsSection from './DeviceSessionsSection';
 
 export default function LanguageSettingsScreen() {
   const {language, loading, setLanguage, t} = useLocalization();
@@ -55,6 +56,7 @@ export default function LanguageSettingsScreen() {
         <Text style={styles.copy}>{t('systemFontScale')}</Text>
         {message ? <Text accessibilityRole={failed ? 'alert' : 'text'} style={[styles.message, failed && styles.error]}>{message}</Text> : null}
       </View>
+      <DeviceSessionsSection />
       <Button title={t('signOut')} variant="secondary" disabled={saving} onPress={() => { logout().catch(() => undefined); }} />
     </DashboardShell>
   );

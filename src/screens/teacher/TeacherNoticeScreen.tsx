@@ -28,7 +28,8 @@ import {
 import { ApiError } from '../../services/api/apiClient';
 import { useTeacherResource } from './useTeacherResource';
 import { assignmentLabel, LoadState, styles } from './teacherUi';
-import {LocalizedTextInput} from '../../components/localization/LocalizedTextInput';
+import { LocalizedText } from '../../components/localization/LocalizedText';
+import { LocalizedTextInput } from '../../components/localization/LocalizedTextInput';
 
 
 const fingerprint = (content: NoticeContent) => JSON.stringify(content);
@@ -143,8 +144,8 @@ export default function TeacherNoticeScreen({
     setError(null);
   };
   const run = async (action: 'preview' | 'draft' | 'send') => {
-    if (busy.current || !accessToken || !content || !editable) return;
-    if (!valid) {
+    if (busy.current || !accessToken || !editable) return;
+    if (!content || !valid) {
       setError(
         'Choose a current class and enter a title and message of at least two characters.',
       );
@@ -301,26 +302,42 @@ export default function TeacherNoticeScreen({
               Students in one current class, section and subject context.
             </Text>
             {resource.data?.assignments.map(t => (
-              <Button
-                key={t.assignmentId}
-                title={assignmentLabel(t)}
-                disabled={pending}
-                variant={
-                  t.classId === context?.classId &&
-                  t.sectionId === context?.sectionId &&
-                  t.subjectId === context?.subjectId
-                    ? 'primary'
-                    : 'secondary'
-                }
-                onPress={() => {
-                  setContext({
-                    classId: t.classId,
-                    sectionId: t.sectionId,
-                    subjectId: t.subjectId,
-                  });
-                  invalidate();
-                }}
-              />
+              <View key={t.assignmentId}>
+                <Button
+                  title={assignmentLabel(t)}
+                  disabled={pending}
+                  variant={
+                    t.classId === context?.classId &&
+                    t.sectionId === context?.sectionId &&
+                    t.subjectId === context?.subjectId
+                      ? 'primary'
+                      : 'secondary'
+                  }
+                  onPress={() => {
+                    const isSelected =
+                      t.classId === context?.classId &&
+                      t.sectionId === context?.sectionId &&
+                      t.subjectId === context?.subjectId;
+                    setContext(
+                      isSelected
+                        ? null
+                        : {
+                            classId: t.classId,
+                            sectionId: t.sectionId,
+                            subjectId: t.subjectId,
+                          },
+                    );
+                    invalidate();
+                  }}
+                />
+                {t.classId === context?.classId &&
+                t.sectionId === context?.sectionId &&
+                t.subjectId === context?.subjectId ? (
+                  <LocalizedText style={styles.muted}>
+                    Selected audience. Tap this class again to deselect it.
+                  </LocalizedText>
+                ) : null}
+              </View>
             ))}
             {!resource.data?.assignments.length ? (
               <Text style={styles.body}>No current authorized classes.</Text>

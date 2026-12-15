@@ -85,11 +85,19 @@ export default function TeacherWorkspaceScreen({
             onOpen={workId => navigation.navigate('TeacherWork', { workId })}
             onOpenReviews={() => navigation.navigate('TeacherReviewQueue')}
             onOpenCatchUps={() => navigation.navigate('TeacherCatchUpQueue')}
+            onOpenSupportTasks={() => navigation.navigate('TeacherSupportTasks')}
           />
         </View>
       ) : null}
       {destination === 'Home' ? (
         <TeacherHomeScreen
+          onOpenClasses={canViewClasses ? () => setDestination('Classes') : undefined}
+          onOpenTimetable={hasPermission(user?.role, PERMISSIONS.TEACHER_TIMETABLE_VIEW)
+            ? () => navigation.navigate('TeacherTimetable')
+            : undefined}
+          onOpenAttendance={hasPermission(user?.role, PERMISSIONS.TEACHER_ATTENDANCE_VIEW)
+            ? () => navigation.navigate('TeacherAttendanceQueue')
+            : undefined}
           onOpenLiveLesson={user?.role === 'teacher' && hasPermission(user.role, PERMISSIONS.LIVE_LESSON_START)
             ? occurrence => navigation.navigate('TeacherLiveLesson', occurrence)
             : undefined}

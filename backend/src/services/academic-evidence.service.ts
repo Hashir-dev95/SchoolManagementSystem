@@ -498,7 +498,7 @@ const teacherAuthority = async (identity: Identity, targetType: TargetType, evid
 
 const teacherMutation = async <T>(identity: Identity, token: string, authority: Awaited<ReturnType<typeof teacherAuthority>>, write: (session: ClientSession) => Promise<T>) => {
   if (authority.period && authority.plan.occurrence) return mutateOccurrence(
-    identity, authority.plan.occurrence.periodId, authority.plan.occurrence.date, PERMISSIONS.TEACHER_ASSESSMENTS_MANAGE,
+    identity, authority.period.periodId, authority.period.date, PERMISSIONS.TEACHER_ASSESSMENTS_MANAGE,
     async (session) => {
       const decoded = verifyAccessToken(token);
       if (decoded.userId !== identity?.userId || decoded.role !== 'teacher') throw new RequestContractError(401, 'Authentication changed');

@@ -3,6 +3,7 @@ import { Text, TextInput } from 'react-native';
 import Renderer, { act } from 'react-test-renderer';
 import TeacherAcademicScreen from '../src/screens/teacher/TeacherAcademicScreen';
 import TeacherLessonScreen from '../src/screens/teacher/TeacherLessonScreen';
+import TeacherClassesScreen from '../src/screens/teacher/TeacherClassesScreen';
 import {
   academicService,
   type AcademicContext,
@@ -14,6 +15,7 @@ import {
 } from '../src/components/hiraDashboard/AdminForm';
 import { Button } from '../src/components/hiraDashboard';
 import { ApiError } from '../src/services/api/apiClient';
+import type {TeacherAssignment} from '../src/services/teacher/teacherService';
 
 jest.mock('../src/context/AuthContext', () => ({
   useAuth: () => ({ accessToken: 'token' }),
@@ -194,10 +196,27 @@ test('professional context opens roster, timetable, syllabus hierarchy and lesso
   ])
     expect(contents(tree)).toContain(text);
   expect(contents(tree)).not.toMatch(/%|completed|coverage/i);
-  await press(tree, 'Lessons');
+  await press(tree, 'Lessons, homework and quizzes');
   expect(contents(tree)).toContain('No lesson plans');
   await press(tree, 'Create Lesson Plan');
   expect(navigation.navigate).toHaveBeenCalledWith('TeacherLesson', ids);
+});
+test('class academic workspace explains lesson prerequisites and exposes existing lesson-linked work', async () => {
+  const tree = await mount(academic());
+  expect(contents(tree)).toContain('Homework and quizzes are created from a lesson plan');
+  await press(tree, 'Open lessons, homework and quizzes');
+  expect(contents(tree)).toContain('No lesson plans in this context.');
+  expect(contents(tree)).toContain('Create Lesson Plan');
+});
+test('assigned class cards provide explicit academic and roster actions for the exact tuple', async () => {
+  const tuple: TeacherAssignment = {assignmentId: 'a1', classId: 'c1', className: 'Grade 8', sectionId: 's1', sectionName: 'A', subjectId: 'sub1', subjectName: 'Math'};
+  const onOpenRoster = jest.fn(), onOpenAcademic = jest.fn();
+  const tree = await mount(<TeacherClassesScreen assignments={[tuple]} loading={false} error={null} refresh={async () => undefined} onOpenRoster={onOpenRoster} onOpenAcademic={onOpenAcademic} />);
+  await act(async () => tree.root.findAllByType(Button).find(item => item.props.title === 'Open class academics')!.props.onPress());
+  await act(async () => tree.root.findAllByType(Button).find(item => item.props.title === 'Open assigned roster')!.props.onPress());
+  expect(onOpenAcademic).toHaveBeenCalledWith({classId: 'c1', sectionId: 's1', subjectId: 'sub1'});
+  expect(onOpenRoster).toHaveBeenCalledWith({classId: 'c1', sectionId: 's1', subjectId: 'sub1'});
+  expect(tree.root.findByProps({accessibilityLabel: 'Open class academics: Grade 8 / A / Math'})).toBeTruthy();
 });
 test('loading, empty syllabus and error/retry', async () => {
   let resolve!: (v: AcademicContext) => void;

@@ -2,7 +2,7 @@ import { Response } from 'express';
 
 import { BranchScopedRequest } from '../middleware/branch.middleware';
 import {objectIdField, RequestContractError, writeFailure, writeScope} from '../utils/request-validation';
-import {taskActionBody, taskCreateBody} from '../utils/principal-write.validation';
+import {assignedSupportTaskActionBody, taskActionBody, taskCreateBody} from '../utils/principal-write.validation';
 import {
   createPrincipalTask,
   getBranchPrincipalTasks,
@@ -12,6 +12,10 @@ import {
   serializePrincipalTask,
   serializePrincipalTasks,
   canManagePrincipalTasks,
+  getAssignedSupportTasks,
+  getAssignedSupportTaskById,
+  processAssignedSupportTaskAction,
+  serializeAssignedSupportTasks,
 } from '../services/principal-task.service';
 
 export const getPrincipalTasksController = async (
@@ -149,5 +153,39 @@ export const getTaskAssigneesController = async (req: BranchScopedRequest, res: 
     const {branchId, actorId} = writeScope(req);
     const data = await getEligibleTaskAssignees(branchId, actorId);
     res.status(200).json({success: true, message: 'Task assignees fetched successfully', data});
+  } catch (error) {writeFailure(res, error);}
+};
+
+export const getAssignedSupportTasksController = async (req: BranchScopedRequest, res: Response): Promise<void> => {
+  try {
+    const {branchId, actorId} = writeScope(req);
+    if (Object.keys(req.query).some(key => !['status', 'priority', 'search'].includes(key)))
+      throw new RequestContractError(400, 'Unsupported task filter');
+    const tasks = await getAssignedSupportTasks(actorId, branchId, {
+      status: req.query.status, priority: req.query.priority, search: req.query.search,
+    });
+    const data = await serializeAssignedSupportTasks(tasks, branchId);
+    res.status(200).json({success: true, message: 'Assigned support tasks fetched successfully', data});
+  } catch (error) {writeFailure(res, error);}
+};
+
+export const getAssignedSupportTaskController = async (req: BranchScopedRequest, res: Response): Promise<void> => {
+  try {
+    const {branchId, actorId} = writeScope(req);
+    const taskId = objectIdField(req.params.taskId, 'task ID');
+    const task = await getAssignedSupportTaskById(taskId, actorId, branchId);
+    const data = (await serializeAssignedSupportTasks([task], branchId))[0];
+    res.status(200).json({success: true, message: 'Assigned support task fetched successfully', data});
+  } catch (error) {writeFailure(res, error);}
+};
+
+export const processAssignedSupportTaskActionController = async (req: BranchScopedRequest, res: Response): Promise<void> => {
+  try {
+    const actor = writeScope(req);
+    const input = assignedSupportTaskActionBody(req.body);
+    const taskId = objectIdField(req.params.taskId, 'task ID');
+    const task = await processAssignedSupportTaskAction({...actor, ...input, taskId});
+    const data = (await serializeAssignedSupportTasks([task], actor.branchId))[0];
+    res.status(200).json({success: true, message: 'Assigned support task updated successfully', data});
   } catch (error) {writeFailure(res, error);}
 };

@@ -14,7 +14,7 @@ import ApprovalRequest from '../src/models/approvalRequest';
 import {generateAccessToken} from '../src/services/jwt.service';
 import {registerSession} from '../src/services/session.service';
 import {ROLE_PERMISSIONS} from '../src/constants/rolePermissions';
-import {PERMISSIONS} from '../src/constants/permissions';
+import {PERMISSIONS, type Permission} from '../src/constants/permissions';
 import {dateField, objectBody} from '../src/utils/request-validation';
 import {createPrincipalTask, processPrincipalTaskAction} from '../src/services/principal-task.service';
 import {processSafetyAlertAction} from '../src/services/safety-alert.service';
@@ -719,7 +719,10 @@ test('safety detail/history whitelist display fields and conceal foreign, missin
   assert.equal(detail.data.data.assignedTo, null);
   assert.equal(detail.data.data.description, 'Operational detail');
   assert.equal(detail.data.data.history.length, 4);
-  assert.deepEqual(detail.data.data.history.map((entry: {_id: string}) => entry._id), item.toObject().history.map((entry: {_id?: unknown}) => String(entry._id)));
+  assert.deepEqual(detail.data.data.history.map((entry: {_id: string}) => entry._id), item.toObject().history.map(entry => {
+    assert.ok(Object.hasOwn(entry, '_id'));
+    return String(Reflect.get(entry, '_id'));
+  }));
   assert.deepEqual(Object.keys(detail.data.data.history[0].performer).sort(), ['fullName', 'id', 'role']);
   assert.deepEqual(Object.keys(detail.data.data.history[0].assignedOfficer).sort(), ['fullName', 'id', 'role']);
   assert.ok(detail.data.data.history.slice(1).every((entry: {performer: unknown}) => entry.performer === null));
@@ -813,13 +816,25 @@ test('Principal safety defaults do not broaden other role permission sets', () =
     assert.ok(ROLE_PERMISSIONS.principal.includes(permission));
     for (const role of ['teacher', 'student', 'super_admin'] as const) assert.equal(ROLE_PERMISSIONS[role].includes(permission), false);
   }
+  const globalGateAdmin: Permission[] = [PERMISSIONS.GATE_REGISTRY_MANAGE, PERMISSIONS.GATE_ASSIGNMENTS_MANAGE,
+    PERMISSIONS.GATE_OPERATORS_PROVISION, PERMISSIONS.GATE_CUSTODY_MANAGE];
+  for (const permission of [PERMISSIONS.GATE_TASKS_VIEW, PERMISSIONS.GATE_ENTRY_RECORD, PERMISSIONS.GATE_PICKUP_VERIFY,
+    PERMISSIONS.GATE_EXIT_CONFIRM, PERMISSIONS.GATE_INCIDENT_ESCALATE, PERMISSIONS.PRINCIPAL_CUSTODY_RECORDS_REVIEW,
+    PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE, PERMISSIONS.COUNSELOR_APPOINTMENTS_VIEW,
+    PERMISSIONS.COUNSELOR_APPOINTMENTS_MANAGE_OWN]) {
+    assert.equal(ROLE_PERMISSIONS.super_admin.includes(permission), false);
+  }
   assert.deepEqual(ROLE_PERMISSIONS.super_admin, Object.values(PERMISSIONS).filter(permission =>
+    (!permission.startsWith('gate.') || globalGateAdmin.includes(permission)) &&
     !permission.startsWith('liveLesson.') &&
     !permission.startsWith('staff.') &&
     !permission.startsWith('teacher.academic.') && !permission.startsWith('teacher.lessons.') &&
     !permission.startsWith('teacher.assessments.') &&
     !permission.startsWith('teacher.notices.') && !permission.startsWith('teacher.work.') &&
     permission !== PERMISSIONS.PRINCIPAL_SAFETY_VIEW && permission !== PERMISSIONS.PRINCIPAL_SAFETY_MANAGE &&
+    permission !== PERMISSIONS.PRINCIPAL_CUSTODY_RECORDS_REVIEW &&
+    permission !== PERMISSIONS.PRINCIPAL_COUNSELOR_APPOINTMENT_ASSIGNMENTS_MANAGE &&
+    !permission.startsWith('counselor.appointments.') &&
     permission !== PERMISSIONS.TEACHER_CLASSES_VIEW && permission !== PERMISSIONS.TEACHER_TIMETABLE_VIEW &&
     permission !== PERMISSIONS.TEACHER_ATTENDANCE_VIEW && permission !== PERMISSIONS.TEACHER_ATTENDANCE_MANAGE &&
     permission !== PERMISSIONS.TEACHER_TIMETABLE_ACKNOWLEDGE && permission !== PERMISSIONS.TEACHER_TIMETABLE_ISSUE));

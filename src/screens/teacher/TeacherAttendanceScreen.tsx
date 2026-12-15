@@ -329,11 +329,12 @@ export default function TeacherAttendanceScreen({
                 </Text>
                 {!blocked ? (
                   <Button
-                    title={`${
+                    title={
                       data.state === 'submitted'
-                        ? 'Review attendance'
+                        ? 'Review attendance and correction options'
                         : 'Student leave'
-                    } for ${student.fullName}`}
+                    }
+                    localizeTitle
                     variant="secondary"
                     onPress={() =>
                       navigation.navigate('TeacherAttendanceReview', {

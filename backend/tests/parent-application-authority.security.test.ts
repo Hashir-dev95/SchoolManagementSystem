@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {deferred} from './helpers/deferred';
 import { afterEach, before, mock, test } from 'node:test';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -458,8 +459,8 @@ for (const kind of [
     `real committed ${kind} change between initial authorization and transaction denies persistence`,
     { timeout: 15000 },
     async () => {
-      const reached = Promise.withResolvers<void>();
-      const release = Promise.withResolvers<void>();
+      const reached = deferred();
+      const release = deferred();
       const original = Branch.collection.updateOne.bind(Branch.collection);
       let paused = false;
       mock.method(

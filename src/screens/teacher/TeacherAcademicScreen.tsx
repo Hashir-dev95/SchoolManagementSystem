@@ -15,6 +15,7 @@ import { academicService } from '../../services/teacher/academicService';
 import { useTeacherResource } from './useTeacherResource';
 import { LoadState } from './teacherUi';
 import SyllabusCoverage from '../../components/academic/SyllabusCoverage';
+import {LocalizedText} from '../../components/localization/LocalizedText';
 
 export default function TeacherAcademicScreen({
   route,
@@ -66,24 +67,28 @@ export default function TeacherAcademicScreen({
             />
             <Button
               title="Timetable"
+              localizeTitle
               variant="secondary"
               onPress={() => navigation.navigate('TeacherTimetable')}
-             localizeTitle/>
+            />
             <Button
               title="Syllabus"
+              localizeTitle
               variant="secondary"
               onPress={() => setTab('syllabus')}
-             localizeTitle/>
+            />
             <Button
-              title="Lessons"
+              title="Lessons, homework and quizzes"
+              localizeTitle
               variant="secondary"
               onPress={() => setTab('lessons')}
-             localizeTitle/>
+            />
             <Button
               title="Assessments / Marks"
+              localizeTitle
               variant="secondary"
               onPress={() => navigation.navigate('TeacherMarks', route.params)}
-             localizeTitle/>
+            />
           </SectionCard>
           {tab === 'context' ? (
             <SectionCard title="Academic planning">
@@ -91,6 +96,16 @@ export default function TeacherAcademicScreen({
                 Read the published syllabus and prepare lessons mapped to its
                 units and topics.
               </Text>
+              <LocalizedText style={formStyles.helper}>
+                Homework and quizzes are created from a lesson plan. Open Lessons
+                to create a plan or choose an existing lesson; a published
+                syllabus is required before a new plan can be submitted.
+              </LocalizedText>
+              <Button
+                title="Open lessons, homework and quizzes"
+                localizeTitle
+                onPress={() => setTab('lessons')}
+              />
             </SectionCard>
           ) : null}
           {tab === 'syllabus' ? (

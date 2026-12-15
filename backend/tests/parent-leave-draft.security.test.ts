@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {deferred} from './helpers/deferred';
 import { before, after, afterEach, mock, test } from 'node:test';
 import type { Server } from 'node:http';
 import { execFile } from 'node:child_process';
@@ -411,8 +412,7 @@ test(
   { timeout: 15000 },
   async () => {
     const id = await draftId();
-    const reached = Promise.withResolvers<void>(),
-      release = Promise.withResolvers<void>();
+    const reached = deferred(), release = deferred();
     const original = Branch.collection.updateOne.bind(Branch.collection);
     let paused = false;
     mock.method(

@@ -9,9 +9,36 @@ import { PERMISSIONS } from '../constants/permissions';
 import Branch from '../models/branch';
 import User from '../models/user';
 import {provisionTeacher, provisionCounselor} from '../services/teacher-provisioning.service';
-import {RequestContractError} from '../utils/request-validation';
+import {objectBody, RequestContractError} from '../utils/request-validation';
+import {listBranchPrincipals} from '../services/principal.service';
+import {provisionAccount, provisionedRole, provisioningBranches} from '../services/account-provisioning.service';
 
 const router = Router();
+
+router.get('/account-provisioning/:role/branches', authenticateToken, requireRole('super_admin'), async (req, res): Promise<void> => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    objectBody(req.query, []);
+    const actor = (req as import('../middleware/auth.middleware').AuthenticatedRequest).user!;
+    const data = await provisioningBranches(actor.userId, req.headers.authorization!.slice(7), provisionedRole(req.params.role));
+    res.json({success: true, data});
+  } catch (error) {
+    res.status(error instanceof RequestContractError ? error.status : 500).json({success: false,
+      message: error instanceof RequestContractError ? error.message : 'Unable to load provisioning branches'});
+  }
+});
+router.post('/account-provisioning/:role', authenticateToken, requireRole('super_admin'), async (req, res): Promise<void> => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    objectBody(req.query, []);
+    const actor = (req as import('../middleware/auth.middleware').AuthenticatedRequest).user!;
+    const data = await provisionAccount(actor.userId, req.headers.authorization!.slice(7), provisionedRole(req.params.role), req.body);
+    res.status(201).json({success: true, data});
+  } catch (error) {
+    res.status(error instanceof RequestContractError ? error.status : 500).json({success: false,
+      message: error instanceof RequestContractError ? error.message : 'Unable to create account'});
+  }
+});
 
 router.get(
   '/dashboard',
@@ -19,6 +46,28 @@ router.get(
   requireRole('super_admin'),
   requirePermission(PERMISSIONS.BRANCHES_VIEW),
   getSuperAdminDashboardController,
+);
+router.get(
+  '/principals',
+  authenticateToken,
+  requireRole('super_admin'),
+  requirePermission(PERMISSIONS.PRINCIPALS_MANAGE),
+  async (req, res): Promise<void> => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const query = objectBody(req.query, ['branchId', 'search', 'status', 'beforeId']);
+      const data = await listBranchPrincipals(
+        (req as import('../middleware/auth.middleware').AuthenticatedRequest).user,
+        query,
+      );
+      res.json({success: true, data});
+    } catch (error) {
+      res.status(error instanceof RequestContractError ? error.status : 500).json({
+        success: false,
+        message: error instanceof RequestContractError ? error.message : 'Unable to load Principals',
+      });
+    }
+  },
 );
 router.post(
   '/principals',

@@ -84,8 +84,8 @@ beforeEach(async () => {
   foreign = await actor('foreign-private-user', 'principal', branchB);
   admin = await actor('admin', 'super_admin');
   configure();
-  taskA = (await PrincipalTask.create({branchId: branchA, title: 'Own task', assignedTo: teacher.id, createdBy: principal.id}))._id;
-  taskB = (await PrincipalTask.create({branchId: branchB, title: 'FOREIGN PRIVATE task', assignedTo: foreign.id, createdBy: foreign.id}))._id;
+  taskA = (await new PrincipalTask({branchId: branchA, title: 'Own task', assignedTo: teacher.id, createdBy: principal.id}).save())._id;
+  taskB = (await new PrincipalTask({branchId: branchB, title: 'FOREIGN PRIVATE task', assignedTo: foreign.id, createdBy: foreign.id}).save())._id;
   alertA = (await SafetyAlert.create({branchId: branchA, type: 'incident', title: 'Own alert'}))._id;
   alertB = (await SafetyAlert.create({branchId: branchB, type: 'incident', title: 'FOREIGN PRIVATE alert', severity: 'critical'}))._id;
   noticeA = (await notice())._id;
@@ -93,8 +93,8 @@ beforeEach(async () => {
   approvalA = (await approval())._id;
   approvalB = (await approval({branchId: branchB, requesterId: foreign.id, entityId: foreign.id, reason: 'FOREIGN PRIVATE approval'}))._id;
   for (const [branchId, userId, code] of [[branchA, student.id, 'A'], [branchB, foreign.id, 'B']] as const) {
-    const schoolClass = await SchoolClass.create({branchId, name: code, code, academicYear: 'test'});
-    const section = await Section.create({branchId, classId: schoolClass._id, name: code, code});
+    const schoolClass = await new SchoolClass({branchId, name: code, code, academicYear: 'test'}).save();
+    const section = await new Section({branchId, classId: schoolClass._id, name: code, code}).save();
     const record = await new Student({branchId, userId, classId: schoolClass._id, sectionId: section._id, admissionNumber: code}).save();
     const invoice = await new Fee({branchId, studentId: record._id, academicYear: 'test', invoiceNumber: code,
       amount: code === 'A' ? 25 : 900, paidAmount: code === 'A' ? 5 : 0, dueDate: new Date()}).save();
@@ -325,7 +325,7 @@ const assertNonDisclosingApprovals = (dashboard: Awaited<ReturnType<typeof http>
   assert.deepEqual(dashboard.data.data.pendingApprovals, {total: 0, byType: {
     pickup_authorization: 0,
     early_exit_request: 0,
-    lesson_plan: 0, attendance_correction: 0, leave: 0, refund: 0, discount: 0, result: 0, paper: 0, purchase: 0, payroll: 0, certificate: 0,
+    lesson_plan: 0, study_material: 0, attendance_correction: 0, leave: 0, refund: 0, discount: 0, result: 0, paper: 0, purchase: 0, payroll: 0, certificate: 0,
   }});
   // Other existing dashboard cards remain available under dashboard permission.
   assert.equal(dashboard.data.data.branch.id, String(branchA));

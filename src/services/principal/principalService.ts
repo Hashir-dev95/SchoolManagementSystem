@@ -85,6 +85,8 @@ export interface PrincipalDashboardData {
     isActive: boolean;
   };
   students: { total: number; active: number };
+  classes: {total: number; active: number};
+  sections: {total: number; active: number};
   attendance: AttendanceSummary | null;
   feeSummary: {
     legacyUnmigratedCount?: number;
