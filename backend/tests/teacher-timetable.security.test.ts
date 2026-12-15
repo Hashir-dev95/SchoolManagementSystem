@@ -408,10 +408,7 @@ test('eligible Teachers follow exact Class Section Subject assignment and curren
     (await http(`/timetables/options?classId=${class9}`, principal)).status,
     400
   );
-  await Section.updateOne()
-    .where('_id')
-    .equals(section9B)
-    .set({ isActive: false });
+  await Section.updateOne({_id: section9B}, {$set: {isActive: false}});
   assert.equal((await http(path, principal)).status, 404);
 });
 
@@ -599,10 +596,7 @@ test('Super Admin Class catalog requires explicit valid Branch and returns only 
 });
 
 test('Class catalog retains inactive and legacy metadata so timetable eligibility cannot masquerade as no Classes', async () => {
-  await SchoolClass.updateOne()
-    .where('_id')
-    .equals(class9)
-    .set({ isActive: false });
+  await SchoolClass.updateOne({_id: class9}, {$set: {isActive: false}});
   await SchoolClass.collection.updateOne(
     { _id: class10 },
     { $unset: { academicPeriodId: '' } }

@@ -62,7 +62,7 @@ async function main() {
     }) => {
       if (message.action === 'shutdown') {
         await mongoose.disconnect();
-        process.disconnect();
+        process.disconnect?.();
         return;
       }
       try {

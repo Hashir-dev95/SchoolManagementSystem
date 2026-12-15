@@ -139,11 +139,12 @@ test('public registration ignores Gate Staff role and provisioning uses canonica
   });
   assert.equal(registered.status, 201);
   assert.equal(registered.data.user.role, 'student');
-  const body = commands('provision', {
+  const body = {
+    ...commands('provision'),
     fullName: 'Provisioned operator',
     email: ' NEW@FIXTURE.INVALID ',
     password: 'PasswordForFixture123',
-  });
+  };
   const provisioned = await http(path() + '/operators', admin.token, body);
   assert.equal(provisioned.status, 201, JSON.stringify(provisioned.data));
   assert.equal(provisioned.data.data.role, 'gate_staff');

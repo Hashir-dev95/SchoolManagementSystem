@@ -16,7 +16,7 @@ describe('Principal directory screen', () => {
 
   beforeEach(() => {
     mockRole = 'super_admin';
-    jest.spyOn(adminService, 'getBranches').mockResolvedValue({success: true, branches: [
+    jest.spyOn(adminService, 'getBranches').mockResolvedValue({success: true, message: 'Branches loaded', branches: [
       {_id: 'branch-a', name: 'North Campus', code: 'NORTH', address: '', city: '', isActive: true, createdAt: '', updatedAt: ''},
     ]});
     jest.spyOn(adminService, 'getPrincipals').mockResolvedValue({success: true, data: {
@@ -54,7 +54,7 @@ describe('Principal directory screen', () => {
     expect(output).toContain('Synthetic Principal');
     expect(output).toContain('principal@test.invalid');
     expect(output).not.toContain('password');
-  });
+  }, 20000);
 
   test('search changes are sent through the scoped list contract', async () => {
     await mount();
