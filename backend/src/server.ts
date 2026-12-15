@@ -146,7 +146,7 @@ const startServer = async (): Promise<void> => {
   console.log('Required database indexes initialized');
 
   startupStep = 'binding the HTTP listener';
-  const server = app.listen(port, '0.0.0.0');
+  const server = app.listen(port, process.env.MOBILE_DEV_LOOPBACK_ONLY === '1' ? '127.0.0.1' : '0.0.0.0');
   await once(server, 'listening');
   console.log(`Backend server listening on port ${port}`);
 

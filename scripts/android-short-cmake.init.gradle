@@ -1,0 +1,15 @@
+// Opt-in build init script. Keep native staging out of shared node_modules junctions.
+def stagingRoot = System.getenv('HIRA_MOBILE_CMAKE_STAGING')
+if (!stagingRoot) throw new GradleException('HIRA_MOBILE_CMAKE_STAGING is required')
+gradle.beforeProject { project ->
+    ['com.android.application', 'com.android.library'].each { pluginId ->
+        project.pluginManager.withPlugin(pluginId) {
+            project.extensions.getByName('androidComponents').finalizeDsl { dsl ->
+                if (dsl.externalNativeBuild.cmake.path != null) {
+                    def name = project.path.replace(':', '_')
+                    dsl.externalNativeBuild.cmake.buildStagingDirectory = new File(stagingRoot, name)
+                }
+            }
+        }
+    }
+}
