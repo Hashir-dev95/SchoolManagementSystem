@@ -99,6 +99,15 @@ export type MessageKey = keyof typeof messages.en;
 
 /** Exact UI label lookup. User content and backend values remain unchanged. */
 const labels: Readonly<Record<string, string>> = {
+  "Create Parent": "والدین کا اکاؤنٹ بنائیں",
+  "Create Finance": "فنانس اکاؤنٹ بنائیں",
+  "Create a login. Child access requires separate verification.": "سائن اِن بنائیں۔ بچے تک رسائی کے لیے الگ تصدیق ضروری ہے۔",
+  "Create a Finance login for an approved Branch.": "منظور شدہ برانچ کے لیے فنانس سائن اِن بنائیں۔",
+  "Account provisioning is unavailable.": "اکاؤنٹ بنانا دستیاب نہیں۔",
+  "Active Branch": "فعال برانچ",
+  "No approved Branches are available.": "کوئی منظور شدہ برانچ دستیاب نہیں۔",
+  "Parent login created. Child access requires separate verification.": "والدین کا سائن اِن بن گیا۔ بچے تک رسائی کے لیے الگ تصدیق ضروری ہے۔",
+  "Finance login created for the selected Branch.": "منتخب برانچ کے لیے فنانس سائن اِن بن گیا۔",
   "Use": "استعمال کریں",
   "Select": "منتخب کریں",
   "Selected:": "منتخب:",

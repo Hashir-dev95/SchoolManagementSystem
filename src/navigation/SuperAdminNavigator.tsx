@@ -11,6 +11,7 @@ import CreatePrincipalScreen from '../screens/superAdmin/CreatePrincipalScreen';
 import PrincipalDirectoryScreen from '../screens/superAdmin/PrincipalDirectoryScreen';
 import CreateTeacherScreen from '../screens/superAdmin/CreateTeacherScreen';
 import CreateCounselorScreen from '../screens/superAdmin/CreateCounselorScreen';
+import AccountProvisioningScreen from '../screens/superAdmin/AccountProvisioningScreen';
 import SuperAdminSettingsScreen from '../screens/superAdmin/SuperAdminSettingsScreen';
 import VerifierManagementScreen from '../screens/superAdmin/VerifierManagementScreen';
 import CustodyPolicyManagementScreen from '../screens/superAdmin/CustodyPolicyManagementScreen';
@@ -31,6 +32,7 @@ export type SuperAdminStackParamList = {
   PrincipalDirectory: undefined;
   CreateTeacher: undefined;
   CreateCounselor: undefined;
+  AccountProvisioning: {role: 'parent' | 'finance'};
   SuperAdminBranchDetails: { branchId: string };
   VerifierManagement: undefined;
   CustodyPolicyManagement: undefined;
@@ -51,6 +53,7 @@ const SuperAdminNavigator = () => {
         options={{title: translateLabel(language, "Create Teacher"), headerStyle: {backgroundColor: '#fbf9f4'},
           headerTintColor: '#23595a', headerShadowVisible: false}} />
       <Stack.Screen name="CreateCounselor" component={CreateCounselorScreen} options={{title: translateLabel(language, "Create Counselor"), headerStyle: {backgroundColor: '#fbf9f4'}, headerTintColor: '#23595a', headerShadowVisible: false}} />
+      <Stack.Screen name="AccountProvisioning" component={AccountProvisioningScreen} options={{title: translateLabel(language, 'Account provisioning')}} />
       <Stack.Screen
         name="SuperAdminDashboard"
         component={SuperAdminDashboardScreen}

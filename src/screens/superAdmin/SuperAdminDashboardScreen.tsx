@@ -629,6 +629,14 @@ const SuperAdminDashboardScreen = () => {
               onCreate={() => navigation.navigate('CreateTeacher')}
               onAssign={() => navigation.navigate('AssignTeacher')}
             />
+            {hasPermission(user?.role, PERMISSIONS.PARENT_ACCOUNTS_PROVISION) || hasPermission(user?.role, PERMISSIONS.FINANCE_ACCOUNTS_PROVISION) ? <View style={styles.section}>
+              <LocalizedText style={styles.sectionTitle}>Account provisioning</LocalizedText>
+              {(['parent', 'finance'] as const).map(role => hasPermission(user?.role, role === 'parent' ? PERMISSIONS.PARENT_ACCOUNTS_PROVISION : PERMISSIONS.FINANCE_ACCOUNTS_PROVISION) ?
+                <TouchableOpacity key={role} accessibilityRole="button" accessibilityLabel={role === 'parent' ? 'Create Parent' : 'Create Finance'} style={styles.toolCard} onPress={() => navigation.navigate('AccountProvisioning', {role})}>
+                  <LocalizedText style={styles.toolCardTitle}>{role === 'parent' ? 'Create Parent' : 'Create Finance'}</LocalizedText>
+                  <LocalizedText style={styles.toolCardText}>{role === 'parent' ? 'Create a login. Child access requires separate verification.' : 'Create a Finance login for an approved Branch.'}</LocalizedText>
+                </TouchableOpacity> : null)}
+            </View> : null}
             {hasPermission(user?.role, PERMISSIONS.COUNSELORS_CREATE) ? <View style={styles.section}>
               <LocalizedText style={styles.sectionTitle}>Counselor administration</LocalizedText>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Create Counselor" style={styles.toolCard} onPress={() => navigation.navigate('CreateCounselor')}>

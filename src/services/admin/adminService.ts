@@ -227,6 +227,14 @@ interface BranchesResponse {
 }
 
 export const adminService = {
+  getProvisioningBranches: (token: string, role: 'parent' | 'finance') =>
+    apiClient.request<{success: boolean; data: {id: string; name: string; code: string}[]}>(
+      `/admin/account-provisioning/${role}/branches`, {token},
+    ),
+  provisionAccount: (token: string, role: 'parent' | 'finance', body: {fullName: string; email: string; password: string; branchId: string}) =>
+    apiClient.request<{success: boolean; data: {id: string; role: 'parent' | 'finance'; branchId: string}}>(
+      `/admin/account-provisioning/${role}`, {token, method: 'POST', body},
+    ),
   getCounselorBranches: (accessToken: string) =>
     apiClient.request<{success: boolean; data: {id: string; name: string; code: string}[]}>(
       '/admin/counselors/branches', {token: accessToken},
