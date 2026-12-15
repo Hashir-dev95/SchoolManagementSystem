@@ -198,6 +198,49 @@ The Windows Android arm64 debug build initially failed because Ninja could not s
 
 The delivery changes are `scripts/android-build-short-path.ps1`, `scripts/android-short-cmake.init.gradle`, `scripts/mobile-isolated-backend.cjs`, `backend/src/server.ts`, `.eslintrc.js`, `backend/src/services/rtc/zego-room-control.ts`, `backend/tests/helpers/live-lesson-worker.ts`, `backend/tests/gate-foundation.security.test.ts`, `backend/tests/teacher-timetable.security.test.ts`, and `__tests__/principal-directory.test.tsx`. The provider timeout retains a five-second abort and clears its timer. The test fixture corrections preserve the original assertions. The scoped server option binds the isolated runtime to loopback. The register and this report record the remaining gates.
 
+## Final synthetic academic and delivery checkpoint
+
+The guarded `scripts/mobile-academic-acceptance.cjs` uses the existing synthetic Super Admin, Principal, Teacher and Student accounts and the isolated `hira_mobile_dev_isolated` / `rsMobileDev` replica set. It checks the local database identity, synthetic account labels and Branch, exact Teacher assignment and single-Student enrollment before using authenticated canonical APIs. It creates or resumes a timetable, submitted attendance, published syllabus, approved lesson and delivery, published homework and quiz, Student submissions, Teacher review and a Principal-published result. No Parent link or Finance account is created. The temporary worker uses its own JWT and a synthetic Principal grant scoped to the verified Branch and `lesson_plan` / `result` categories. It never changes persistent policy configuration. The optional backend flag applies the same synthetic grant to the isolated runtime only.
+
+The first attempt exposed an occurrence-linked review write defect. The transaction helper was passed a Mongoose ObjectId and rejected it with `Invalid period ID`; it now receives the already-validated period DTO string. The substitute security test now exercises both the denied original Teacher and successful assigned substitute write.
+
+Validation on the final source passed the isolated academic evidence suite **50/50**, zero failures/skips, backend and root TypeScript **exit 0**, strict scoped ESLint **exit 0**, and both script syntax checks. The guarded fixture command completed with **exit 0** on repeated execution. The running isolated backend returned health 200, all four synthetic logins 200, Principal result and lesson-review histories 200 with one record each, scoped Teacher lessons and attendance 200, Student work 200 with two items and results 200 with one item, and Student access to Principal results 403. Logouts were issued. A Teacher lessons request without its required scope returned 400; the scoped request succeeded.
+
+The Android development Metro bundle and `:app:assembleDebug -PreactNativeArchitectures=arm64-v8a` via the short-path script both exited 0. The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `D49CF20609B8394C7F58CC207035FE2ED0CA05A9152ED80C3686EEC6A1ADC542`. The APK depends on Metro and the development backend. No device installation or physical acceptance was performed in this checkpoint.
+
+### Reproduction and acceptance sequence
+
+Use the existing local replica set described in the deferred register. In PowerShell, from the repository root, with the private synthetic credentials file already provisioned outside Git
+
+```powershell
+$credentials = Join-Path $env:LOCALAPPDATA 'SchoolManagementSystem-MVP\mobile-acceptance-credentials-0af6e7cf59.json'
+node scripts/mobile-isolated-backend.cjs --check
+node --import ./backend/node_modules/tsx/dist/loader.mjs scripts/mobile-academic-acceptance.cjs --credentials $credentials --apply-synthetic
+```
+
+The fixture uses a school-date-bound timetable and quiz window. It refuses to replace existing schedules or reuse an earlier-date fixture automatically. On a later date, the academic owner should review the synthetic schedule and fixture scope before authorizing a new version. The current run created a one-day timetable; its historical records remain available. Preserve existing records when arranging a new acceptance window.
+
+With port 5000 free, start the isolated backend in a separate PowerShell window. The optional flag explicitly enables only the verified synthetic Principal’s academic approval categories for this process. Omit it for normal fail-closed operation.
+
+```powershell
+$credentials = Join-Path $env:LOCALAPPDATA 'SchoolManagementSystem-MVP\mobile-acceptance-credentials-0af6e7cf59.json'
+$env:MOBILE_DEV_JWT_SECRET = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+node scripts/mobile-isolated-backend.cjs --synthetic-academic-approvals $credentials
+```
+
+The secret is process-scoped and should be removed from the shell after stopping the server. A changed secret invalidates old sessions. The wrapper verifies the replica set before starting, overrides the database target, skips `.env`, and binds to loopback.
+
+```powershell
+$env:SCHOOL_APP_DEV_API_ORIGIN = 'http://127.0.0.1:5000'
+$env:ANDROID_HOME = 'D:\AndroidSdk'
+$env:ANDROID_SDK_ROOT = 'D:\AndroidSdk'
+& .\scripts\android-build-short-path.ps1 -ShortGradleHome D:\hg -Architecture arm64-v8a
+```
+
+For a USB device, use the existing supported Android launch command and reverse ports 5000 and 8081. Sign in with the private synthetic accounts. Check Principal academic-review history and published results, Teacher timetable/attendance/lessons and homework/quiz review, then Student work, submissions and published results. Check logout and account switching between roles. The fixture already contains submitted and reviewed work, so use a separately authorized new fixture for testing fresh writes. Parent child-scoped testing still requires independently verified guardian provisioning. Finance and provider workflows remain gated by school-approved authority. Device results require separate human confirmation.
+
+**Delivery status** remains partial for full HIRA compliance and production. H-FIN-2–4 need approved finance contracts and provider recovery rules; guardian consent and verification, transport/hostel assignment, published exam scheduling, contact verification, recording/provider and offline policies remain open. B8 scope remains unverified. Configured Atlas identity recovery requires authoritative mappings, backup, dry run and explicit approval. Release configuration, physical Android workflows, RTL/accessibility and operational acceptance remain outstanding.
+
 ## Root TypeScript fixture closure
 
 The root `tsc --noEmit --pretty false` now exits 0 with the original compiler configuration and full project coverage. The 67 prior diagnostics came from eight backend test files. Single-document fixture creation now uses Mongoose document saves with the same validation and middleware, including the original transaction session where applicable. The race tests use a small void-promise helper, optional assertion messages have explicit fallbacks, and the worker URL is passed as a string. The pickup test compares persisted operation receipts before and after a denied approval. The Fee query retains its exact Student filter.
